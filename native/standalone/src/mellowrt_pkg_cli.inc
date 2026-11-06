@@ -9,11 +9,18 @@ typedef struct {
     const char *entry;
     const char *author;
     const char *registry;
+    const char *token;
+    const char *username;
+    const char *password;
     int no_deps;
 } PkgArgs;
 
 static int pk_cmd_search(int argc, char **argv, int start);
 static int pk_cmd_info(int argc, char **argv, int start);
+static int pk_cmd_login(int argc, char **argv, int start);
+static int pk_cmd_whoami(int argc, char **argv, int start);
+static int pk_cmd_registry(int argc, char **argv, int start);
+static int pk_cmd_logout(int argc, char **argv, int start);
 
 /* --registry overrides whatever pk_ctx_init resolved from env or config. */
 static void pk_ctx_registry(PkgCtx *ctx, const PkgArgs *args);
@@ -50,6 +57,9 @@ static void pk_args_parse(int argc, char **argv, int start, PkgArgs *args) {
             else if (!strcmp(key, "--entry")) args->entry = value;
             else if (!strcmp(key, "--author")) args->author = value;
             else if (!strcmp(key, "--registry")) args->registry = value;
+            else if (!strcmp(key, "--token")) args->token = value;
+            else if (!strcmp(key, "--username")) args->username = value;
+            else if (!strcmp(key, "--password")) args->password = value;
             continue;
         }
         if (positionals == 0) args->first = arg;
@@ -191,3 +201,4 @@ static int pk_cmd_list(int argc, char **argv, int start) {
 
 #include "mellowrt_pkg_cli_part1.inc"
 #include "mellowrt_pkg_cli_part2.inc"
+#include "mellowrt_pkg_cli_part3.inc"

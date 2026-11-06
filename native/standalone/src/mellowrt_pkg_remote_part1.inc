@@ -125,7 +125,7 @@ static PjValue *pk_remote_json(const char *registry, const char *path, const cha
         return NULL;
     }
     snprintf(url, sizeof url, "%s%s", registry, path);
-    if (!pk_net_get(url, token, &body, &status, err, cap)) {
+    if (!pk_net_request("GET", url, token, NULL, &body, &status, err, cap)) {
         pk_buf_free(&body);
         return NULL;
     }
@@ -160,7 +160,7 @@ static int pk_remote_bytes(const char *registry, const char *path, const char *t
         return 0;
     }
     snprintf(url, sizeof url, "%s%s", registry, path);
-    if (!pk_net_get(url, token, out, &status, err, cap)) {
+    if (!pk_net_request("GET", url, token, NULL, out, &status, err, cap)) {
         pk_buf_free(out);
         return 0;
     }

@@ -155,7 +155,11 @@ the version list and archive digest, download the `.mpkg`, cache it under
 `mellowrt_pkg_zip*.inc`, and record the archive `sha256` in `mellow.lock`.
 `tests/native/test_native_pkg_cli.py` and `tests/native/test_native_pkg_remote.py`
 are the conformance gates, and the CI `native-x64` job runs both.
-Remaining: remote publish/login, signature verification, and the update planner.
+Registry identity is native too: `pkg login|whoami|registry|logout` probe
+`/api/v1/auth/whoami` and `/api/v1/auth/login` over `POST` and rewrite
+`~/.mellow/config.json` with the same bytes Python writes, so a token saved by
+either client is read by the other.
+Remaining: remote publish, signature verification, and the update planner.
 
 ### P4: Developer Tooling
 

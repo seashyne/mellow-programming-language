@@ -74,22 +74,30 @@ static wchar_t *pk_wide_from_utf8(const char *text) {
     return wide;
 }
 
-static int pk_https_winhttp(const PkgUrl *url, const char *token, PkgBuf *body,
-                            int *status, char *err, size_t cap) {
+static int pk_https_winhttp(const PkgUrl *url, const char *method, const char *token,
+                            const char *payload, PkgBuf *body, int *status, char *err, size_t cap) {
     wchar_t *host = NULL;
     wchar_t *path = NULL;
+    wchar_t *verb = NULL;
     wchar_t *headers = NULL;
+    char *body_bytes = NULL;
     HINTERNET session = NULL;
     HINTERNET connection = NULL;
     HINTERNET request = NULL;
     DWORD code = 0;
     DWORD code_len = (DWORD)sizeof code;
+    DWORD body_len = 0;
     int seconds = pk_net_timeout_s();
     int ok = 0;
     if (!pk_winhttp_load(err, cap)) return 0;
     host = pk_wide_from_utf8(url->host);
     path = pk_wide_from_utf8(url->path);
-    if (!host || !path) {
+    verb = pk_wide_from_utf8(method);
+    if (payload) {
+        body_bytes = pk_strdup(payload);
+        body_len = (DWORD)strlen(payload);
+    }
+    if (!host || !path || !verb || (payload && !body_bytes)) {
         snprintf(err, cap, "out of memory while preparing https request");
         goto done;
     }
@@ -101,6 +109,7 @@ static int pk_https_winhttp(const PkgUrl *url, const char *token, PkgBuf *body,
             pk_buf_puts(&value, token);
             pk_buf_puts(&value, "\r\n");
         }
+        if (payload) pk_buf_puts(&value, "Content-Type: application/json\r\n");
         headers = pk_wide_from_utf8(value.ptr);
         pk_buf_free(&value);
         if (!headers) {
@@ -120,14 +129,14 @@ static int pk_https_winhttp(const PkgUrl *url, const char *token, PkgBuf *body,
         snprintf(err, cap, "winhttp: connect failed");
         goto done;
     }
-    request = pk_winhttp.open_request(connection, L"GET", path, NULL, WINHTTP_NO_REFERER,
+    request = pk_winhttp.open_request(connection, verb, path, NULL, WINHTTP_NO_REFERER,
                                       WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
     if (!request) {
         snprintf(err, cap, "winhttp: request open failed");
         goto done;
     }
     pk_winhttp.add_headers(request, headers, (DWORD)-1, WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
-    if (!pk_winhttp.send(request, WINHTTP_NO_ADDITIONAL_HEADERS, 0, NULL, 0, 0, 0)) {
+    if (!pk_winhttp.send(request, WINHTTP_NO_ADDITIONAL_HEADERS, 0, body_bytes, body_len, body_len, 0)) {
         snprintf(err, cap, "winhttp: request send failed");
         goto done;
     }
@@ -159,7 +168,9 @@ done:
     if (request) pk_winhttp.close(request);
     if (connection) pk_winhttp.close(connection);
     if (session) pk_winhttp.close(session);
+    free(body_bytes);
     free(headers);
+    free(verb);
     free(path);
     free(host);
     return ok;

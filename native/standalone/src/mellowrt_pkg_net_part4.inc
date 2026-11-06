@@ -10,7 +10,7 @@ static size_t pk_curl_collect(char *data, size_t size, size_t count, void *user)
     return pk_buf_put(body, data, len) ? len : 0;
 }
 
-static int pk_https_curl(const char *url, const char *token, PkgBuf *body,
+static int pk_https_curl(const char *url, const char *token, const char *payload, PkgBuf *body,
                          int *status, char *err, size_t cap) {
     static int curl_ready = 0;
     CURL *handle;
@@ -32,6 +32,7 @@ static int pk_https_curl(const char *url, const char *token, PkgBuf *body,
         return 0;
     }
     headers = curl_slist_append(headers, "Accept: application/json");
+    if (payload) headers = curl_slist_append(headers, "Content-Type: application/json");
     if (token && *token) {
         PkgBuf line = {0};
         pk_buf_puts(&line, "Authorization: Bearer ");
@@ -48,6 +49,11 @@ static int pk_https_curl(const char *url, const char *token, PkgBuf *body,
     curl_easy_setopt(handle, CURLOPT_TIMEOUT, (long)seconds);
     curl_easy_setopt(handle, CURLOPT_WRITEFUNCTION, pk_curl_collect);
     curl_easy_setopt(handle, CURLOPT_WRITEDATA, body);
+    if (payload) {
+        curl_easy_setopt(handle, CURLOPT_POST, 1L);
+        curl_easy_setopt(handle, CURLOPT_POSTFIELDS, payload);
+        curl_easy_setopt(handle, CURLOPT_POSTFIELDSIZE, (long)strlen(payload));
+    }
     result = curl_easy_perform(handle);
     if (result != CURLE_OK) {
         snprintf(err, cap, "https: %s", curl_easy_strerror(result));
@@ -64,11 +70,13 @@ done:
 
 #endif
 
-static int pk_net_get(const char *url, const char *token, PkgBuf *body, int *status,
-                      char *err, size_t cap) {
+static int pk_net_request(const char *method, const char *url, const char *token,
+                          const char *payload, PkgBuf *body, int *status,
+                          char *err, size_t cap) {
     char current[PKG_PATH_MAX * 2];
     PkgUrl parsed;
     int redirects = 0;
+    int follow = !strcmp(method, "GET");
     if (!url || strlen(url) >= sizeof current) {
         snprintf(err, cap, "registry url is too long");
         return 0;
@@ -83,9 +91,9 @@ static int pk_net_get(const char *url, const char *token, PkgBuf *body, int *sta
         if (body->ptr) body->ptr[0] = '\0';
         if (parsed.https) {
 #ifdef _WIN32
-            if (!pk_https_winhttp(&parsed, token, body, status, err, cap)) return 0;
+            if (!pk_https_winhttp(&parsed, method, token, payload, body, status, err, cap)) return 0;
 #elif defined(MELLOW_HAVE_LIBCURL)
-            if (!pk_https_curl(current, token, body, status, err, cap)) return 0;
+            if (!pk_https_curl(current, token, payload, body, status, err, cap)) return 0;
 #else
             snprintf(err, cap, "https is unavailable in this build: rebuild with libcurl");
             return 0;
@@ -93,9 +101,11 @@ static int pk_net_get(const char *url, const char *token, PkgBuf *body, int *sta
         } else {
             char location[PKG_PATH_MAX * 2];
             location[0] = '\0';
-            if (!pk_http_socket_get(&parsed, token, body, status, location, sizeof location, err, cap))
+            if (!pk_http_socket_request(&parsed, method, token, payload, body, status,
+                                        location, sizeof location, err, cap))
                 return 0;
-            if ((*status == 301 || *status == 302 || *status == 303 || *status == 307 || *status == 308) &&
+            if (follow &&
+                (*status == 301 || *status == 302 || *status == 303 || *status == 307 || *status == 308) &&
                 location[0]) {
                 if (redirects++ >= PKG_NET_MAX_REDIRECTS) {
                     snprintf(err, cap, "too many redirects");

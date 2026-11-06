@@ -3,8 +3,10 @@
 The native package client talks HTTP/1.1 to the same registry server the
 Python CLI uses. These cases serve a real registry on localhost and assert the
 C CLI reports the package rows the server published, downloads and unpacks
-.mpkg archives with its own inflate code, and refuses archives the Python
-reader would refuse, with no Python involved in the client itself.
+.mpkg archives with its own inflate code, refuses archives the Python reader
+would refuse, and keeps registry identity - login, whoami, the default
+registry, logout - in the same config file the Python client writes, with no
+Python involved in the client itself.
 """
 
 from __future__ import annotations
@@ -418,3 +420,132 @@ def test_install_reports_a_digest_the_registry_cannot_back(
     assert result.returncode != 0
     assert "package checksum mismatch" in result.stderr
     assert not _installed_current(work, "remote-demo").exists()
+
+
+def _config(tmp_path: Path) -> dict:
+    return json.loads((tmp_path / "config" / "config.json").read_text(encoding="utf-8"))
+
+
+def test_login_stores_the_token_whoami_then_reads(
+    native_binary: Path, tmp_path: Path, archive_registry: tuple[str, RegistryStore]
+) -> None:
+    registry, store = archive_registry
+    work = tmp_path / "work"
+    work.mkdir()
+
+    missing = _run(native_binary, work, _env(tmp_path), "pkg", "whoami", "--registry", registry)
+    assert missing.returncode == 2
+    assert missing.stdout == f"error: not logged in for registry {registry}\n"
+
+    logged_in = _run(native_binary, work, _env(tmp_path),
+                     "pkg", "login", "--username", "admin", "--password", "admin",
+                     "--registry", registry)
+    assert logged_in.returncode == 0, logged_in.stdout
+    assert logged_in.stdout == f"[OK] logged in as admin -> {registry}\n"
+    saved = _config(tmp_path)
+    token = saved["auth"][registry]
+    assert token in store.load_tokens()
+
+    # The token now comes from the config file alone - no --registry, no env.
+    again = _run(native_binary, work, _env(tmp_path, registry=registry), "pkg", "whoami")
+    assert again.returncode == 0, again.stdout
+    assert again.stdout == "username: admin\nscopes  : publish, read\n"
+
+
+def test_login_with_a_token_probes_the_registry_before_saving(
+    native_binary: Path, tmp_path: Path, archive_registry: tuple[str, RegistryStore]
+) -> None:
+    registry, store = archive_registry
+    work = tmp_path / "work"
+    work.mkdir()
+    env = _env(tmp_path)
+
+    bad = _run(native_binary, work, env, "pkg", "login", "--token", "no-such-token",
+               "--registry", registry)
+    assert bad.returncode == 2
+    assert bad.stdout.startswith("error: invalid token")
+    assert "hint: Verify the token exists in the registry" in bad.stdout
+    assert not (tmp_path / "config" / "config.json").exists()
+
+    token = next(iter(store.load_tokens()))
+    good = _run(native_binary, work, env, "pkg", "login", "--token", token,
+                "--registry", registry)
+    assert good.returncode == 0, good.stdout
+    assert good.stdout == f"[OK] logged in as admin -> {registry}\n"
+    assert _config(tmp_path)["auth"][registry] == token
+
+
+def test_registry_and_logout_rewrite_the_config_the_client_reads(
+    native_binary: Path, tmp_path: Path, archive_registry: tuple[str, RegistryStore]
+) -> None:
+    registry, store = archive_registry
+    work = tmp_path / "proj"
+    work.mkdir()
+    env = _env(tmp_path)
+
+    # The trailing slash is stripped, and nothing else in the file is lost.
+    configured = _run(native_binary, work, env, "pkg", "registry", f"{registry}/")
+    assert configured.returncode == 0, configured.stdout
+    assert configured.stdout == f"[OK] default registry: {registry}\n"
+    assert _config(tmp_path)["registry"] == registry
+
+    # That is now the registry the install path resolves against, with no flag.
+    installed = _run(native_binary, work, _env(tmp_path),
+                     "pkg", "install", "remote-demo", "--project-dir", str(work))
+    assert installed.returncode == 0, installed.stderr
+    assert "package installed: remote-demo@1.3.0" in installed.stdout
+
+    token = next(iter(store.load_tokens()))
+    logged_in = _run(native_binary, work, env, "pkg", "login", "--token", token)
+    assert logged_in.returncode == 0, logged_in.stdout
+    assert logged_in.stdout == f"[OK] logged in as admin -> {registry}\n"
+    assert _config(tmp_path)["auth"][registry] == token
+
+    out = _run(native_binary, work, env, "pkg", "logout")
+    assert out.returncode == 0, out.stdout
+    assert out.stdout == f"[OK] logged out from {registry}\n"
+    assert _config(tmp_path)["auth"] == {}
+
+    after = _run(native_binary, work, env, "pkg", "whoami")
+    assert after.returncode == 2
+    assert after.stdout == f"error: not logged in for registry {registry}\n"
+
+
+def test_config_writes_preserve_keys_the_client_does_not_use(
+    native_binary: Path, tmp_path: Path, archive_registry: tuple[str, RegistryStore]
+) -> None:
+    registry, store = archive_registry
+    work = tmp_path / "work"
+    work.mkdir()
+    env = _env(tmp_path)
+    config = tmp_path / "config"
+    config.mkdir()
+    (config / "config.json").write_text(
+        json.dumps(
+            {
+                "registry": registry,
+                "auth": {},
+                "default_scope": "public",
+                "trusted_authors": ["Remote Author"],
+                "publish": {"scope": "public", "signing_key": "keys/dev.pem"},
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    token = next(iter(store.load_tokens()))
+    logged_in = _run(native_binary, work, env, "pkg", "login", "--token", token)
+    assert logged_in.returncode == 0, logged_in.stdout
+    saved = _config(tmp_path)
+    assert saved["trusted_authors"] == ["Remote Author"]
+    assert saved["publish"] == {"scope": "public", "signing_key": "keys/dev.pem"}
+    assert saved["auth"] == {registry: token}
+
+    out = _run(native_binary, work, env, "pkg", "logout")
+    assert out.returncode == 0, out.stdout
+    saved = _config(tmp_path)
+    assert saved["auth"] == {}
+    assert saved["trusted_authors"] == ["Remote Author"]
+    assert saved["publish"]["signing_key"] == "keys/dev.pem"

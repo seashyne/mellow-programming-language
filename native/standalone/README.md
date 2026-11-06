@@ -60,10 +60,13 @@ Extended systems that remain outside the native runtime:
 - remote package publishing, LSP, playground, and deployment tooling
 
 The native CLI runs the package commands (`mellow pkg init|publish|
-install|list|search|info|remove|uninstall`) end to end, including remote
+install|list|search|info|remove|uninstall|login|whoami|registry|logout`)
+end to end, including remote
 registries over HTTPS: WinHTTP on Windows, libcurl on POSIX when CMake finds it,
 and raw sockets for `http://` everywhere. A remote install downloads the
 `.mpkg`, verifies its sha256, and unpacks it with the built-in DEFLATE reader.
+The auth commands save, read and clear the registry token in
+`~/.mellow/config.json`, writing the same bytes as the Python client.
 
 The migration plan for moving old Python-backed systems into C and Mellow
 runtime packages is tracked in `../../docs/PY_TO_C_RUNTIME_MIGRATION.md`.

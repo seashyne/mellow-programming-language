@@ -195,8 +195,13 @@ static void pk_usage(void) {
     puts("  mellow pkg remove <name> [--project-dir DIR]");
     puts("  mellow add <name> [--project-dir DIR] [--alias A]");
     puts("  mellow remove <name> [--project-dir DIR]");
+    puts("  mellow pkg login --token <token> | --username <u> --password <p> [--registry URL]");
+    puts("  mellow pkg whoami [--registry URL]");
+    puts("  mellow pkg registry <url>");
+    puts("  mellow pkg logout [--registry URL]");
     puts("Local registry: mellow_packages/registry, mellow_packages/installed");
     puts("Remote registry: --registry, MELLOW_REGISTRY_URL, or ~/.mellow/config.json");
+    puts("Tokens: MELLOW_PUBLISH_TOKEN, MELLOW_REGISTRY_TOKEN, or that config file");
 }
 
 int mellowrt_pkg_cli(int argc, char **argv) {
@@ -230,6 +235,10 @@ int mellowrt_pkg_cli(int argc, char **argv) {
     if (!strcmp(cmd, "add")) return pk_cmd_add(argc, argv, start);
     if (!strcmp(cmd, "remove")) return pk_cmd_remove(argc, argv, start);
     if (!strcmp(cmd, "uninstall")) return pk_cmd_uninstall(argc, argv, start);
+    if (!strcmp(cmd, "login")) return pk_cmd_login(argc, argv, start);
+    if (!strcmp(cmd, "whoami")) return pk_cmd_whoami(argc, argv, start);
+    if (!strcmp(cmd, "registry")) return pk_cmd_registry(argc, argv, start);
+    if (!strcmp(cmd, "logout")) return pk_cmd_logout(argc, argv, start);
     fprintf(stderr, "unknown package command: %s\n", cmd);
     pk_usage();
     return 2;

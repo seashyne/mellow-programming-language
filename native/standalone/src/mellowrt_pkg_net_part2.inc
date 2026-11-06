@@ -1,4 +1,4 @@
-/* ── HTTP response parsing and the raw-socket GET ───────────────────────── */
+/* ── HTTP response parsing and the raw-socket request ───────────────────── */
 
 static const char *pk_ci_find(const char *hay, const char *end, const char *needle) {
     size_t len = strlen(needle);
@@ -131,15 +131,17 @@ static int pk_http_parse(PkgBuf *raw, int *status, PkgBuf *body,
     return 1;
 }
 
-static int pk_http_socket_get(const PkgUrl *url, const char *token, PkgBuf *body, int *status,
-                              char *location, size_t loc_cap, char *err, size_t cap) {
+static int pk_http_socket_request(const PkgUrl *url, const char *method, const char *token,
+                                  const char *payload, PkgBuf *body, int *status,
+                                  char *location, size_t loc_cap, char *err, size_t cap) {
     PkgSocket fd;
     PkgBuf request = {0};
     PkgBuf raw = {0};
     int ok = 0;
     fd = pk_net_connect(url->host, url->port, err, cap);
     if (fd == PKG_INVALID_SOCKET) return 0;
-    pk_buf_puts(&request, "GET ");
+    pk_buf_puts(&request, method);
+    pk_buf_putc(&request, ' ');
     pk_buf_puts(&request, url->path);
     pk_buf_puts(&request, " HTTP/1.1\r\nHost: ");
     if (strchr(url->host, ':')) pk_buf_putc(&request, '[');
@@ -153,12 +155,20 @@ static int pk_http_socket_get(const PkgUrl *url, const char *token, PkgBuf *body
         pk_buf_puts(&request, token);
         pk_buf_puts(&request, "\r\n");
     }
+    if (payload) {
+        char length[24];
+        snprintf(length, sizeof length, "%ld", (long)strlen(payload));
+        pk_buf_puts(&request, "Content-Type: application/json\r\nContent-Length: ");
+        pk_buf_puts(&request, length);
+        pk_buf_puts(&request, "\r\n");
+    }
     pk_buf_puts(&request, "\r\n");
     if (!request.ptr) {
         snprintf(err, cap, "out of memory while building request");
         goto done;
     }
     if (!pk_send_all(fd, request.ptr, request.len, err, cap)) goto done;
+    if (payload && !pk_send_all(fd, payload, strlen(payload), err, cap)) goto done;
     if (!pk_read_all(fd, &raw, err, cap)) goto done;
     if (!pk_http_parse(&raw, status, body, location, loc_cap, err, cap)) goto done;
     ok = 1;

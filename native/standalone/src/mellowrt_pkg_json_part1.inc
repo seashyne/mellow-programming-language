@@ -83,3 +83,59 @@ static int pj_save(const char *path, const PjValue *value) {
     fputc('\n', fp);
     return fclose(fp) == 0;
 }
+
+/* ── tree edits and the compact form the registry payloads use ──────────── */
+
+/* Replaces key's value, or appends when the key is new. Takes ownership. */
+static int pj_obj_put(PjValue *object, const char *key, PjValue *child) {
+    size_t i;
+    if (!object || object->type != PJ_OBJECT || !key || !child) return 0;
+    for (i = 0; i < object->count; ++i) {
+        if (strcmp(object->keys[i], key)) continue;
+        pj_free(object->items[i]);
+        object->items[i] = child;
+        return 1;
+    }
+    return pj_obj_set(object, key, child);
+}
+
+static int pj_obj_del(PjValue *object, const char *key) {
+    size_t i;
+    if (!object || object->type != PJ_OBJECT || !key) return 0;
+    for (i = 0; i < object->count; ++i) {
+        if (strcmp(object->keys[i], key)) continue;
+        pj_free(object->items[i]);
+        free(object->keys[i]);
+        if (i + 1 < object->count) {
+            memmove(object->keys + i, object->keys + i + 1, sizeof(char *) * (object->count - i - 1));
+            memmove(object->items + i, object->items + i + 1,
+                    sizeof(PjValue *) * (object->count - i - 1));
+        }
+        object->count--;
+        return 1;
+    }
+    return 0;
+}
+
+static void pj_dump_string(const char *text, PkgBuf *out) {
+    const unsigned char *p = (const unsigned char *)(text ? text : "");
+    pk_buf_putc(out, '"');
+    for (; *p; ++p) {
+        switch (*p) {
+        case '"': pk_buf_puts(out, "\\\""); break;
+        case '\\': pk_buf_puts(out, "\\\\"); break;
+        case '\n': pk_buf_puts(out, "\\n"); break;
+        case '\r': pk_buf_puts(out, "\\r"); break;
+        case '\t': pk_buf_puts(out, "\\t"); break;
+        default:
+            if (*p < 0x20) {
+                char escape[8];
+                snprintf(escape, sizeof escape, "\\u%04x", (unsigned)*p);
+                pk_buf_puts(out, escape);
+            } else {
+                pk_buf_putc(out, (char)*p);
+            }
+        }
+    }
+    pk_buf_putc(out, '"');
+}

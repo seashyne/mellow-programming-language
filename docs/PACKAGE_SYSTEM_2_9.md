@@ -165,13 +165,17 @@ mellow pkg info NAME [--registry URL]
 mellow pkg add NAME [--alias A] [--project-dir DIR] [--no-deps]
 mellow pkg remove NAME [--project-dir DIR]
 mellow pkg uninstall NAME [--project-dir DIR]
+mellow pkg login --token TOKEN | --username U --password P
+mellow pkg whoami [--registry URL]
+mellow pkg registry URL
+mellow pkg logout
 ```
 
-`install`, `add`, `remove`, `uninstall`, `search`, and `publish` also work as
-top-level verbs. The native commands read and write the same `mellow.toml`,
-`mellow.pkg.json`, `mellow.lock`, and `.mellow_aliases.json` formats as the
-Python reference, including recursive dependency installs, `^`/`~`/range
-version selection, and creator metadata.
+`install`, `add`, `remove`, `uninstall`, `search`, `publish`, `login`, `whoami`,
+`registry`, and `logout` also work as top-level verbs. The native commands read
+and write the same `mellow.toml`, `mellow.pkg.json`, `mellow.lock`, and
+`.mellow_aliases.json` formats as the Python reference, including recursive
+dependency installs, `^`/`~`/range version selection, and creator metadata.
 
 `search` and `info` check the local registry first and then query the configured
 registry over HTTP(S). The registry URL resolves in this order:
@@ -180,13 +184,25 @@ registry over HTTP(S). The registry URL resolves in this order:
 public registry. Tokens come from `MELLOW_PUBLISH_TOKEN` /
 `MELLOW_REGISTRY_TOKEN` or the `auth` map in the same config file.
 
+That config file is also written natively. `pkg registry URL` stores the default
+URL with trailing slashes trimmed, `pkg login --token` probes
+`/api/v1/auth/whoami` before saving anything (a rejected token leaves the file
+untouched and prints the same hint as the Python client), `pkg login
+--username/--password` posts to `/api/v1/auth/login` and saves the token it
+returns, `pkg whoami` reads the saved token back, and `pkg logout` clears only
+that registry's entry. Bytes match `json.dumps(cfg, indent=2)`: same key order,
+trailing newline, and any key the native client does not use survives the
+rewrite, so a token saved by either client is readable by the other.
+
 Transport is native on every build: plain HTTP uses a raw-socket HTTP/1.1
 client, HTTPS uses WinHTTP on Windows (loaded at call time) or libcurl on POSIX
 when CMake finds it. A POSIX build without libcurl still serves `http://`
 registries and reports a clear error for `https://`; `MELLOW_HTTP_TIMEOUT`
-bounds connects and reads. The plain HTTP client decodes chunked bodies and
-follows up to three absolute redirects, matching header names from the start of
-each line so `Content-Location` cannot be read as `Location`.
+bounds connects and reads. Every transport sends `GET` or `POST` with a JSON
+body. The plain HTTP client decodes chunked bodies and
+follows up to three absolute redirects for `GET` only, matching header names
+from the start of each line so `Content-Location` cannot be read as `Location`;
+a `POST` that redirects is reported rather than silently re-issued.
 
 Installs resolve from the local registry plus bundled `starter_packages/` first.
 When neither has the package, the native client asks the configured registry for
@@ -202,7 +218,10 @@ any file (so `../` and absolute entries fail with `unsafe archive entry`, exactl
 like the Python reader), checks each entry against its stored CRC-32, sizes output
 from the declared uncompressed length, and refuses ZIP64 and methods other than
 stored and deflate. A failed unpack removes the half-written package folder.
-Remote publishing remains Python-only.
+Remote publishing remains Python-only. Password login needs a registry that
+implements `/api/v1/auth/login`: the reference server in
+`src/mellowlang/registry/` does, the public Cloudflare Worker does not, so
+`pkg login --token` is the path that works against the deployed registry.
 
 ## Publishing an update
 
@@ -226,7 +245,8 @@ or major version instead.
 - Package tooling is split: local init/publish/install/list/search/info/add/
   remove run natively in the standalone C binary, and the native commands read
   remote registries over HTTP(S), including downloading, verifying and unpacking
-  `.mpkg` archives during install. Remote publishing and manifest signing remain
+  `.mpkg` archives during install and the registry identity commands that write
+  `$MELLOW_CONFIG_DIR/config.json`. Remote publishing and manifest signing remain
   Python-only.
 - The repository registry server is suitable for development and self-hosting;
   production deployment still needs durable database/object storage,
