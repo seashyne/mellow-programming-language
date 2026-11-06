@@ -112,6 +112,12 @@ jobs:
         run: python -m pytest -q tests/native/test_native_stdlib_parity.py -p no:cacheprovider
       - name: Run standalone C CLI tests
         run: python -m pytest -q tests/native/test_full_native_c_cli.py -p no:cacheprovider
+      - name: Run native package manager tests
+        run: |
+          python -m pytest -q \
+            tests/native/test_native_pkg_cli.py \
+            tests/native/test_native_pkg_remote.py \
+            -p no:cacheprovider
       - name: Run native architecture contracts
         run: python -m pytest -q tests/native/test_arm_runtime_contract.py -p no:cacheprovider
       - name: Run Mellow UI framework tests
