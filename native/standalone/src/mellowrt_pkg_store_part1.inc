@@ -49,7 +49,8 @@ static void pk_obj_remove(PjValue *object, const char *key) {
     }
 }
 
-static int pk_lock_update(const char *base, const PkgManifest *m, const char *version, const char *registry) {
+static int pk_lock_update(const char *base, const PkgManifest *m, const char *version,
+                          const char *registry, const char *sha256) {
     char path[PKG_PATH_MAX];
     PjValue *lock;
     PjValue *packages;
@@ -105,7 +106,7 @@ static int pk_lock_update(const char *base, const PkgManifest *m, const char *ve
     pj_obj_set(entry, "authors", pk_json_string_list(author_ptrs, m->author_count));
     pj_obj_set(entry, "creator", pj_new_string(creator));
     pj_obj_set(entry, "dependencies", deps);
-    pj_obj_set(entry, "sha256", pj_new(PJ_NULL));
+    pj_obj_set(entry, "sha256", sha256 && *sha256 ? pj_new_string(sha256) : pj_new(PJ_NULL));
     pj_obj_set(packages, m->name, entry);
     root_deps = pk_json_child_object(root, "dependencies");
     if (root_deps && !pj_obj_get(root_deps, m->name))

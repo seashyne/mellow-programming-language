@@ -1,13 +1,24 @@
 /* ── registry context, install, publish ──────────────────────────────────── */
 
-static int pk_lock_update(const char *base, const PkgManifest *m, const char *version, const char *registry);
+static int pk_lock_update(const char *base, const PkgManifest *m, const char *version,
+                          const char *registry, const char *sha256);
 static void pk_lock_remove(const char *base, const char *name);
+static const char *pk_registry_url(const char *explicit_url);
 
 typedef struct {
     char cwd[PKG_PATH_MAX];
     char project[PKG_PATH_MAX];
+    char registry[PKG_PATH_MAX];
     int has_project;
 } PkgCtx;
+
+/* Filled in by the remote module: downloads and verifies an mpkg archive. */
+static int pk_remote_fetch(PkgCtx *ctx, const char *name, const char *spec, char *resolved,
+                           size_t resolved_cap, PkgBuf *raw, char *sha256, size_t sha_cap,
+                           char *err, size_t err_cap);
+/* Filled in by the zip module: unpacks an mpkg archive under root. */
+static int pk_zip_extract(const char *archive, size_t archive_len, const char *root,
+                          int *files_written, char *err, size_t err_cap);
 
 typedef struct {
     char name[128];
@@ -58,6 +69,7 @@ static void pk_ctx_init(PkgCtx *ctx) {
         snprintf(ctx->cwd, sizeof ctx->cwd, ".");
     }
     pk_project_from(ctx->cwd, ctx->project, sizeof ctx->project, &ctx->has_project);
+    snprintf(ctx->registry, sizeof ctx->registry, "%s", pk_registry_url(NULL));
 }
 
 static void pk_installed_root(const PkgCtx *ctx, int project_mode, char *out, size_t cap) {
@@ -139,10 +151,14 @@ static int pk_install_recursive(PkgCtx *ctx, int project_mode, const char *ref, 
     char src[PKG_PATH_MAX];
     char installed_root[PKG_PATH_MAX];
     char target[PKG_PATH_MAX];
+    char package_parent[PKG_PATH_MAX];
     char package_dir[PKG_PATH_MAX];
     char manifest_path[PKG_PATH_MAX];
     PkgManifest manifest;
+    PkgBuf archive = {0};
+    char sha256[65];
     char visit_key[256];
+    int from_remote = 0;
     int i;
     if (depth > PKG_MAX_DEPTH) {
         snprintf(err, err_cap, "dependency depth exceeded for %s", ref);
@@ -154,13 +170,21 @@ static int pk_install_recursive(PkgCtx *ctx, int project_mode, const char *ref, 
         return 0;
     }
     if (!version || !*version) version = ref_version;
+    sha256[0] = '\0';
     if (!pk_find_source(ctx, name, version, src, sizeof src, resolved, sizeof resolved)) {
-        snprintf(err, err_cap, "package not found in local registry: %s", name);
-        return 0;
+        int fetched = pk_remote_fetch(ctx, name, version, resolved, sizeof resolved, &archive,
+                                      sha256, sizeof sha256, err, err_cap);
+        if (fetched != 1) {
+            if (fetched == 2)
+                snprintf(err, err_cap, "package not found in local registry: %s", name);
+            return 0;
+        }
+        from_remote = 1;
     }
     snprintf(visit_key, sizeof visit_key, "%s@%s", name, resolved);
     for (i = 0; i < visited->count; ++i) {
         if (!strcmp(visited->items[i], visit_key)) {
+            pk_buf_free(&archive);
             snprintf(out->name, sizeof out->name, "%s", name);
             snprintf(out->version, sizeof out->version, "%s", resolved);
             return 1;
@@ -171,13 +195,28 @@ static int pk_install_recursive(PkgCtx *ctx, int project_mode, const char *ref, 
     pk_installed_root(ctx, project_mode, installed_root, sizeof installed_root);
     pk_join(target, sizeof target, installed_root, name);
     pk_join2(target, sizeof target, "current");
-    {
-        char parent[PKG_PATH_MAX];
-        pk_dirname(target, parent, sizeof parent);
-        pk_remove_tree(parent);
-    }
+    pk_dirname(target, package_parent, sizeof package_parent);
+    pk_remove_tree(package_parent);
     pk_join(package_dir, sizeof package_dir, target, "package");
-    if (!pk_mkdirs(package_dir) || !pk_copy_tree(src, package_dir, 0, NULL)) {
+    if (from_remote) {
+        char archive_path[PKG_PATH_MAX];
+        int files = 0;
+        pk_join(archive_path, sizeof archive_path, target, "package.mpkg");
+        if (!pk_mkdirs(package_dir) ||
+            !pk_zip_extract(archive.ptr, archive.len, package_dir, &files, err, err_cap)) {
+            pk_buf_free(&archive);
+            if (!err[0]) snprintf(err, err_cap, "could not unpack archive: %s", name);
+            pk_remove_tree(package_parent);
+            return 0;
+        }
+        if (!pk_write_file(archive_path, archive.ptr, archive.len)) {
+            pk_buf_free(&archive);
+            snprintf(err, err_cap, "could not save archive: %s", name);
+            return 0;
+        }
+        pk_buf_free(&archive);
+        snprintf(src, sizeof src, "%s", package_dir);
+    } else if (!pk_mkdirs(package_dir) || !pk_copy_tree(src, package_dir, 0, NULL)) {
         snprintf(err, err_cap, "could not copy package files: %s", name);
         return 0;
     }
@@ -193,7 +232,9 @@ static int pk_install_recursive(PkgCtx *ctx, int project_mode, const char *ref, 
     pk_manifest_creator(&manifest, out->creator, sizeof out->creator);
     snprintf(out->installed_to, sizeof out->installed_to, "%s", target);
     snprintf(out->source, sizeof out->source, "%s", src);
-    if (project_mode && ctx->has_project) pk_lock_update(ctx->project, &manifest, resolved, "local");
+    if (project_mode && ctx->has_project)
+        pk_lock_update(ctx->project, &manifest, resolved,
+                       from_remote ? ctx->registry : "local", from_remote ? sha256 : NULL);
     if (with_deps) {
         for (i = 0; i < manifest.dep_count; ++i) {
             const char *spec = manifest.dep_specs[i];

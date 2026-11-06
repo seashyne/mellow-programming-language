@@ -13,6 +13,7 @@
 
 #include <ctype.h>
 #include <errno.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -53,5 +54,7 @@
 #include "mellowrt_pkg_manifest.inc"
 #include "mellowrt_pkg_store.inc"
 #include "mellowrt_pkg_net.inc"
+#include "mellowrt_pkg_sha.inc"
+#include "mellowrt_pkg_zip.inc"
 #include "mellowrt_pkg_remote.inc"
 #include "mellowrt_pkg_cli.inc"

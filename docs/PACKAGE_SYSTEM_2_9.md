@@ -188,9 +188,21 @@ bounds connects and reads. The plain HTTP client decodes chunked bodies and
 follows up to three absolute redirects, matching header names from the start of
 each line so `Content-Location` cannot be read as `Location`.
 
-Installs still resolve from the local registry plus bundled `starter_packages/`.
-Remote installs need the `.mpkg` ZIP reader, so `pkg install --online` and
-remote publishing remain Python-only for now.
+Installs resolve from the local registry plus bundled `starter_packages/` first.
+When neither has the package, the native client asks the configured registry for
+its version list, picks the version the spec allows, reads the archive digest
+from `/versions/<version>`, reuses `~/.mellow/cache/packages/<name>/<version>.mpkg`
+when that digest matches, and otherwise downloads and caches the archive. The
+cache path, the digest check, and the unpacked layout match the Python client, so
+`mellow pkg install <name>` and `python -m mellowlang pkg install <name>` leave the
+same `current/package/`, `current/package.mpkg`, `current/manifest.json` and the
+same `sha256` in `mellow.lock`. The `.mpkg` reader is the C DEFLATE inflate in
+`mellowrt_pkg_zip*.inc`: it validates every central-directory name before writing
+any file (so `../` and absolute entries fail with `unsafe archive entry`, exactly
+like the Python reader), checks each entry against its stored CRC-32, sizes output
+from the declared uncompressed length, and refuses ZIP64 and methods other than
+stored and deflate. A failed unpack removes the half-written package folder.
+Remote publishing remains Python-only.
 
 ## Publishing an update
 
@@ -212,9 +224,10 @@ or major version instead.
 ## Known boundaries
 
 - Package tooling is split: local init/publish/install/list/search/info/add/
-  remove run natively in the standalone C binary, and native search/info also
-  read remote registries over HTTP(S). Remote installs, `.mpkg` ZIP archives,
-  remote publishing, and manifest signing remain Python-only.
+  remove run natively in the standalone C binary, and the native commands read
+  remote registries over HTTP(S), including downloading, verifying and unpacking
+  `.mpkg` archives during install. Remote publishing and manifest signing remain
+  Python-only.
 - The repository registry server is suitable for development and self-hosting;
   production deployment still needs durable database/object storage,
   operational monitoring, backups, rate limiting, and key rotation.

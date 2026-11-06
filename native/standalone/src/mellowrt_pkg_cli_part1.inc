@@ -28,6 +28,12 @@ static int pk_latest_version(const PkgCtx *ctx, const char *name, char *out, siz
     return 1;
 }
 
+/* --registry overrides whatever pk_ctx_init resolved from env or config. */
+static void pk_ctx_registry(PkgCtx *ctx, const PkgArgs *args) {
+    if (args->registry && *args->registry)
+        snprintf(ctx->registry, sizeof ctx->registry, "%s", pk_registry_url(args->registry));
+}
+
 static int pk_cmd_add(int argc, char **argv, int start) {
     PkgArgs args;
     PkgCtx ctx;
@@ -50,6 +56,7 @@ static int pk_cmd_add(int argc, char **argv, int start) {
         return 2;
     }
     pk_ctx_init(&ctx);
+    pk_ctx_registry(&ctx, &args);
     pk_project_base(&ctx, args.project_dir, base, sizeof base);
     snprintf(ctx.project, sizeof ctx.project, "%s", base);
     ctx.has_project = 1;
@@ -68,8 +75,17 @@ static int pk_cmd_add(int argc, char **argv, int start) {
     if (args.version && *args.version) {
         spec_in = args.version;
     } else {
-        if (!pk_latest_version(&ctx, args.first, latest, sizeof latest)) {
+        PkgRow row;
+        char remote_err[PKG_ERR_CAP] = {0};
+        int known = pk_latest_version(&ctx, args.first, latest, sizeof latest);
+        if (!known) {
+            known = pk_remote_info(ctx.registry, args.first, &row, remote_err, sizeof remote_err)
+                    && *row.version;
+            if (known) snprintf(latest, sizeof latest, "%s", row.version);
+        }
+        if (!known) {
             fprintf(stderr, "package not found in local registry: %s\n", args.first);
+            if (remote_err[0]) fprintf(stderr, "%s\n", remote_err);
             return 2;
         }
         snprintf(spec, sizeof spec, "^%s", latest);

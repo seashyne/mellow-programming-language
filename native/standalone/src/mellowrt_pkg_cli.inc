@@ -15,6 +15,9 @@ typedef struct {
 static int pk_cmd_search(int argc, char **argv, int start);
 static int pk_cmd_info(int argc, char **argv, int start);
 
+/* --registry overrides whatever pk_ctx_init resolved from env or config. */
+static void pk_ctx_registry(PkgCtx *ctx, const PkgArgs *args);
+
 static void pk_args_parse(int argc, char **argv, int start, PkgArgs *args) {
     int i;
     int positionals = 0;
@@ -142,6 +145,7 @@ static int pk_cmd_install(int argc, char **argv, int start) {
         return 2;
     }
     pk_ctx_init(&ctx);
+    pk_ctx_registry(&ctx, &args);
     project_mode = args.project_dir != NULL;
     if (project_mode) {
         char base[PKG_PATH_MAX];

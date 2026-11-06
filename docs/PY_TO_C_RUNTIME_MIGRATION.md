@@ -145,13 +145,17 @@ Landed: `native/standalone/src/mellowrt_pkg.c` implements the local registry
 workflow end to end — `pkg init`, `publish`, `install`, `list`, `search`,
 `info`, `add`, `remove`, and `uninstall`, including recursive dependency
 installs and the shared `mellow.toml`/`mellow.pkg.json`/`mellow.lock`/
-`.mellow_aliases.json` formats. Native `search`/`info` also read remote
-registries over HTTP(S): raw sockets for `http://`, WinHTTP on Windows and
+`.mellow_aliases.json` formats. The same binary reads remote registries over
+HTTP(S) for every read path: raw sockets for `http://`, WinHTTP on Windows and
 libcurl on POSIX for `https://`, with the registry URL resolved from
-`--registry`, `MELLOW_REGISTRY_URL`, or `~/.mellow/config.json`.
+`--registry`, `MELLOW_REGISTRY_URL`, or `~/.mellow/config.json`. `install` and
+`add` finish the job without Python: on a local miss they ask the registry for
+the version list and archive digest, download the `.mpkg`, cache it under
+`~/.mellow/cache/packages/`, unpack it with the C DEFLATE reader in
+`mellowrt_pkg_zip*.inc`, and record the archive `sha256` in `mellow.lock`.
 `tests/native/test_native_pkg_cli.py` and `tests/native/test_native_pkg_remote.py`
-are the conformance gates. Remaining: `.mpkg` ZIP archives (remote install),
-remote publish/login, signature verification, and the update planner.
+are the conformance gates, and the CI `native-x64` job runs both.
+Remaining: remote publish/login, signature verification, and the update planner.
 
 ### P4: Developer Tooling
 

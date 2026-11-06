@@ -1,17 +1,27 @@
 /* ── registry configuration and JSON requests ───────────────────────────── */
 
-static int pk_config_file(char *out, size_t cap) {
+static int pk_config_dir(char *out, size_t cap) {
     const char *dir = getenv("MELLOW_CONFIG_DIR");
-    if (dir && *dir) return pk_join(out, cap, dir, "config.json");
+    if (!dir || !*dir) {
 #ifdef _WIN32
-    dir = getenv("USERPROFILE");
+        dir = getenv("USERPROFILE");
 #else
-    dir = getenv("HOME");
+        dir = getenv("HOME");
 #endif
-    if (!dir || !*dir) return 0;
-    snprintf(out, cap, "%s/.mellow/config.json", dir);
+        if (!dir || !*dir) return 0;
+        snprintf(out, cap, "%s/.mellow", dir);
+        pk_slashes(out);
+        return 1;
+    }
+    snprintf(out, cap, "%s", dir);
     pk_slashes(out);
     return 1;
+}
+
+static int pk_config_file(char *out, size_t cap) {
+    char dir[PKG_PATH_MAX];
+    if (!pk_config_dir(dir, sizeof dir)) return 0;
+    return pk_join(out, cap, dir, "config.json");
 }
 
 static const char *pk_registry_url(const char *explicit_url) {
@@ -119,13 +129,15 @@ static PjValue *pk_remote_json(const char *registry, const char *path, const cha
         pk_buf_free(&body);
         return NULL;
     }
-    if (status < 200 || status >= 300) {
-        snprintf(err, cap, "registry returned http %d", status);
-        pk_buf_free(&body);
-        return NULL;
-    }
     root = pj_parse(body.ptr ? body.ptr : "", body.len);
     pk_buf_free(&body);
+    if (status < 200 || status >= 300) {
+        const char *message = root ? pj_str(root, "error", NULL) : NULL;
+        if (message) snprintf(err, cap, "%s", message);
+        else snprintf(err, cap, "registry returned http %d", status);
+        pj_free(root);
+        return NULL;
+    }
     if (!root) {
         snprintf(err, cap, "registry returned invalid json");
         return NULL;
@@ -136,4 +148,26 @@ static PjValue *pk_remote_json(const char *registry, const char *path, const cha
         return NULL;
     }
     return root;
+}
+
+/* Same request shape as pk_remote_json but keeps the body byte-for-byte. */
+static int pk_remote_bytes(const char *registry, const char *path, const char *token,
+                           PkgBuf *out, char *err, size_t cap) {
+    char url[PKG_PATH_MAX * 2];
+    int status = 0;
+    if (strlen(registry) + strlen(path) >= sizeof url) {
+        snprintf(err, cap, "registry url is too long");
+        return 0;
+    }
+    snprintf(url, sizeof url, "%s%s", registry, path);
+    if (!pk_net_get(url, token, out, &status, err, cap)) {
+        pk_buf_free(out);
+        return 0;
+    }
+    if (status < 200 || status >= 300) {
+        snprintf(err, cap, "registry returned http %d", status);
+        pk_buf_free(out);
+        return 0;
+    }
+    return 1;
 }

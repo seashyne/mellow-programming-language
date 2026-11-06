@@ -1,17 +1,21 @@
-"""Standalone C parity for the remote registry read path.
+"""Standalone C parity for the remote registry client.
 
 The native package client talks HTTP/1.1 to the same registry server the
 Python CLI uses. These cases serve a real registry on localhost and assert the
-C CLI reports the package rows the server published, with no Python involved
-in the client itself.
+C CLI reports the package rows the server published, downloads and unpacks
+.mpkg archives with its own inflate code, and refuses archives the Python
+reader would refuse, with no Python involved in the client itself.
 """
 
 from __future__ import annotations
 
+import hashlib
+import io
 import json
 import os
 import subprocess
 import threading
+import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -40,6 +44,77 @@ def _env(tmp_path: Path, registry: str | None = None) -> dict[str, str]:
     return env
 
 
+def _mpkg(entries: dict[str, str]) -> bytes:
+    """Build the DEFLATE zip a registry serves for a published package."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, text in entries.items():
+            archive.writestr(name, text)
+    return buffer.getvalue()
+
+
+def _package_entries(name: str, version: str, deps: dict[str, str] | None = None) -> dict[str, str]:
+    lines = [f'name = "{name}"', f'version = "{version}"', 'entry = "src/main.mellow"',
+             'authors = ["Remote Author"]']
+    if deps:
+        lines.append("[dependencies]")
+        lines.extend(f'{dep} = "{spec}"' for dep, spec in deps.items())
+    return {
+        "mellow.toml": "\n".join(lines) + "\n",
+        "mellow.pkg.json": json.dumps({"name": name, "version": version}),
+        "src/main.mellow": f'print("{name} {version}")\n',
+    }
+
+
+def _serve(store: RegistryStore):
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    httpd.store = store  # type: ignore[attr-defined]
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{httpd.server_address[1]}"
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        thread.join(timeout=5)
+
+
+def _publish(store: RegistryStore, name: str, version: str, archive: bytes) -> None:
+    token = next(iter(store.load_tokens()))
+    manifest = {
+        "name": name,
+        "version": version,
+        "entry": "src/main.mellow",
+        "description": f"{name} published as an mpkg archive",
+        "authors": ["Remote Author"],
+        "license": "MIT",
+    }
+    published = store.publish(token, manifest, archive, None, f"{name}-{version}.mpkg")
+    assert published["ok"], published
+
+
+def _archive_store(tmp_path: Path) -> RegistryStore:
+    """A registry whose packages are real .mpkg archives, as publish writes them."""
+    store = RegistryStore(tmp_path / "archive-registry")
+    _publish(store, "remote-demo", "1.2.3", _mpkg(_package_entries("remote-demo", "1.2.3")))
+    _publish(store, "remote-demo", "1.3.0", _mpkg(_package_entries("remote-demo", "1.3.0")))
+    _publish(store, "child-pkg", "0.5.0", _mpkg(_package_entries("child-pkg", "0.5.0")))
+    _publish(
+        store,
+        "parent-pkg",
+        "0.2.0",
+        _mpkg(_package_entries("parent-pkg", "0.2.0", {"child-pkg": "^0.5.0"})),
+    )
+    return store
+
+
+@pytest.fixture()
+def archive_registry(tmp_path: Path):
+    store = _archive_store(tmp_path)
+    for url in _serve(store):
+        yield url, store
+
+
 @pytest.fixture()
 def registry_url(tmp_path: Path) -> str:
     store = RegistryStore(tmp_path / "registry-data")
@@ -58,16 +133,7 @@ def registry_url(tmp_path: Path) -> str:
     published = store.publish(token, manifest, b"PK\x03\x04remote-demo-next", None, "remote-demo-1.3.0.mpkg")
     assert published["ok"], published
 
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    httpd.store = store  # type: ignore[attr-defined]
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
-    thread.start()
-    try:
-        yield f"http://127.0.0.1:{httpd.server_address[1]}"
-    finally:
-        httpd.shutdown()
-        httpd.server_close()
-        thread.join(timeout=5)
+    yield from _serve(store)
 
 
 def test_remote_search_reads_registry_rows(native_binary: Path, tmp_path: Path, registry_url: str) -> None:
@@ -205,3 +271,150 @@ def test_redirect_and_chunked_response_are_parsed(
     assert "- redirect-demo  latest=9.9.9  creator=Redirect Author" in result.stdout
     assert "versions=9.9.8,9.9.9" in result.stdout
     assert "Reached through a redirect" in result.stdout
+
+
+def _installed_current(work: Path, name: str) -> Path:
+    return work / "mellow_packages" / "installed" / name / "current"
+
+
+def test_install_unpacks_the_remote_archive_and_locks_its_digest(
+    native_binary: Path, tmp_path: Path, archive_registry: tuple[str, RegistryStore]
+) -> None:
+    registry, store = archive_registry
+    work = tmp_path / "proj"
+    work.mkdir()
+    result = _run(native_binary, work, _env(tmp_path, registry=registry),
+                  "pkg", "install", "remote-demo", "--project-dir", str(work))
+    assert result.returncode == 0, result.stderr
+    assert "package installed: remote-demo@1.3.0" in result.stdout
+    assert "entry   : src/main.mellow" in result.stdout
+    assert "creator : Remote Author" in result.stdout
+
+    current = _installed_current(work, "remote-demo")
+    package = current / "package"
+    assert (package / "src" / "main.mellow").read_text(encoding="utf-8") == 'print("remote-demo 1.3.0")\n'
+    assert (package / "mellow.pkg.json").read_text(encoding="utf-8") == json.dumps(
+        {"name": "remote-demo", "version": "1.3.0"}
+    )
+    assert 'version = "1.3.0"' in (package / "mellow.toml").read_text(encoding="utf-8")
+
+    served = (store.packages_dir / "remote-demo" / "1.3.0" / "remote-demo-1.3.0.mpkg").read_bytes()
+    assert (current / "package.mpkg").read_bytes() == served
+    manifest = json.loads((current / "manifest.json").read_text(encoding="utf-8"))
+    assert (manifest["name"], manifest["version"]) == ("remote-demo", "1.3.0")
+    assert manifest["entry"] == "src/main.mellow"
+
+    cached = tmp_path / "config" / "cache" / "packages" / "remote-demo" / "1.3.0.mpkg"
+    assert cached.read_bytes() == served
+
+    lock = json.loads((work / "mellow.lock").read_text(encoding="utf-8"))
+    assert lock["registry"] == registry
+    assert lock["packages"]["remote-demo"]["sha256"] == hashlib.sha256(served).hexdigest()
+
+
+def test_install_honours_a_pinned_remote_version_and_reuses_the_cache(
+    native_binary: Path, tmp_path: Path, archive_registry: tuple[str, RegistryStore]
+) -> None:
+    registry, store = archive_registry
+    work = tmp_path / "proj"
+    work.mkdir()
+    env = _env(tmp_path, registry=registry)
+    result = _run(native_binary, work, env, "pkg", "install", "remote-demo@1.2.3",
+                  "--project-dir", str(work))
+    assert result.returncode == 0, result.stderr
+    assert "package installed: remote-demo@1.2.3" in result.stdout
+
+    package = _installed_current(work, "remote-demo") / "package"
+    assert (package / "src" / "main.mellow").read_text(encoding="utf-8") == 'print("remote-demo 1.2.3")\n'
+
+    served = (store.packages_dir / "remote-demo" / "1.2.3" / "remote-demo-1.2.3.mpkg").read_bytes()
+    cached = tmp_path / "config" / "cache" / "packages" / "remote-demo" / "1.2.3.mpkg"
+    assert cached.read_bytes() == served
+    # A second install reads the cache: the archive never leaves its file again.
+    (store.packages_dir / "remote-demo" / "1.2.3" / "remote-demo-1.2.3.mpkg").unlink()
+    again = _run(native_binary, work, env, "pkg", "install", "remote-demo@1.2.3",
+                 "--project-dir", str(work))
+    assert again.returncode == 0, again.stderr
+    assert "package installed: remote-demo@1.2.3" in again.stdout
+
+
+def test_add_resolves_a_dependency_that_only_exists_remotely(
+    native_binary: Path, tmp_path: Path, archive_registry: tuple[str, RegistryStore]
+) -> None:
+    registry, store = archive_registry
+    work = tmp_path / "proj"
+    (work / "src").mkdir(parents=True)
+    (work / "mellow.toml").write_text(
+        'name = "consumer"\nversion = "0.1.0"\nentry = "src/main.mellow"\n', encoding="utf-8"
+    )
+    (work / "src" / "main.mellow").write_text('print("consumer")\n', encoding="utf-8")
+
+    result = _run(native_binary, work, _env(tmp_path), "pkg", "add", "remote-demo",
+                  "--project-dir", str(work), "--registry", registry)
+    assert result.returncode == 0, result.stderr
+    assert "dependency added: remote-demo (^1.3.0)" in result.stdout
+    assert 'remote-demo = "^1.3.0"' in (work / "mellow.toml").read_text(encoding="utf-8")
+
+    served = (store.packages_dir / "remote-demo" / "1.3.0" / "remote-demo-1.3.0.mpkg").read_bytes()
+    lock = json.loads((work / "mellow.lock").read_text(encoding="utf-8"))
+    assert lock["registry"] == registry
+    assert lock["packages"]["remote-demo"]["sha256"] == hashlib.sha256(served).hexdigest()
+    assert (
+        _installed_current(work, "remote-demo") / "package" / "src" / "main.mellow"
+    ).read_text(encoding="utf-8") == 'print("remote-demo 1.3.0")\n'
+
+
+def test_install_pulls_a_remote_dependency(
+    native_binary: Path, tmp_path: Path, archive_registry: tuple[str, RegistryStore]
+) -> None:
+    registry, _store = archive_registry
+    work = tmp_path / "proj"
+    work.mkdir()
+    result = _run(native_binary, work, _env(tmp_path, registry=registry),
+                  "pkg", "install", "parent-pkg", "--project-dir", str(work))
+    assert result.returncode == 0, result.stderr
+    assert "package installed: parent-pkg@0.2.0" in result.stdout
+    assert (
+        _installed_current(work, "child-pkg") / "package" / "src" / "main.mellow"
+    ).read_text(encoding="utf-8") == 'print("child-pkg 0.5.0")\n'
+
+    listed = _run(native_binary, work, _env(tmp_path, registry=registry), "pkg", "list")
+    assert listed.returncode == 0, listed.stderr
+    assert [line.split(" by ")[0] for line in listed.stdout.strip().splitlines()] == [
+        "- child-pkg@0.5.0",
+        "- parent-pkg@0.2.0",
+    ]
+
+
+def test_install_refuses_an_archive_that_escapes_its_folder(
+    native_binary: Path, tmp_path: Path, archive_registry: tuple[str, RegistryStore]
+) -> None:
+    registry, store = archive_registry
+    entries = _package_entries("escape-pkg", "0.1.0")
+    entries["../outside.txt"] = "should never reach disk\n"
+    _publish(store, "escape-pkg", "0.1.0", _mpkg(entries))
+
+    work = tmp_path / "proj"
+    work.mkdir()
+    result = _run(native_binary, work, _env(tmp_path),
+                  "pkg", "install", "escape-pkg", "--project-dir", str(work), "--registry", registry)
+    assert result.returncode != 0
+    assert "unsafe archive entry: ../outside.txt" in result.stderr
+    assert not (work / "outside.txt").exists()
+    assert not (work / "mellow_packages" / "installed" / "escape-pkg").exists()
+
+
+def test_install_reports_a_digest_the_registry_cannot_back(
+    native_binary: Path, tmp_path: Path, archive_registry: tuple[str, RegistryStore]
+) -> None:
+    registry, store = archive_registry
+    path = store.packages_dir / "remote-demo" / "1.3.0" / "remote-demo-1.3.0.mpkg"
+    path.write_bytes(path.read_bytes() + b"tampered")
+
+    work = tmp_path / "proj"
+    work.mkdir()
+    result = _run(native_binary, work, _env(tmp_path, registry=registry),
+                  "pkg", "install", "remote-demo", "--project-dir", str(work))
+    assert result.returncode != 0
+    assert "package checksum mismatch" in result.stderr
+    assert not _installed_current(work, "remote-demo").exists()
