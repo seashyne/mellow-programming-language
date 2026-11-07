@@ -159,7 +159,11 @@ Registry identity is native too: `pkg login|whoami|registry|logout` probe
 `/api/v1/auth/whoami` and `/api/v1/auth/login` over `POST` and rewrite
 `~/.mellow/config.json` with the same bytes Python writes, so a token saved by
 either client is read by the other.
-Remaining: remote publish, signature verification, and the update planner.
+`pkg publish <dir> --online` closes the write path: the C client builds the
+`.mpkg` with its own ZIP writer, base64-encodes it, and `POST`s the same payload
+`publish_remote()` sends, so the public registry serves packages that never
+touched Python.
+Remaining: signature verification and the update planner.
 
 ### P4: Developer Tooling
 

@@ -4,9 +4,10 @@ The native package client talks HTTP/1.1 to the same registry server the
 Python CLI uses. These cases serve a real registry on localhost and assert the
 C CLI reports the package rows the server published, downloads and unpacks
 .mpkg archives with its own inflate code, refuses archives the Python reader
-would refuse, and keeps registry identity - login, whoami, the default
-registry, logout - in the same config file the Python client writes, with no
-Python involved in the client itself.
+would refuse, publishes archives the Python installer accepts, and keeps
+registry identity - login, whoami, the default registry, logout - in the same
+config file the Python client writes, with no Python involved in the client
+itself.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ import io
 import json
 import os
 import subprocess
+import sys
 import threading
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -93,6 +95,11 @@ def _publish(store: RegistryStore, name: str, version: str, archive: bytes) -> N
     }
     published = store.publish(token, manifest, archive, None, f"{name}-{version}.mpkg")
     assert published["ok"], published
+
+
+def _token_of(store: RegistryStore) -> str:
+    """The bootstrap token the store ships with; it holds the publish scope."""
+    return next(iter(store.load_tokens()))
 
 
 def _archive_store(tmp_path: Path) -> RegistryStore:
@@ -549,3 +556,160 @@ def test_config_writes_preserve_keys_the_client_does_not_use(
     assert saved["auth"] == {}
     assert saved["trusted_authors"] == ["Remote Author"]
     assert saved["publish"]["signing_key"] == "keys/dev.pem"
+
+
+def _source_package(directory: Path, name: str, version: str) -> Path:
+    """A publishable tree: manifest, entry, the documents, and a lock to drop.
+
+    Every file is written as bytes so the tree holds LF endings on any host -
+    the archive carries them verbatim, the same way Python's zipfile does.
+    """
+    def write(relative: str, text: str) -> None:
+        target = directory / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(text.encode("utf-8"))
+
+    write(
+        "mellow.toml",
+        "\n".join(
+            [
+                f'name = "{name}"',
+                f'version = "{version}"',
+                'entry = "src/main.mellow"',
+                'authors = ["Publish Author"]',
+                'description = "Published straight from the C client"',
+                'license = "MIT"',
+            ]
+        )
+        + "\n",
+    )
+    write("mellow.pkg.json", json.dumps({"name": name, "version": version}))
+    write("src/main.mellow", f'print("{name} {version}")\n')
+    write("README.md", f"# {name}\n\nwritten by the C client\n")
+    write("CHANGELOG.md", f"{version} - first native publish\n")
+    write("mellow.lock", '{"packages": {}}\n')
+    return directory
+
+
+def _stored(store: RegistryStore, name: str, version: str) -> Path:
+    return store.packages_dir / name / version / "package.mpkg"
+
+
+def test_publish_uploads_an_archive_the_registry_stores_verbatim(
+    native_binary: Path, tmp_path: Path, archive_registry: tuple[str, RegistryStore]
+) -> None:
+    registry, store = archive_registry
+    src = _source_package(tmp_path / "publish-demo", "publish-demo", "0.4.0")
+    env = _env(tmp_path)
+
+    # The token comes from the config file, so login and publish compose.
+    logged_in = _run(native_binary, src, env, "pkg", "login", "--token", _token_of(store),
+                     "--registry", registry)
+    assert logged_in.returncode == 0, logged_in.stdout
+
+    result = _run(native_binary, tmp_path, env, "pkg", "publish", str(src),
+                  "--online", "--registry", registry)
+    assert result.returncode == 0, result.stderr
+    assert "package published: publish-demo@0.4.0" in result.stdout
+    assert "creator : Publish Author" in result.stdout
+    assert result.stdout.strip().endswith(registry)
+
+    served = _stored(store, "publish-demo", "0.4.0").read_bytes()
+    with zipfile.ZipFile(io.BytesIO(served)) as archive:
+        assert archive.testzip() is None
+        names = set(archive.namelist())
+        with archive.open("src/main.mellow") as handle:
+            assert handle.read() == b'print("publish-demo 0.4.0")\n'
+    assert {"mellow.toml", "mellow.pkg.json", "src/main.mellow", "README.md"} <= names
+    assert "mellow.lock" not in names
+
+    # The digest the C client computed is the one the registry kept.
+    meta = json.loads((_stored(store, "publish-demo", "0.4.0").parent / "meta.json").read_text("utf-8"))
+    assert meta["sha256"] == hashlib.sha256(served).hexdigest()
+    assert meta["filename"] == "package.mpkg"
+
+
+def test_the_python_client_installs_what_the_native_client_published(
+    native_binary: Path, tmp_path: Path, archive_registry: tuple[str, RegistryStore]
+) -> None:
+    registry, store = archive_registry
+    src = _source_package(tmp_path / "interop-demo", "interop-demo", "1.0.0")
+    env = _env(tmp_path)
+    published = _run(native_binary, tmp_path, env, "pkg", "publish", str(src), "--online",
+                     "--registry", registry, "--token", _token_of(store))
+    assert published.returncode == 0, published.stderr
+
+    native_work = tmp_path / "native-proj"
+    native_work.mkdir()
+    installed = _run(native_binary, native_work, _env(tmp_path, registry=registry),
+                     "pkg", "install", "interop-demo", "--project-dir", str(native_work))
+    assert installed.returncode == 0, installed.stderr
+    assert "package installed: interop-demo@1.0.0" in installed.stdout
+
+    python_work = tmp_path / "python-proj"
+    python_work.mkdir()
+    py_env = os.environ.copy()
+    py_env["MELLOW_CONFIG_DIR"] = str(tmp_path / "python-config")
+    for key in ("MELLOW_REGISTRY_URL", "MELLOW_PUBLISH_TOKEN", "MELLOW_REGISTRY_TOKEN"):
+        py_env.pop(key, None)
+    result = subprocess.run(
+        [sys.executable, "-m", "mellowlang", "pkg", "install", "interop-demo", "--online",
+         "--registry", registry, "--project-dir", str(python_work)],
+        capture_output=True, text=True, cwd=python_work, env=py_env, check=False,
+    )
+    assert result.returncode == 0, f"{result.stdout}\n{result.stderr}"
+    package = _installed_current(python_work, "interop-demo") / "package"
+    assert (package / "src" / "main.mellow").read_text(encoding="utf-8") == 'print("interop-demo 1.0.0")\n'
+    assert (package / "mellow.toml").read_text(encoding="utf-8").startswith('name = "interop-demo"')
+
+
+def test_publish_carries_the_documents_into_the_manifest_the_server_keeps(
+    native_binary: Path, tmp_path: Path, archive_registry: tuple[str, RegistryStore]
+) -> None:
+    registry, store = archive_registry
+    src = _source_package(tmp_path / "documented", "documented", "0.1.0")
+    result = _run(native_binary, tmp_path, _env(tmp_path), "pkg", "publish", str(src), "--online",
+                  "--registry", registry, "--token", _token_of(store))
+    assert result.returncode == 0, result.stderr
+
+    meta = json.loads((_stored(store, "documented", "0.1.0").parent / "meta.json").read_text("utf-8"))
+    assert meta["manifest"]["readme"] == (src / "README.md").read_text(encoding="utf-8")
+    assert meta["manifest"]["changelog"] == (src / "CHANGELOG.md").read_text(encoding="utf-8")
+
+
+def test_publish_refuses_a_token_the_registry_does_not_know(
+    native_binary: Path, tmp_path: Path, archive_registry: tuple[str, RegistryStore]
+) -> None:
+    registry, store = archive_registry
+    src = _source_package(tmp_path / "rejected", "rejected", "0.1.0")
+    result = _run(native_binary, tmp_path, _env(tmp_path), "pkg", "publish", str(src), "--online",
+                  "--registry", registry, "--token", "no-such-token")
+    assert result.returncode == 2
+    assert "invalid token" in result.stderr
+    assert not _stored(store, "rejected", "0.1.0").exists()
+
+
+def test_publish_without_a_token_says_how_to_get_one(
+    native_binary: Path, tmp_path: Path, archive_registry: tuple[str, RegistryStore]
+) -> None:
+    registry, store = archive_registry
+    src = _source_package(tmp_path / "unauthored", "unauthored", "0.1.0")
+    result = _run(native_binary, tmp_path, _env(tmp_path), "pkg", "publish", str(src), "--online",
+                  "--registry", registry)
+    assert result.returncode == 2
+    assert f"missing publish token for registry {registry}" in result.stderr
+    assert "hint: use `mellow login --token <token>` or set MELLOW_PUBLISH_TOKEN" in result.stderr
+    assert not _stored(store, "unauthored", "0.1.0").exists()
+
+
+def test_publish_refuses_a_namespace_another_account_owns(
+    native_binary: Path, tmp_path: Path, archive_registry: tuple[str, RegistryStore]
+) -> None:
+    registry, store = archive_registry
+    src = _source_package(tmp_path / "scoped", "@other/scoped", "0.1.0")
+    result = _run(native_binary, tmp_path, _env(tmp_path), "pkg", "publish", str(src), "--online",
+                  "--registry", registry, "--token", _token_of(store))
+    assert result.returncode == 2
+    assert "namespace ownership mismatch: @other" in result.stderr
+    assert "hint: logged in as admin" in result.stderr
+    assert "scoped" not in store.load_index().get("packages", {})

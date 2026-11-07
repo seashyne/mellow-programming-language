@@ -13,6 +13,7 @@ typedef struct {
     const char *username;
     const char *password;
     int no_deps;
+    int online;
 } PkgArgs;
 
 static int pk_cmd_search(int argc, char **argv, int start);
@@ -33,6 +34,10 @@ static void pk_args_parse(int argc, char **argv, int start, PkgArgs *args) {
         const char *arg = argv[i];
         if (!strcmp(arg, "--no-deps")) {
             args->no_deps = 1;
+            continue;
+        }
+        if (!strcmp(arg, "--online")) {
+            args->online = 1;
             continue;
         }
         if (!strncmp(arg, "--", 2)) {
@@ -130,8 +135,25 @@ static int pk_cmd_publish(int argc, char **argv, int start) {
     char target[PKG_PATH_MAX];
     char creator[512];
     char err[PKG_ERR_CAP] = {0};
+    char hint[PKG_ERR_CAP] = {0};
     pk_args_parse(argc, argv, start, &args);
     pk_ctx_init(&ctx);
+    if (args.online) {
+        PjValue *res = NULL;
+        const char *registry = pk_registry_url(args.registry);
+        const char *token = args.token ? args.token : pk_registry_token(registry);
+        if (!pk_remote_publish(&ctx, args.first ? args.first : ".", registry, token, &res,
+                               err, sizeof err, hint, sizeof hint)) {
+            fprintf(stderr, "%s\n", err[0] ? err : "publish failed");
+            if (hint[0]) fprintf(stderr, "hint: %s\n", hint);
+            return 2;
+        }
+        printf("package published: %s@%s\n", pj_str(res, "name", ""), pj_str(res, "version", ""));
+        printf("creator : %s\n", pj_str(res, "creator", "unknown"));
+        printf("%s\n", registry);
+        pj_free(res);
+        return 0;
+    }
     if (!pk_publish_dir(&ctx, args.first ? args.first : ".", &manifest, target, sizeof target, err, sizeof err)) {
         fprintf(stderr, "%s\n", err[0] ? err : "publish failed");
         return 2;

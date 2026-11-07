@@ -137,7 +137,8 @@ static void pj_set_bool(PjValue *object, const char *key, int value) {
     pj_obj_set(object, key, child);
 }
 
-static int pk_manifest_write_json(const char *path, const PkgManifest *m, int init_shape) {
+/* The manifest as a tree: the writers and the publish payload share it. */
+static PjValue *pk_manifest_json(const PkgManifest *m, int init_shape) {
     PjValue *root = pj_new(PJ_OBJECT);
     PjValue *deps;
     const char *author_ptrs[PKG_MAX_AUTHORS];
@@ -145,8 +146,7 @@ static int pk_manifest_write_json(const char *path, const PkgManifest *m, int in
     const char *badge_ptrs[PKG_MAX_KEYWORDS];
     char creator[PKG_MAX_AUTHORS * 128 + 8];
     int i;
-    int ok;
-    if (!root) return 0;
+    if (!root) return NULL;
     for (i = 0; i < m->author_count; ++i) author_ptrs[i] = m->authors[i];
     for (i = 0; i < m->keyword_count; ++i) keyword_ptrs[i] = m->keywords[i];
     for (i = 0; i < m->badge_count; ++i) badge_ptrs[i] = m->badges[i];
@@ -179,6 +179,13 @@ static int pk_manifest_write_json(const char *path, const PkgManifest *m, int in
         pk_manifest_creator(m, creator, sizeof creator);
         pj_obj_set(root, "creator", pj_new_string(creator));
     }
+    return root;
+}
+
+static int pk_manifest_write_json(const char *path, const PkgManifest *m, int init_shape) {
+    PjValue *root = pk_manifest_json(m, init_shape);
+    int ok;
+    if (!root) return 0;
     ok = pj_save(path, root);
     pj_free(root);
     return ok;

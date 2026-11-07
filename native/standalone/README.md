@@ -57,14 +57,16 @@ Extended systems that remain outside the native runtime:
 - import/module loader parity
 - closures/upvalues
 - native workflow/event runtime parity
-- remote package publishing, LSP, playground, and deployment tooling
+- LSP, playground, and deployment tooling
 
 The native CLI runs the package commands (`mellow pkg init|publish|
 install|list|search|info|remove|uninstall|login|whoami|registry|logout`)
 end to end, including remote
 registries over HTTPS: WinHTTP on Windows, libcurl on POSIX when CMake finds it,
 and raw sockets for `http://` everywhere. A remote install downloads the
-`.mpkg`, verifies its sha256, and unpacks it with the built-in DEFLATE reader.
+`.mpkg`, verifies its sha256, and unpacks it with the built-in DEFLATE reader;
+`pkg publish <dir> --online` builds the archive with the built-in ZIP writer and
+uploads it.
 The auth commands save, read and clear the registry token in
 `~/.mellow/config.json`, writing the same bytes as the Python client.
 

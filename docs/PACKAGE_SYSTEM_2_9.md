@@ -59,6 +59,7 @@ mellow pkg init ./my-package --name my-package --author "Your Name"
 mellow pkg build ./my-package
 mellow pkg publish ./my-package
 mellow pkg install my-package
+mellow pkg publish ./my-package --online
 
 mellow registry https://registry.example.com
 mellow login --token TOKEN
@@ -218,7 +219,20 @@ any file (so `../` and absolute entries fail with `unsafe archive entry`, exactl
 like the Python reader), checks each entry against its stored CRC-32, sizes output
 from the declared uncompressed length, and refuses ZIP64 and methods other than
 stored and deflate. A failed unpack removes the half-written package folder.
-Remote publishing remains Python-only. Password login needs a registry that
+
+`mellow pkg publish <dir> --online` needs no Python either. The C client reads the
+manifest, embeds the package documents into the `readme` and `changelog` fields the
+way `publish_remote()` does — `README.md`/`README.txt`/`README`,
+`CHANGELOG.md`/`CHANGES.md`/`CHANGELOG.txt`, newlines normalized to LF, cut at
+131072 characters — walks the tree with the same ignore list, writes the archive
+with the ZIP writer in `mellowrt_pkg_zip_part4.inc`, and `POST`s
+`manifest`, `filename`, `archive_b64` and `sha256` to `/api/v1/packages/publish`.
+Entries are stored uncompressed (method 0) under a fixed 1980-01-01 timestamp, so
+nothing in the archive depends on the local clock and every reader — Python's
+`zipfile` included — accepts it. A `@owner/pkg` name is checked against
+`/api/v1/auth/whoami` before the upload, and the token comes from the config file
+`pkg login` writes.
+Password login needs a registry that
 implements `/api/v1/auth/login`: the reference server in
 `src/mellowlang/registry/` does, the public Cloudflare Worker does not, so
 `pkg login --token` is the path that works against the deployed registry.
@@ -243,11 +257,11 @@ or major version instead.
 ## Known boundaries
 
 - Package tooling is split: local init/publish/install/list/search/info/add/
-  remove run natively in the standalone C binary, and the native commands read
-  remote registries over HTTP(S), including downloading, verifying and unpacking
-  `.mpkg` archives during install and the registry identity commands that write
-  `$MELLOW_CONFIG_DIR/config.json`. Remote publishing and manifest signing remain
-  Python-only.
+  remove run natively in the standalone C binary, and the native commands talk to
+  remote registries over HTTP(S) — reading and searching, downloading, verifying
+  and unpacking `.mpkg` archives during install, publishing an archive with
+  `pkg publish <dir> --online`, and the registry identity commands that write
+  `$MELLOW_CONFIG_DIR/config.json`. Manifest signing remains Python-only.
 - The repository registry server is suitable for development and self-hosting;
   production deployment still needs durable database/object storage,
   operational monitoring, backups, rate limiting, and key rotation.

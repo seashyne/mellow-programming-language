@@ -9,3 +9,4 @@ static int pk_remote_info(const char *registry, const char *ref, PkgRow *row, ch
 #include "mellowrt_pkg_remote_part2.inc"
 #include "mellowrt_pkg_remote_part3.inc"
 #include "mellowrt_pkg_remote_part4.inc"
+#include "mellowrt_pkg_remote_part5.inc"

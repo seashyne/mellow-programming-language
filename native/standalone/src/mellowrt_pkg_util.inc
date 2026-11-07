@@ -287,3 +287,4 @@ static int pk_list_dir(const char *dir, int want_dirs, PkgList *out) {
 }
 
 #include "mellowrt_pkg_util_part1.inc"
+#include "mellowrt_pkg_util_part2.inc"

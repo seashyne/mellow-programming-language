@@ -1,4 +1,4 @@
-/* ── .mpkg archives: CRC32, raw DEFLATE inflate, and the ZIP container ───── */
+/* ── .mpkg archives: CRC32, inflate, and the ZIP reader and writer ──────── */
 
 #define PK_ZIP_MAX_BITS 15
 #define PK_ZIP_MAX_LITERAL 288
@@ -60,3 +60,4 @@ static void pk_bits_align(PkBits *bits) {
 #include "mellowrt_pkg_zip_part1.inc"
 #include "mellowrt_pkg_zip_part2.inc"
 #include "mellowrt_pkg_zip_part3.inc"
+#include "mellowrt_pkg_zip_part4.inc"

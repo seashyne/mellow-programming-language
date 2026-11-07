@@ -187,7 +187,7 @@ static int pk_cmd_uninstall(int argc, char **argv, int start) {
 static void pk_usage(void) {
     puts("Mellow native package manager");
     puts("  mellow pkg init <dir> [--name N] [--entry F] [--author A]");
-    puts("  mellow pkg publish <dir>");
+    puts("  mellow pkg publish <dir> [--online] [--registry URL] [--token TOKEN]");
     puts("  mellow pkg install <name>[@version] [--project-dir DIR] [--no-deps]");
     puts("  mellow pkg list [--project-dir DIR]");
     puts("  mellow pkg search <query> [--registry URL]");

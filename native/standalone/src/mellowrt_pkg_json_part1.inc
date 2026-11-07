@@ -139,3 +139,48 @@ static void pj_dump_string(const char *text, PkgBuf *out) {
     }
     pk_buf_putc(out, '"');
 }
+
+static void pj_dump(const PjValue *value, PkgBuf *out);
+
+/* json.dumps(obj, separators=(",", ":")) - what a request body wants. */
+static void pj_dump(const PjValue *value, PkgBuf *out) {
+    size_t i;
+    if (!value) {
+        pk_buf_puts(out, "null");
+        return;
+    }
+    switch (value->type) {
+    case PJ_NULL: pk_buf_puts(out, "null"); break;
+    case PJ_BOOL: pk_buf_puts(out, value->boolean ? "true" : "false"); break;
+    case PJ_NUMBER:
+        if (value->number == (double)(long long)value->number) {
+            char text[32];
+            snprintf(text, sizeof text, "%lld", (long long)value->number);
+            pk_buf_puts(out, text);
+        } else {
+            char text[40];
+            snprintf(text, sizeof text, "%.17g", value->number);
+            pk_buf_puts(out, text);
+        }
+        break;
+    case PJ_STRING: pj_dump_string(value->string, out); break;
+    case PJ_ARRAY:
+        pk_buf_putc(out, '[');
+        for (i = 0; i < value->count; ++i) {
+            if (i) pk_buf_putc(out, ',');
+            pj_dump(value->items[i], out);
+        }
+        pk_buf_putc(out, ']');
+        break;
+    case PJ_OBJECT:
+        pk_buf_putc(out, '{');
+        for (i = 0; i < value->count; ++i) {
+            if (i) pk_buf_putc(out, ',');
+            pj_dump_string(value->keys[i], out);
+            pk_buf_putc(out, ':');
+            pj_dump(value->items[i], out);
+        }
+        pk_buf_putc(out, '}');
+        break;
+    }
+}
