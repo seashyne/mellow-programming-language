@@ -9,13 +9,20 @@ end, so they also prove the CLI works with no Python on PATH.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import pytest
 
-def _run(binary: Path, cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
+
+def _run(
+    binary: Path, cwd: Path, *args: str, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [str(binary), *args], capture_output=True, text=True, cwd=cwd, check=False
+        [str(binary), *args], capture_output=True, text=True, cwd=cwd, env=env, check=False
     )
 
 
@@ -195,7 +202,43 @@ def test_install_resolves_dependencies_recursively(native_binary: Path, tmp_path
     assert lock["packages"]["parent-pkg"]["dependencies"] == {"child-pkg": "^0.5.0"}
 
 
-def test_unknown_package_reports_failure(native_binary: Path, tmp_path: Path) -> None:
-    result = _run(native_binary, tmp_path, "pkg", "install", "missing-pkg")
+class _EmptyRegistryHandler(BaseHTTPRequestHandler):
+    """A registry that knows no package, so the local-miss path never needs the network."""
+
+    def do_GET(self) -> None:  # noqa: N802
+        body = b'{"ok": false, "error": "package not found"}'
+        self.send_response(404)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args: object) -> None:
+        return
+
+
+@pytest.fixture()
+def empty_registry_env(tmp_path: Path):
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), _EmptyRegistryHandler)
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    env = os.environ.copy()
+    for key in ("MELLOW_REGISTRY_URL", "MELLOW_PUBLISH_TOKEN", "MELLOW_REGISTRY_TOKEN"):
+        env.pop(key, None)
+    env["MELLOW_CONFIG_DIR"] = str(tmp_path / "config")
+    env["MELLOW_REGISTRY_URL"] = f"http://127.0.0.1:{httpd.server_address[1]}"
+    env["MELLOW_HTTP_TIMEOUT"] = "5"
+    try:
+        yield env
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        thread.join(timeout=5)
+
+
+def test_unknown_package_reports_failure(
+    native_binary: Path, tmp_path: Path, empty_registry_env: dict[str, str]
+) -> None:
+    result = _run(native_binary, tmp_path, "pkg", "install", "missing-pkg", env=empty_registry_env)
     assert result.returncode != 0
     assert "package not found in local registry: missing-pkg" in result.stderr
