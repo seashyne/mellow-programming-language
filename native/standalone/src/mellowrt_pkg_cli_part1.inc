@@ -97,8 +97,8 @@ static int pk_cmd_add(int argc, char **argv, int start) {
         fprintf(stderr, "could not write manifest: %s\n", manifest_path);
         return 2;
     }
-    if (!pk_install_package(&ctx, project_mode, args.first, spec_in, !args.no_deps,
-                            &result, err, sizeof err)) {
+    if (!pk_install_package(&ctx, project_mode, args.first, spec_in, !args.no_deps, 0,
+                            &result, NULL, err, sizeof err)) {
         fprintf(stderr, "%s\n", err[0] ? err : "install failed");
         return 2;
     }
@@ -192,6 +192,7 @@ static void pk_usage(void) {
     puts("  mellow pkg list [--project-dir DIR]");
     puts("  mellow pkg search <query> [--registry URL]");
     puts("  mellow pkg info <name> [--registry URL]");
+    puts("  mellow pkg update [name] [--check] [--all] [--project-dir DIR] [--no-deps]");
     puts("  mellow pkg remove <name> [--project-dir DIR]");
     puts("  mellow add <name> [--project-dir DIR] [--alias A]");
     puts("  mellow remove <name> [--project-dir DIR]");
@@ -232,6 +233,7 @@ int mellowrt_pkg_cli(int argc, char **argv) {
     if (!strcmp(cmd, "list") || !strcmp(cmd, "ls")) return pk_cmd_list(argc, argv, start);
     if (!strcmp(cmd, "search")) return pk_cmd_search(argc, argv, start);
     if (!strcmp(cmd, "info")) return pk_cmd_info(argc, argv, start);
+    if (!strcmp(cmd, "update")) return pk_cmd_update(argc, argv, start);
     if (!strcmp(cmd, "add")) return pk_cmd_add(argc, argv, start);
     if (!strcmp(cmd, "remove")) return pk_cmd_remove(argc, argv, start);
     if (!strcmp(cmd, "uninstall")) return pk_cmd_uninstall(argc, argv, start);

@@ -713,3 +713,168 @@ def test_publish_refuses_a_namespace_another_account_owns(
     assert "namespace ownership mismatch: @other" in result.stderr
     assert "hint: logged in as admin" in result.stderr
     assert "scoped" not in store.load_index().get("packages", {})
+
+
+def _install_pinned(
+    native_binary: Path, tmp_path: Path, work: Path, registry: str, name: str, version: str
+) -> None:
+    result = _run(native_binary, work, _env(tmp_path, registry=registry),
+                  "pkg", "install", f"{name}@{version}", "--project-dir", str(work))
+    assert result.returncode == 0, result.stderr
+
+
+def _lock(work: Path) -> dict:
+    return json.loads((work / "mellow.lock").read_text(encoding="utf-8"))
+
+
+def test_update_check_reports_a_newer_version_without_touching_the_tree(
+    native_binary: Path, tmp_path: Path, archive_registry: tuple[str, RegistryStore]
+) -> None:
+    registry, _store = archive_registry
+    work = tmp_path / "proj"
+    work.mkdir()
+    _install_pinned(native_binary, tmp_path, work, registry, "remote-demo", "1.2.3")
+    manifest_before = (_installed_current(work, "remote-demo") / "manifest.json").read_bytes()
+    lock_before = (work / "mellow.lock").read_bytes()
+
+    check = _run(native_binary, work, _env(tmp_path, registry=registry),
+                 "pkg", "update", "--check", "--project-dir", str(work))
+    assert check.returncode == 0, check.stderr
+    assert check.stdout == (
+        "[OK] update check: 1 update(s) available\n"
+        "- [UPDATE] remote-demo 1.2.3 -> 1.3.0\n"
+    )
+    assert (_installed_current(work, "remote-demo") / "manifest.json").read_bytes() == manifest_before
+    assert (work / "mellow.lock").read_bytes() == lock_before
+
+
+def test_update_installs_the_latest_version_and_relocks_its_digest(
+    native_binary: Path, tmp_path: Path, archive_registry: tuple[str, RegistryStore]
+) -> None:
+    registry, store = archive_registry
+    work = tmp_path / "proj"
+    work.mkdir()
+    _install_pinned(native_binary, tmp_path, work, registry, "remote-demo", "1.2.3")
+
+    result = _run(native_binary, work, _env(tmp_path, registry=registry),
+                  "pkg", "update", "--project-dir", str(work))
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == (
+        "- planned: remote-demo 1.2.3 -> 1.3.0\n"
+        "[OK] dependencies updated: 1\n"
+        "- remote-demo@1.3.0\n"
+        f"lockfile: {(work / 'mellow.lock').as_posix()}\n"
+    )
+
+    package = _installed_current(work, "remote-demo") / "package"
+    assert (package / "src" / "main.mellow").read_text(encoding="utf-8") == 'print("remote-demo 1.3.0")\n'
+    served = (store.packages_dir / "remote-demo" / "1.3.0" / "remote-demo-1.3.0.mpkg").read_bytes()
+    lock = _lock(work)
+    assert lock["packages"]["remote-demo"]["version"] == "1.3.0"
+    assert lock["packages"]["remote-demo"]["sha256"] == hashlib.sha256(served).hexdigest()
+
+    # The next check finds nothing left to do.
+    again = _run(native_binary, work, _env(tmp_path, registry=registry),
+                 "pkg", "update", "--check", "--project-dir", str(work))
+    assert again.returncode == 0, again.stderr
+    assert again.stdout == (
+        "[OK] update check: 0 update(s) available\n"
+        "- [OK] remote-demo 1.3.0 -> 1.3.0\n"
+    )
+
+
+def test_a_named_update_leaves_other_packages_alone(
+    native_binary: Path, tmp_path: Path, archive_registry: tuple[str, RegistryStore]
+) -> None:
+    registry, store = archive_registry
+    _publish(store, "child-pkg", "0.6.0", _mpkg(_package_entries("child-pkg", "0.6.0")))
+    work = tmp_path / "proj"
+    work.mkdir()
+    _install_pinned(native_binary, tmp_path, work, registry, "remote-demo", "1.2.3")
+    _install_pinned(native_binary, tmp_path, work, registry, "child-pkg", "0.5.0")
+
+    result = _run(native_binary, work, _env(tmp_path, registry=registry),
+                  "pkg", "update", "remote-demo", "--project-dir", str(work))
+    assert result.returncode == 0, result.stderr
+    assert "- planned: remote-demo 1.2.3 -> 1.3.0" in result.stdout
+    assert "child-pkg" not in result.stdout
+
+    child = _installed_current(work, "child-pkg") / "package"
+    assert (child / "src" / "main.mellow").read_text(encoding="utf-8") == 'print("child-pkg 0.5.0")\n'
+    assert _lock(work)["packages"]["child-pkg"]["version"] == "0.5.0"
+    assert _lock(work)["packages"]["remote-demo"]["version"] == "1.3.0"
+
+
+def test_update_check_reports_a_registry_miss_as_no_update(
+    native_binary: Path, tmp_path: Path, archive_registry: tuple[str, RegistryStore]
+) -> None:
+    registry, _store = archive_registry
+    work = tmp_path / "proj"
+    work.mkdir()
+    result = _run(native_binary, work, _env(tmp_path, registry=registry),
+                  "pkg", "update", "absent-pkg", "--check", "--project-dir", str(work))
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == (
+        "[OK] update check: 0 update(s) available\n"
+        "- [OK] absent-pkg - -> -\n"
+    )
+
+
+def test_update_with_nothing_to_do_still_reports_the_lockfile(
+    native_binary: Path, tmp_path: Path, archive_registry: tuple[str, RegistryStore]
+) -> None:
+    registry, _store = archive_registry
+    work = tmp_path / "proj"
+    work.mkdir()
+    result = _run(native_binary, work, _env(tmp_path, registry=registry),
+                  "pkg", "update", "--project-dir", str(work))
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == (
+        "[OK] dependencies updated: 0\n"
+        f"lockfile: {(work / 'mellow.lock').as_posix()}\n"
+    )
+
+
+def _python_env(tmp_path: Path) -> dict[str, str]:
+    env = os.environ.copy()
+    for key in ("MELLOW_REGISTRY_URL", "MELLOW_PUBLISH_TOKEN", "MELLOW_REGISTRY_TOKEN"):
+        env.pop(key, None)
+    env["MELLOW_CONFIG_DIR"] = str(tmp_path / "python-config")
+    return env
+
+
+def test_the_python_planner_and_the_native_planner_read_each_others_trees(
+    native_binary: Path, tmp_path: Path, archive_registry: tuple[str, RegistryStore]
+) -> None:
+    registry, _store = archive_registry
+
+    # A tree the native client installed: Python sees the same pending update.
+    native_tree = tmp_path / "native-tree"
+    native_tree.mkdir()
+    _install_pinned(native_binary, tmp_path, native_tree, registry, "remote-demo", "1.2.3")
+    python_check = subprocess.run(
+        [sys.executable, "-m", "mellowlang", "pkg", "update", "--check",
+         "--registry", registry, "--project-dir", str(native_tree)],
+        capture_output=True, text=True, cwd=native_tree, env=_python_env(tmp_path), check=False,
+    )
+    assert python_check.returncode == 0, f"{python_check.stdout}\n{python_check.stderr}"
+    assert "[OK] update check: 1 update(s) available" in python_check.stdout
+    assert "- [UPDATE] remote-demo 1.2.3 -> 1.3.0" in python_check.stdout
+
+    # A tree the Python client installed: the native update replaces it in place.
+    python_tree = tmp_path / "python-tree"
+    python_tree.mkdir()
+    installed = subprocess.run(
+        [sys.executable, "-m", "mellowlang", "pkg", "install", "remote-demo@1.2.3", "--online",
+         "--registry", registry, "--project-dir", str(python_tree)],
+        capture_output=True, text=True, cwd=python_tree, env=_python_env(tmp_path), check=False,
+    )
+    assert installed.returncode == 0, f"{installed.stdout}\n{installed.stderr}"
+
+    applied = _run(native_binary, python_tree, _env(tmp_path, registry=registry),
+                   "pkg", "update", "--project-dir", str(python_tree))
+    assert applied.returncode == 0, applied.stderr
+    assert "- remote-demo@1.3.0" in applied.stdout
+    package = _installed_current(python_tree, "remote-demo") / "package"
+    assert (package / "src" / "main.mellow").read_text(encoding="utf-8") == 'print("remote-demo 1.3.0")\n'
+    assert _lock(python_tree)["packages"]["remote-demo"]["version"] == "1.3.0"

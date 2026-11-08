@@ -163,7 +163,16 @@ either client is read by the other.
 `.mpkg` with its own ZIP writer, base64-encodes it, and `POST`s the same payload
 `publish_remote()` sends, so the public registry serves packages that never
 touched Python.
-Remaining: signature verification and the update planner.
+`pkg update [name] [--check] [--all]` is the native `package_update_plan()` /
+`update_packages()`: it reads the lock's root dependencies (or the installed
+rows), compares each package's installed version with the registry's latest
+using the same first-three-numeric-component key, then reinstalls the newer
+versions from the registry with dependencies. `--check` stops after the plan.
+The parity tests cover the plan, the apply-and-relock path, a named update that
+leaves other packages alone, a registry miss, and both directions of a shared
+tree — Python plans against a native install and the native update replaces a
+Python install.
+Remaining: signature verification.
 
 ### P4: Developer Tooling
 

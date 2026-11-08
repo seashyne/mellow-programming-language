@@ -154,7 +154,7 @@ The scoped standard-library package set contains:
 ## Native package tooling
 
 The standalone C binary (`native/standalone/src/mellowrt_pkg.c`) implements the
-local workflow and the remote read path with no Python dependency:
+local workflow and the remote registry paths with no Python dependency:
 
 ```bash
 mellow pkg init ./my-package --name my-package --author "Your Name"
@@ -163,6 +163,7 @@ mellow pkg install my-package[@version] [--project-dir DIR] [--no-deps]
 mellow pkg list [--project-dir DIR]
 mellow pkg search QUERY [--registry URL]
 mellow pkg info NAME [--registry URL]
+mellow pkg update [NAME] [--check] [--all] [--project-dir DIR] [--no-deps]
 mellow pkg add NAME [--alias A] [--project-dir DIR] [--no-deps]
 mellow pkg remove NAME [--project-dir DIR]
 mellow pkg uninstall NAME [--project-dir DIR]
@@ -172,11 +173,12 @@ mellow pkg registry URL
 mellow pkg logout
 ```
 
-`install`, `add`, `remove`, `uninstall`, `search`, `publish`, `login`, `whoami`,
-`registry`, and `logout` also work as top-level verbs. The native commands read
-and write the same `mellow.toml`, `mellow.pkg.json`, `mellow.lock`, and
-`.mellow_aliases.json` formats as the Python reference, including recursive
-dependency installs, `^`/`~`/range version selection, and creator metadata.
+`install`, `add`, `remove`, `uninstall`, `search`, `info`, `update`, `publish`,
+`login`, `whoami`, `registry`, and `logout` also work as top-level verbs. The
+native commands read and write the same `mellow.toml`, `mellow.pkg.json`,
+`mellow.lock`, and `.mellow_aliases.json` formats as the Python reference,
+including recursive dependency installs, `^`/`~`/range version selection, and
+creator metadata.
 
 `search` and `info` check the local registry first and then query the configured
 registry over HTTP(S). The registry URL resolves in this order:
@@ -220,6 +222,19 @@ like the Python reader), checks each entry against its stored CRC-32, sizes outp
 from the declared uncompressed length, and refuses ZIP64 and methods other than
 stored and deflate. A failed unpack removes the half-written package folder.
 
+`mellow pkg update` plans the way `package_update_plan()` does. With a name it
+checks that package; otherwise it takes the lockfile's `root.dependencies`, and
+falls back to whatever is installed under the project; `--all` adds root deps
+that are not installed yet. The current version comes from the installed
+`current/manifest.json`, then the lock's `packages` entry, and a package needs an
+update when the registry's latest version is greater under the same
+first-three-numeric-component comparison. `--check` prints `[UPDATE]`/`[OK]`
+rows and leaves the tree alone; without it the planner prints the planned rows,
+reinstalls each newer version straight from the registry with its dependencies
+(the local registry is bypassed, as in Python), prints every package that landed,
+and ends with the lockfile path. A package the registry does not know stays in
+the plan as an `OK` row, so a stale name never fails the command.
+
 `mellow pkg publish <dir> --online` needs no Python either. The C client reads the
 manifest, embeds the package documents into the `readme` and `changelog` fields the
 way `publish_remote()` does — `README.md`/`README.txt`/`README`,
@@ -256,11 +271,12 @@ or major version instead.
 
 ## Known boundaries
 
-- Package tooling is split: local init/publish/install/list/search/info/add/
-  remove run natively in the standalone C binary, and the native commands talk to
-  remote registries over HTTP(S) — reading and searching, downloading, verifying
-  and unpacking `.mpkg` archives during install, publishing an archive with
-  `pkg publish <dir> --online`, and the registry identity commands that write
+- Package tooling is split only by signing: local init/publish/install/list/
+  search/info/update/add/remove run natively in the standalone C binary, and the
+  native commands talk to remote registries over HTTP(S) — reading and searching,
+  downloading, verifying and unpacking `.mpkg` archives during install, publishing
+  an archive with `pkg publish <dir> --online`, planning and applying updates with
+  `pkg update`, and the registry identity commands that write
   `$MELLOW_CONFIG_DIR/config.json`. Manifest signing remains Python-only.
 - The repository registry server is suitable for development and self-hosting;
   production deployment still needs durable database/object storage,

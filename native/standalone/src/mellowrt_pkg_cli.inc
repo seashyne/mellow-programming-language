@@ -14,6 +14,8 @@ typedef struct {
     const char *password;
     int no_deps;
     int online;
+    int check;
+    int all;
 } PkgArgs;
 
 static int pk_cmd_search(int argc, char **argv, int start);
@@ -22,6 +24,7 @@ static int pk_cmd_login(int argc, char **argv, int start);
 static int pk_cmd_whoami(int argc, char **argv, int start);
 static int pk_cmd_registry(int argc, char **argv, int start);
 static int pk_cmd_logout(int argc, char **argv, int start);
+static int pk_cmd_update(int argc, char **argv, int start);
 
 /* --registry overrides whatever pk_ctx_init resolved from env or config. */
 static void pk_ctx_registry(PkgCtx *ctx, const PkgArgs *args);
@@ -38,6 +41,14 @@ static void pk_args_parse(int argc, char **argv, int start, PkgArgs *args) {
         }
         if (!strcmp(arg, "--online")) {
             args->online = 1;
+            continue;
+        }
+        if (!strcmp(arg, "--check")) {
+            args->check = 1;
+            continue;
+        }
+        if (!strcmp(arg, "--all")) {
+            args->all = 1;
             continue;
         }
         if (!strncmp(arg, "--", 2)) {
@@ -185,8 +196,8 @@ static int pk_cmd_install(int argc, char **argv, int start) {
         snprintf(ctx.project, sizeof ctx.project, "%s", base);
         ctx.has_project = 1;
     }
-    if (!pk_install_package(&ctx, project_mode, args.first, args.version, !args.no_deps,
-                            &result, err, sizeof err)) {
+    if (!pk_install_package(&ctx, project_mode, args.first, args.version, !args.no_deps, 0,
+                            &result, NULL, err, sizeof err)) {
         fprintf(stderr, "%s\n", err[0] ? err : "install failed");
         return 2;
     }
@@ -224,3 +235,4 @@ static int pk_cmd_list(int argc, char **argv, int start) {
 #include "mellowrt_pkg_cli_part1.inc"
 #include "mellowrt_pkg_cli_part2.inc"
 #include "mellowrt_pkg_cli_part3.inc"
+#include "mellowrt_pkg_cli_part4.inc"

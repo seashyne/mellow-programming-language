@@ -143,8 +143,8 @@ static int pk_find_source(const PkgCtx *ctx, const char *name, const char *versi
 }
 
 static int pk_install_recursive(PkgCtx *ctx, int project_mode, const char *ref, const char *version,
-                                int with_deps, int depth, PkgList *visited,
-                                PkgResult *out, char *err, size_t err_cap) {
+                                int with_deps, int remote_only, int depth, PkgList *visited,
+                                PkgList *installed, PkgResult *out, char *err, size_t err_cap) {
     char name[128];
     char ref_version[64];
     char resolved[64];
@@ -171,11 +171,11 @@ static int pk_install_recursive(PkgCtx *ctx, int project_mode, const char *ref, 
     }
     if (!version || !*version) version = ref_version;
     sha256[0] = '\0';
-    if (!pk_find_source(ctx, name, version, src, sizeof src, resolved, sizeof resolved)) {
+    if (remote_only || !pk_find_source(ctx, name, version, src, sizeof src, resolved, sizeof resolved)) {
         int fetched = pk_remote_fetch(ctx, name, version, resolved, sizeof resolved, &archive,
                                       sha256, sizeof sha256, err, err_cap);
         if (fetched != 1) {
-            if (fetched == 2)
+            if (fetched == 2 && !remote_only)
                 snprintf(err, err_cap, "package not found in local registry: %s", name);
             return 0;
         }
@@ -191,6 +191,7 @@ static int pk_install_recursive(PkgCtx *ctx, int project_mode, const char *ref, 
         }
     }
     pk_list_push(visited, visit_key);
+    if (installed) pk_list_push(installed, visit_key);
 
     pk_installed_root(ctx, project_mode, installed_root, sizeof installed_root);
     pk_join(target, sizeof target, installed_root, name);
@@ -242,8 +243,8 @@ static int pk_install_recursive(PkgCtx *ctx, int project_mode, const char *ref, 
             if (pk_ieq(spec, "host") || pk_ieq(spec, "builtin") || pk_ieq(spec, "built-in") || pk_ieq(spec, "internal"))
                 continue;
             memset(&child, 0, sizeof child);
-            if (!pk_install_recursive(ctx, project_mode, manifest.dep_names[i], spec, 1, depth + 1,
-                                      visited, &child, err, err_cap))
+            if (!pk_install_recursive(ctx, project_mode, manifest.dep_names[i], spec, 1, remote_only,
+                                      depth + 1, visited, installed, &child, err, err_cap))
                 return 0;
         }
     }
@@ -251,11 +252,13 @@ static int pk_install_recursive(PkgCtx *ctx, int project_mode, const char *ref, 
 }
 
 static int pk_install_package(PkgCtx *ctx, int project_mode, const char *ref, const char *version,
-                              int with_deps, PkgResult *out, char *err, size_t err_cap) {
+                              int with_deps, int remote_only, PkgResult *out, PkgList *installed,
+                              char *err, size_t err_cap) {
     PkgList visited = {0};
     int ok;
     memset(out, 0, sizeof *out);
-    ok = pk_install_recursive(ctx, project_mode, ref, version, with_deps, 0, &visited, out, err, err_cap);
+    ok = pk_install_recursive(ctx, project_mode, ref, version, with_deps, remote_only, 0, &visited,
+                              installed, out, err, err_cap);
     pk_list_free(&visited);
     return ok;
 }
