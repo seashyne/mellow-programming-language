@@ -135,10 +135,12 @@ static void absolute_path(const char *path, char *out, size_t cap) {
 
 static int join_under_base(char *out, size_t cap, const char *base, const char *rel) {
     if (path_is_unsafe(rel)) return 0;
-    if (!rel || !*rel || strcmp(rel, ".") == 0) {
-        snprintf(out, cap, "%s", base);
-        return 1;
+    if (!rel || !*rel || strcmp(rel, ".") == 0) { snprintf(out, cap, "%s", base); return 1; }
+    size_t blen = base ? strlen(base) : 0;
+    if (blen && strcmp(base, ".") != 0 && strncmp(rel, base, blen) == 0 && (rel[blen] == '/' || rel[blen] == '\\')) {
+        snprintf(out, cap, "%s", rel); return 1;
     }
+    if (base && strcmp(base, ".") == 0) { snprintf(out, cap, "%s", rel); return 1; }
     if (snprintf(out, cap, "%s/%s", base, rel) >= (int)cap) return 0;
     return 1;
 }

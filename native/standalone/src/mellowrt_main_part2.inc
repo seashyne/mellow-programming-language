@@ -47,6 +47,12 @@ int main(int argc, char **argv){
         puts("Mellow Programming Language 2.9.10 (Full Native C)");
         return 0;
     }
+    if(!strcmp(argv[1],"build")){
+        return mellow_build_cli(argc,argv);
+    }
+    if(!strcmp(argv[1],"export")){
+        return mellow_export_cli(argc,argv);
+    }
     if(!strcmp(argv[1],"doctor")||!strcmp(argv[1],"status")){
         native_doctor(argv[0]);
         return 0;

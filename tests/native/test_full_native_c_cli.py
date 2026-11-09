@@ -29,6 +29,9 @@ def _compiler() -> str | None:
 
 @pytest.fixture(scope="module")
 def native_binary(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    prebuilt = ROOT / "bin" / ("mellow.exe" if os.name == "nt" else "mellow")
+    if prebuilt.exists():
+        return prebuilt
     compiler = _compiler()
     if not compiler:
         pytest.skip("C compiler is not available")

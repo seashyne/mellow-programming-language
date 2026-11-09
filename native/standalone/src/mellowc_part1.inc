@@ -148,3 +148,69 @@ int find_assignment(const char *text) {
 
 static int compile_block(Compiler *c, int *position, int end, int indent);
 
+static int parse_import_module_name(const char *line, char *module, size_t module_cap) {
+    char tmp[512];
+    char *rest = NULL;
+    char *as_pos = NULL;
+    size_t module_len;
+    if (!line || !module || module_cap == 0) return 0;
+    snprintf(tmp, sizeof(tmp), "%s", line);
+    strip_inline_comment(tmp);
+    rest = (char *)trim(tmp);
+    if (starts(rest, "import ")) rest = (char *)trim(rest + 7);
+    else if (starts(rest, "use ")) rest = (char *)trim(rest + 4);
+    else if (starts(rest, "need ")) rest = (char *)trim(rest + 5);
+    else return 0;
+    as_pos = strstr(rest, " as ");
+    if (!as_pos) return 0;
+    module_len = (size_t)(as_pos - rest);
+    while (module_len && isspace((unsigned char)rest[module_len - 1])) module_len--;
+    if (module_len >= module_cap) module_len = module_cap - 1;
+    memcpy(module, rest, module_len);
+    module[module_len] = '\0';
+    if (module[0] && (module[0] == '"' || module[0] == '\'') && module[strlen(module) - 1] == module[0]) {
+        size_t n = strlen(module);
+        memmove(module, module + 1, n - 2);
+        module[n - 2] = '\0';
+    }
+    if (strncmp(module, "pkg:", 4) == 0) memmove(module, module + 4, strlen(module + 4) + 1);
+    return *module != '\0';
+}
+
+static int split_lines_add(Compiler *c, char *line, int indent, int number) {
+    char *s = line + indent;
+    char *body = NULL;
+    char *col = NULL;
+    if (starts(s, "def ") || starts(s, "export def ")) {
+        char *rp = strrchr(s, ')');
+        if (rp) {
+            char *c1 = strchr(rp, ':');
+            if (c1) {
+                char *c2 = strchr(c1 + 1, ':');
+                col = c2 ? c2 : c1;
+                char *b = col + 1;
+                while (*b && isspace((unsigned char)*b)) b++;
+                if (*b && *b != '#') body = b;
+            }
+        }
+    }
+    if (body && col) {
+        *(col + 1) = '\0';
+        SourceLine *g = (SourceLine*)realloc(c->lines, sizeof(*g) * (size_t)(c->line_count + 2));
+        if (!g) return 0;
+        c->lines = g;
+        c->lines[c->line_count++] = (SourceLine){ line, indent, number };
+        size_t blen = strlen(body);
+        char *bline = (char*)malloc((size_t)(indent + 4) + blen + 1);
+        if (!bline) return 0;
+        memset(bline, ' ', (size_t)(indent + 4));
+        memcpy(bline + indent + 4, body, blen + 1);
+        c->lines[c->line_count++] = (SourceLine){ bline, indent + 4, number };
+        return 1;
+    }
+    SourceLine *g = (SourceLine*)realloc(c->lines, sizeof(*g) * (size_t)(c->line_count + 1));
+    if (!g) return 0;
+    c->lines = g;
+    c->lines[c->line_count++] = (SourceLine){ line, indent, number };
+    return 1;
+}

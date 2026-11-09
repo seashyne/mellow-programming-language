@@ -47,6 +47,8 @@ add_library(mellowrt_core STATIC
   src/mellowrt_storage.c
   src/mellowrt_syscalls.c
   src/mellow_runtime.c
+  src/mellow_aot.c
+  src/mellow_export.c
   src/mellowc.c
   src/mellowc_lexer.c
   src/mellowc_modules.c
@@ -83,6 +85,10 @@ target_include_directories(mellowrt PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 add_executable(mellow src/mellowrt_main.c)
 target_link_libraries(mellow PRIVATE mellowrt_core)
 target_include_directories(mellow PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_executable(stub_runner stubs/stub_runner.c)
+target_link_libraries(stub_runner PRIVATE mellowrt_core)
+target_include_directories(stub_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 if(MELLOW_BUILD_FUZZER)
   if(NOT CMAKE_C_COMPILER_ID MATCHES "Clang")

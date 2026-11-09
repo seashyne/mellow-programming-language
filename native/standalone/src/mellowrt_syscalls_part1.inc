@@ -33,6 +33,18 @@ static void free_native(MellowRuntimeContext *ctx, MellowNativeHeader *node){
         free_channel(ctx,(MellowChannel*)node);
     }else if(node->magic==MELLOW_NATIVE_CANVAS_MAGIC){
         free_canvas(ctx,(MellowCanvas*)node);
+    }else if(node->magic==MELLOW_NATIVE_FFI_LIB_MAGIC){
+        if(ctx){
+            ctx->native_freed++;
+            if(ctx->native_live>0)ctx->native_live--;
+        }
+        mffi_free_lib((MFfiLib*)node);
+    }else if(node->magic==MELLOW_NATIVE_FFI_FUNC_MAGIC){
+        if(ctx){
+            ctx->native_freed++;
+            if(ctx->native_live>0)ctx->native_live--;
+        }
+        mffi_free_func((MFfiFunc*)node);
     }else{
         free(node);
     }
@@ -161,16 +173,16 @@ static void mark_channel(MellowRuntimeContext *ctx, MellowChannel *ch){
     for(i=0;i<ch->len;++i)mark_value(ctx,&ch->items[i]);
 }
 
-static void mark_canvas(MellowRuntimeContext *ctx, MellowCanvas *canvas){
-    (void)ctx;
-    if(!canvas||canvas->marked)return;
-    canvas->marked=1;
-}
-
 static void mark_native(MellowRuntimeContext *ctx, MellowNativeHeader *node){
     if(!node)return;
     if(node->magic==MELLOW_NATIVE_CHANNEL_MAGIC)mark_channel(ctx,(MellowChannel*)node);
-    else if(node->magic==MELLOW_NATIVE_CANVAS_MAGIC)mark_canvas(ctx,(MellowCanvas*)node);
+    else if(node->magic==MELLOW_NATIVE_CANVAS_MAGIC||node->magic==MELLOW_NATIVE_FFI_LIB_MAGIC){
+        node->marked=1;
+    }else if(node->magic==MELLOW_NATIVE_FFI_FUNC_MAGIC){
+        node->marked=1;
+        MFfiFunc *fn=(MFfiFunc*)node;
+        if(fn->lib)mark_native(ctx,(MellowNativeHeader*)fn->lib);
+    }
 }
 
 static void mark_value(MellowRuntimeContext *ctx, const MValue *value){

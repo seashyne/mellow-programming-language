@@ -1,0 +1,86 @@
+# Mellow 2.9.10 guided tour
+# Every line here runs on the default native engine:
+#   mellow run examples/guide/tour.mellow
+
+# --- 1. variables and output ---
+let name = "Mellow"
+let score = 0
+print("Hello, " + name + "!")
+print("score:", score)
+
+# --- 2. functions ---
+def add(a, b):
+    return a + b
+
+def fib(n):
+    if n < 2:
+        return n
+    return fib(n - 1) + fib(n - 2)
+
+score = add(score, 10)
+print("score now", score)
+print("fib(20) =", fib(20))
+
+# --- 3. conditions ---
+if score >= 80:
+    print("great")
+elif score >= 10:
+    print("pass")
+else:
+    print("retry")
+
+# --- 4. loops ---
+for i in range(0, 5):
+    if i == 1:
+        continue
+    if i == 4:
+        break
+    print("i =", i)
+
+let n = 0
+while n < 3:
+    n = n + 1
+print("n =", n)
+
+# --- 5. lists (native lists are values: helpers return a new list) ---
+let items = [3, 1, 2]
+items = list.push(items, 4)
+print("items:", items, "len:", len(items), "last:", items[-1])
+
+let count = len(items)
+for i in range(0, count):
+    let item = items[i]
+    print("item", i, "=", item)
+
+# --- 6. maps ---
+let player = {"name": "Mali", "hp": 100}
+player = map.set(player, "mp", 30)
+print(player["name"], player["hp"], map.get(player, "mp", 0))
+print("keys:", map.keys(player))
+
+# --- 7. strings, math, types ---
+print(string.upper("mellow"), string.split("a,b,c", ","))
+import math as m
+print("sqrt(81) =", m.sqrt(81), "type:", type(1.5))
+print("as text: " + str(42))
+
+# --- 8. money (exact decimal) ---
+let total = money_add(money("0.10", "THB"), money("0.20", "THB"))
+print("total:", money_format(total))
+
+# --- 9. immutable ledger ---
+let book = ledger_create("THB")
+let rows = [{"account": "cash", "amount": "100.00"}, {"account": "revenue", "amount": "-100.00"}]
+let sold = ledger_post(book, "sale-001", rows, "cash sale")
+let status = ledger_verify(sold)
+print("cash:", money_format(ledger_balance(sold, "cash")), "ok:", status["ok"])
+
+# --- 10. tasks and channels ---
+def worker():
+    print("worker ran")
+
+spawn(worker)
+yield()
+let ch = channel()
+send(ch, "ping")
+print("recv:", recv(ch))

@@ -53,6 +53,9 @@ typedef struct {
 typedef struct {
     char name[64];
     char params[16][64];
+    char param_types[16][32];
+    char ret_type[32];
+    int is_exported;
     int arity;
     int address;
     int local_count;

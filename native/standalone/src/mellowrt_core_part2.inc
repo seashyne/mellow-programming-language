@@ -98,20 +98,34 @@ static int coerce_str(MValue v, char *buf, size_t bufsz, const char **out_ptr, s
     if (v.tag==MVAL_F64)  { int n=snprintf(buf,bufsz,"%g",v.as.f64); *out_ptr=buf; *out_len=(size_t)(n>0?n:0); return 1; }
     if (v.tag==MVAL_BOOL) { *out_ptr=v.as.boolean?"true":"false"; *out_len=strlen(*out_ptr); return 1; }
     if (v.tag==MVAL_NONE) { *out_ptr="none"; *out_len=4; return 1; }
+    if (v.tag==MVAL_MAP)  {
+        MValue k=mval_str("ok",2), val=mval_none();
+        if (map_get(&v.as.map,&k,&val)&&val.tag==MVAL_BOOL){
+            *out_ptr=val.as.boolean?"true":"false"; *out_len=strlen(*out_ptr); return 1;
+        }
+        int n=snprintf(buf,bufsz,"{...}"); *out_ptr=buf; *out_len=(size_t)(n>0?n:0); return 1;
+    }
+    if (v.tag==MVAL_LIST) { int n=snprintf(buf,bufsz,"[...]"); *out_ptr=buf; *out_len=(size_t)(n>0?n:0); return 1; }
     return 0;
 }
 
 int mvm_run(MVM *vm, const MProgram *program, MRunResult *out) {
+    return mvm_run_at(vm, program, 0, out);
+}
+
+int mvm_run_at(MVM *vm, const MProgram *program, uint32_t start_pc, MRunResult *out) {
     size_t next_task;
     if (!vm||!program||!out) return 0;
     memset(out,0,sizeof(*out));
-    uint32_t pc=0;
+    uint32_t pc=start_pc;
     out->result=mval_none();
     if (!ensure_frames(vm,1)){set_error(out,"frame_alloc_failed");return 0;}
-    vm->frame_len=1;
-    vm->frames[0]=(MFrame){.frame_id=0,.return_pc=(uint32_t)program->code_len,.base=0,.local_base=0,.local_count=0,.function={0,0,0,0}};
+    if (!vm->frame_len) {
+        vm->frame_len=1;
+        vm->frames[0]=(MFrame){.frame_id=0,.return_pc=(uint32_t)program->code_len,.base=0,.local_base=0,.local_count=0,.function={0,0,0,0}};
+    }
     if (!mellowrt_scheduler_bootstrap(vm)){set_error(out,"scheduler_alloc_failed");return 0;}
-    mellowrt_task_save_from_vm(vm, 0, 0);
+    mellowrt_task_save_from_vm(vm, 0, start_pc);
     mellowrt_task_load_into_vm(vm, 0);
     pc = vm->tasks[vm->current_task].pc;
 

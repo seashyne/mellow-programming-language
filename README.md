@@ -14,7 +14,7 @@ This release treats the language core as the stable surface:
 - `range(...)`
 - list and map literals
 - string/math/list/map/json/money/data/ledger helpers
-- `mellow run`, `mellow check`, `mellow fmt`, `mellow modules`, and `mellow doctor`
+- `mellow run`, `mellow build`, `mellow export`, `mellow check`, `mellow fmt`, `mellow modules`, and `mellow doctor`
 
 Larger systems such as agents, MMG, desktop bundles, package registries, and MELV video tools are available, but are documented as **experimental** under [`docs/experimental/README.md`](docs/experimental/README.md). In v2.9.10 the standalone `mellow` executable includes a C lexer, compiler, bytecode runtime, native terminal/system built-ins, builtin module aliases, real cooperative green-thread task switching, channel yield semantics, and stronger GC ownership stats. Debugger, events, record/replay, package tooling, LSP, and extended services remain optional Python tooling.
 
@@ -96,6 +96,10 @@ python -m mellowlang --version
 python -m mellowlang run examples\hello.mellow
 ```
 
+คู่มือการใช้งานภาษา Mellow (User Guide): [docs/USER_GUIDE.md](docs/USER_GUIDE.md)
+
+คู่มือ Native Toolchain (mellow build, export, FFI): [`docs/NATIVE_TOOLCHAIN.md`](docs/NATIVE_TOOLCHAIN.md)
+
 คู่มือ syntax ฉบับเต็ม: [`docs/SYNTAX_REFERENCE.md`](docs/SYNTAX_REFERENCE.md)
 
 คู่มือ Mellow SDK (Python vs Mellow): [`docs/MELLOW_SDK.md`](docs/MELLOW_SDK.md)
@@ -128,6 +132,13 @@ Run it:
 
 ```powershell
 mellow run my_script.mellow
+```
+
+Compile to standalone native executable (zero dependencies):
+
+```powershell
+mellow build my_script.mellow -o my_script.exe
+.\my_script.exe
 ```
 
 Money-safe rules:

@@ -62,3 +62,7 @@ mellow-*-check.exe
 
 # Dated benchmark runs written by benchmarks/run_all.py; curated report directories stay tracked.
 benchmarks/reports/standard/
+
+.agents/
+mellow_fixture_saves/
+*.pdb

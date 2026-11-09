@@ -14,6 +14,7 @@ Documents in this index define or support the **stable core** release line.
 
 ## Language and runtime
 
+- [USER_GUIDE.md](USER_GUIDE.md)
 - [`SYNTAX_REFERENCE.md`](SYNTAX_REFERENCE.md)
 - [`STABLE_CORE.md`](STABLE_CORE.md)
 - [`STABLE_CHECKLIST.md`](STABLE_CHECKLIST.md)
@@ -34,6 +35,7 @@ Documents in this index define or support the **stable core** release line.
 - [`CLI_UX.md`](CLI_UX.md)
 - [`TESTING.md`](TESTING.md)
 - [`LSP.md`](LSP.md)
+- [`NATIVE_TOOLCHAIN.md`](NATIVE_TOOLCHAIN.md)
 
 ## Domain cores (stable host modules)
 

@@ -158,6 +158,8 @@ static void usage(const char *argv0){
         "\n"
         "Common:\n"
         "  %s run <file>             Run a .mellow script\n"
+        "  %s build <file>           Compile to standalone native executable\n"
+        "  %s export <file>          Export to C ABI shared library (.dll)\n"
         "  %s check <file>           Compile/syntax check a .mellow script\n"
         "  %s doctor                 Show native runtime status\n"
         "  %s status                 Show native runtime status\n"
@@ -174,7 +176,7 @@ static void usage(const char *argv0){
         "  %s --runtime-info\n"
         "  %s --version\n",
         argv0,argv0,argv0,argv0,argv0,argv0,argv0,argv0,argv0,argv0,argv0,argv0,
-        argv0,argv0);
+        argv0,argv0,argv0,argv0);
 }
 
 static void native_doctor(const char *argv0){

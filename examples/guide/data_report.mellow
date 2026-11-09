@@ -1,0 +1,19 @@
+# Bounded JSONL processing that works on both engines.
+#   mellow run examples/guide/data_report.mellow --sandbox=data
+# A stream closes itself after its last (partial) batch, so stop when a
+# batch comes back smaller than the batch size instead of calling
+# data_next again.
+
+let batch_size = 2
+let stream = data_open_jsonl("examples/guide/sales.jsonl", batch_size)
+let rows = data_next(stream)
+let total = 0
+
+while len(rows) > 0:
+    let sales = data_where(rows, "kind", "==", "sale")
+    total = total + data_sum(sales, "amount")
+    if len(rows) < batch_size:
+        break
+    rows = data_next(stream)
+
+print("sales total:", total)

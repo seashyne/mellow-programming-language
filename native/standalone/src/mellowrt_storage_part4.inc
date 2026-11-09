@@ -94,7 +94,7 @@
         case 75: /* file_write */
         case 76: /* file_append */
             if (!file_exists(base)) make_dirs(base);
-            if (!storage_write_text(path, arg_ptr(args, argc, 1), id == 76, 0, error, error_cap)) return 0;
+            if (!storage_write_text(path, arg_ptr(args, argc, 1), id == 76, 1, error, error_cap)) return 0;
             *out_result = mval_bool(1);
             return 1;
         case 77: /* file_exists */

@@ -11,7 +11,7 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
         if (import_result < 0) return 0;
         if (import_result > 0) { (*position)++; return 1; }
     }
-    if (starts(text,"def ")) {
+    if (starts(text,"def ") || starts(text,"export def ")) {
         Function *fn=NULL; int i;
         for(i=0;i<c->func_count;++i)if(c->funcs[i].line_start==*position){fn=&c->funcs[i];break;}
         *position=fn?fn->line_end:*position+1;
@@ -109,30 +109,51 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
         int depth=c->loop_depth++;
         c->loop_break_count[depth]=0;
         c->loop_continue_count[depth]=0;
-        if(sscanf(text,"for %63s in range(%255[^,],%255[^)]):",name,start_expr,stop_expr)!=3){
-            if(sscanf(text,"for %63s in range(%255[^)]):",name,stop_expr)!=2){
-                set_error(c,"expected for name in range(start, stop):");return 0;
-            }
-            snprintf(start_expr,sizeof(start_expr),"0");
+        if(sscanf(text,"for %63s in range(%255[^,],%255[^)]):",name,start_expr,stop_expr)==3 ||
+           (sscanf(text,"for %63s in range(%255[^)]):",name,stop_expr)==2 && snprintf(start_expr,sizeof(start_expr),"0"))){
+            slot=scope_slot(c->scope,name,strlen(name),1);
+            snprintf(name,sizeof(name),"__stop_%d",line->number);
+            stop_slot=scope_slot(c->scope,name,strlen(name),1);
+            if(!compile_expr(c,start_expr)||emit(c,MOP_STORE_LOCAL,slot,0,0)<0||
+               !compile_expr(c,stop_expr)||emit(c,MOP_STORE_LOCAL,stop_slot,0,0)<0)return 0;
+            loop=(int)c->code_len;
+            emit(c,MOP_LOAD_LOCAL,slot,0,0);emit(c,MOP_LOAD_LOCAL,stop_slot,0,0);emit(c,MOP_COMPARE,MCMP_LT,0,0);
+            jf=emit(c,MOP_JUMP_IF_FALSE,0,0,0);
+            (*position)++;
+            if(!compile_block(c,position,end,indent+4))return 0;
+            for(int j=0;j<c->loop_continue_count[depth];++j)c->code[c->loop_continues[depth][j]].a=(int32_t)c->code_len;
+            emit(c,MOP_LOAD_LOCAL,slot,0,0);
+            {int one=add_const(c,mval_i64(1));emit(c,MOP_PUSH_CONST,one,0,0);}
+            emit(c,MOP_ADD,0,0,0);emit(c,MOP_STORE_LOCAL,slot,0,0);emit(c,MOP_JUMP,loop,0,0);
+            c->code[jf].a=(int32_t)c->code_len;
+            for(int j=0;j<c->loop_break_count[depth];++j)c->code[c->loop_breaks[depth][j]].a=(int32_t)c->code_len;
+            c->loop_depth--;
+            return 1;
+        } else if (sscanf(text,"for %63s in %255[^:]:",name,start_expr)==2){
+            char ivar[64], cvar[64];
+            snprintf(ivar,sizeof(ivar),"__idx_%d",line->number);
+            snprintf(cvar,sizeof(cvar),"__cnt_%d",line->number);
+            int islot=scope_slot(c->scope,ivar,strlen(ivar),1);
+            int cslot=scope_slot(c->scope,cvar,strlen(cvar),1);
+            slot=scope_slot(c->scope,name,strlen(name),1);
+            if(!compile_expr(c,start_expr)||emit(c,MOP_STORE_LOCAL,cslot,0,0)<0)return 0;
+            {int zero=add_const(c,mval_i64(0));emit(c,MOP_PUSH_CONST,zero,0,0);emit(c,MOP_STORE_LOCAL,islot,0,0);}
+            loop=(int)c->code_len;
+            emit(c,MOP_LOAD_LOCAL,islot,0,0);emit(c,MOP_LOAD_LOCAL,cslot,0,0);emit(c,MOP_LEN,0,0,0);emit(c,MOP_COMPARE,MCMP_LT,0,0);
+            jf=emit(c,MOP_JUMP_IF_FALSE,0,0,0);
+            emit(c,MOP_LOAD_LOCAL,cslot,0,0);emit(c,MOP_LOAD_LOCAL,islot,0,0);emit(c,MOP_GETITEM,0,0,0);emit(c,MOP_STORE_LOCAL,slot,0,0);
+            (*position)++;
+            if(!compile_block(c,position,end,indent+4))return 0;
+            for(int j=0;j<c->loop_continue_count[depth];++j)c->code[c->loop_continues[depth][j]].a=(int32_t)c->code_len;
+            emit(c,MOP_LOAD_LOCAL,islot,0,0);
+            {int one=add_const(c,mval_i64(1));emit(c,MOP_PUSH_CONST,one,0,0);}
+            emit(c,MOP_ADD,0,0,0);emit(c,MOP_STORE_LOCAL,islot,0,0);emit(c,MOP_JUMP,loop,0,0);
+            c->code[jf].a=(int32_t)c->code_len;
+            for(int j=0;j<c->loop_break_count[depth];++j)c->code[c->loop_breaks[depth][j]].a=(int32_t)c->code_len;
+            c->loop_depth--;
+            return 1;
         }
-        slot=scope_slot(c->scope,name,strlen(name),1);
-        snprintf(name,sizeof(name),"__stop_%d",line->number);
-        stop_slot=scope_slot(c->scope,name,strlen(name),1);
-        if(!compile_expr(c,start_expr)||emit(c,MOP_STORE_LOCAL,slot,0,0)<0||
-           !compile_expr(c,stop_expr)||emit(c,MOP_STORE_LOCAL,stop_slot,0,0)<0)return 0;
-        loop=(int)c->code_len;
-        emit(c,MOP_LOAD_LOCAL,slot,0,0);emit(c,MOP_LOAD_LOCAL,stop_slot,0,0);emit(c,MOP_COMPARE,MCMP_LT,0,0);
-        jf=emit(c,MOP_JUMP_IF_FALSE,0,0,0);
-        (*position)++;
-        if(!compile_block(c,position,end,indent+4))return 0;
-        for(int j=0;j<c->loop_continue_count[depth];++j)c->code[c->loop_continues[depth][j]].a=(int32_t)c->code_len;
-        emit(c,MOP_LOAD_LOCAL,slot,0,0);
-        {int one=add_const(c,mval_i64(1));emit(c,MOP_PUSH_CONST,one,0,0);}
-        emit(c,MOP_ADD,0,0,0);emit(c,MOP_STORE_LOCAL,slot,0,0);emit(c,MOP_JUMP,loop,0,0);
-        c->code[jf].a=(int32_t)c->code_len;
-        for(int j=0;j<c->loop_break_count[depth];++j)c->code[c->loop_breaks[depth][j]].a=(int32_t)c->code_len;
-        c->loop_depth--;
-        return 1;
+        set_error(c,"expected for name in range(...) or for name in container:");return 0;
     }
     if (starts(text,"break")) {
         int depth=c->loop_depth-1;
@@ -219,22 +240,37 @@ static int compile_block(Compiler *c, int *position, int end, int indent) {
 }
 
 static int split_lines(Compiler *c, const char *source) {
-    const char *p=source,*start=source;
-    int number=1;
-    while(1){
-        if(*p=='\n'||!*p){
-            size_t n=(size_t)(p-start),cap=c->line_count+1;
-            int indent=0;
-            SourceLine *grown=(SourceLine*)realloc(c->lines,sizeof(*grown)*(size_t)cap);
-            char *line;
-            if(!grown)return 0;
-            c->lines=grown;
-            if(n&&start[n-1]=='\r')n--;
-            line=copy_text(start,n);if(!line)return 0;
-            while(line[indent]==' ')indent++;
-            c->lines[c->line_count++]=(SourceLine){line,indent,number++};
-            if(!*p)break;
-            start=++p;continue;
+    const char *p = source, *start = source;
+    int number = 1, depth = 0;
+    char quote = 0;
+    while (1) {
+        if (!quote && (*p == '\'' || *p == '"')) quote = *p;
+        else if (quote && *p == quote && (p == source || *(p - 1) != '\\')) quote = 0;
+        else if (!quote) {
+            if (*p == '(' || *p == '[' || *p == '{') depth++;
+            else if ((*p == ')' || *p == ']' || *p == '}') && depth > 0) depth--;
+        }
+        if ((*p == '\n' && depth == 0) || !*p) {
+            size_t n = (size_t)(p - start);
+            int indent = 0, in_c = 0;
+            char q = 0, *line;
+            if (n && start[n - 1] == '\r') n--;
+            line = copy_text(start, n);
+            if (!line) return 0;
+            for (size_t k = 0; k < n; ++k) {
+                if (!in_c && !q && (line[k] == '\'' || line[k] == '"')) q = line[k];
+                else if (!q && in_c && (line[k] == '\n' || line[k] == '\r')) in_c = 0;
+                else if (!in_c && q && line[k] == q && (k == 0 || line[k - 1] != '\\')) q = 0;
+                else if (!q && line[k] == '#') in_c = 1;
+                if (in_c || line[k] == '\n' || line[k] == '\r') line[k] = ' ';
+            }
+            while (line[indent] == ' ') indent++;
+            if (!split_lines_add(c, line, indent, number)) return 0;
+            for (const char *s = start; s < p; ++s) if (*s == '\n') number++;
+            if (*p == '\n') number++;
+            if (!*p) break;
+            start = ++p;
+            continue;
         }
         p++;
     }
@@ -259,33 +295,3 @@ static int line_module_is_builtin(const char *module) {
            strcmp(module, "game") == 0 || strcmp(module, "std.game") == 0 ||
            strcmp(module, "data") == 0 || strcmp(module, "std.data") == 0;
 }
-
-static int parse_import_module_name(const char *line, char *module, size_t module_cap) {
-    char tmp[512];
-    char *rest = NULL;
-    char *as_pos = NULL;
-    size_t module_len;
-    if (!line || !module || module_cap == 0) return 0;
-    snprintf(tmp, sizeof(tmp), "%s", line);
-    strip_inline_comment(tmp);
-    rest = (char *)trim(tmp);
-    if (starts(rest, "import ")) rest = (char *)trim(rest + 7);
-    else if (starts(rest, "use ")) rest = (char *)trim(rest + 4);
-    else if (starts(rest, "need ")) rest = (char *)trim(rest + 5);
-    else return 0;
-    as_pos = strstr(rest, " as ");
-    if (!as_pos) return 0;
-    module_len = (size_t)(as_pos - rest);
-    while (module_len && isspace((unsigned char)rest[module_len - 1])) module_len--;
-    if (module_len >= module_cap) module_len = module_cap - 1;
-    memcpy(module, rest, module_len);
-    module[module_len] = '\0';
-    if (module[0] && (module[0] == '"' || module[0] == '\'') && module[strlen(module) - 1] == module[0]) {
-        size_t n = strlen(module);
-        memmove(module, module + 1, n - 2);
-        module[n - 2] = '\0';
-    }
-    if (strncmp(module, "pkg:", 4) == 0) memmove(module, module + 4, strlen(module + 4) + 1);
-    return *module != '\0';
-}
-

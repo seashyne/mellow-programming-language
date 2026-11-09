@@ -246,6 +246,16 @@ typedef struct {
 } MVM;
 
 typedef struct {
+    char name[64];
+    char param_types[16][32];
+    char ret_type[32];
+    int arity;
+    int address;
+    int local_count;
+    int const_slot;
+} MExportedFunc;
+
+typedef struct {
     MInstruction *code;
     size_t code_len;
     MValue *consts;
@@ -253,6 +263,8 @@ typedef struct {
     MSourceSpan *spans;
     size_t span_len;
     char *source_name;
+    MExportedFunc *exports;
+    size_t export_count;
 } MNativeProgram;
 
 void mvm_init(MVM *vm);
@@ -261,6 +273,7 @@ int mvm_reserve_stack(MVM *vm, size_t cap);
 int mvm_reserve_frames(MVM *vm, size_t cap);
 int mvm_reserve_locals(MVM *vm, size_t cap);
 int mvm_run(MVM *vm, const MProgram *program, MRunResult *out);
+int mvm_run_at(MVM *vm, const MProgram *program, uint32_t start_pc, MRunResult *out);
 MRuntimePlatform mellow_runtime_platform(void);
 
 MValue mval_none(void);

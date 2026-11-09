@@ -7,6 +7,7 @@
 #include "mellowrt_money.h"
 #include "mellowrt_ledger.h"
 #include "mellowrt_storage.h"
+#include "mellowrt_ffi.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -54,6 +55,46 @@ static void mark_channel_queue_values(void *user, MVM *vm);
 #include "mellowrt_random.inc"
 #include "mellowrt_ai.inc"
 #include "mellowrt_std.inc"
+
+#define mellowrt_default_syscall mellowrt_default_syscall_orig
 #include "mellowrt_syscalls_part2.inc"
 #include "mellowrt_syscalls_part3.inc"
 #include "mellowrt_syscalls_part4.inc"
+#undef mellowrt_default_syscall
+
+#include "mellowrt_ffi.c"
+
+int mellowrt_default_syscall(
+    void *user,
+    int32_t id,
+    const MValue *args,
+    size_t argc,
+    MValue *out_result
+) {
+    if (id >= 10000) {
+        MellowRuntimeContext *ctx = (MellowRuntimeContext*)user;
+        if (!ctx || !ctx->vm) return 0;
+        size_t slot = (size_t)(id - 10000);
+        MFrame *frame = ctx->vm->frame_len ? &ctx->vm->frames[ctx->vm->frame_len - 1] : NULL;
+        size_t idx = frame ? (size_t)frame->local_base + slot : slot;
+        if (idx >= ctx->vm->locals_len) return 0;
+        MValue callee = ctx->vm->locals[idx];
+        if (callee.tag == MVAL_NATIVE && callee.as.ptr) {
+            MFfiFunc *fn = (MFfiFunc*)callee.as.ptr;
+            if (fn->magic == MELLOW_NATIVE_FFI_FUNC_MAGIC) {
+                char err_buf[256] = {0};
+                if (!mffi_call(fn, args, argc, out_result, err_buf, sizeof(err_buf))) {
+                    if (ctx) snprintf(ctx->syscall_error, sizeof(ctx->syscall_error), "%s", err_buf);
+                    return 0;
+                }
+                return 1;
+            }
+        }
+        if (ctx) snprintf(ctx->syscall_error, sizeof(ctx->syscall_error), "cannot call non-function value");
+        return 0;
+    }
+    if (id >= 380 && id <= 385) {
+        return mellowrt_ffi_syscall(user, id, args, argc, out_result);
+    }
+    return mellowrt_default_syscall_orig(user, id, args, argc, out_result);
+}

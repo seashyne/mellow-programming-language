@@ -1,0 +1,26 @@
+{
+  "name": "core-print",
+  "version": "0.2.1",
+  "entry": "src/main.mel",
+  "description": "Console output helpers and lightweight formatting for Mellow.",
+  "authors": [
+    "Mellow Code Team"
+  ],
+  "license": "MIT",
+  "keywords": [
+    "core",
+    "console",
+    "output",
+    "formatting",
+    "starter"
+  ],
+  "badges": [
+    "official"
+  ],
+  "official": true,
+  "deprecated": false,
+  "dependencies": {},
+  "visibility": "public",
+  "namespace": "",
+  "creator": "Mellow Code Team"
+}

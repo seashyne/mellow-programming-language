@@ -66,7 +66,32 @@ static int ledger_post(const MValue *args, size_t argc, MValue *out, char *error
         }
         amount_value = map_get(row, "amount");
         if (!amount_value) {
-            cents = 0;
+            const MValue *debit_val = map_get(row, "debit");
+            const MValue *credit_val = map_get(row, "credit");
+            if (debit_val || credit_val) {
+                int64_t d_cents = 0, c_cents = 0;
+                if (debit_val && !mellowrt_money_cents(debit_val, &d_cents)) {
+                    if (!text_of(debit_val, detail, sizeof(detail)))
+                        snprintf(detail, sizeof(detail), "%s", mvalue_tag_name(debit_val->tag));
+                    snprintf(message, sizeof(message), "ledger: invalid amount: %s", detail);
+                    set_error(error, cap, message);
+                    postings_list.as.list.len = i;
+                    mvalue_free(&postings_list);
+                    return 0;
+                }
+                if (credit_val && !mellowrt_money_cents(credit_val, &c_cents)) {
+                    if (!text_of(credit_val, detail, sizeof(detail)))
+                        snprintf(detail, sizeof(detail), "%s", mvalue_tag_name(credit_val->tag));
+                    snprintf(message, sizeof(message), "ledger: invalid amount: %s", detail);
+                    set_error(error, cap, message);
+                    postings_list.as.list.len = i;
+                    mvalue_free(&postings_list);
+                    return 0;
+                }
+                cents = d_cents - c_cents;
+            } else {
+                cents = 0;
+            }
         } else if (!mellowrt_money_cents(amount_value, &cents)) {
             if (!text_of(amount_value, detail, sizeof(detail)))
                 snprintf(detail, sizeof(detail), "%s", mvalue_tag_name(amount_value->tag));

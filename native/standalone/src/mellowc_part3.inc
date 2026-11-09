@@ -109,13 +109,18 @@ static int scan_functions(Compiler *c) {
     int i;
     for(i=0;i<c->line_count;++i){
         char *text=(char*)trim(c->lines[i].text);
-        if(c->lines[i].indent==0&&starts(text,"def ")){
+        int is_exp=starts(text,"export def ");
+        if(c->lines[i].indent==0&&(starts(text,"def ")||is_exp)){
+            char *def_start=is_exp?text+11:text+4;
             Function *fn;
-            char *lp=strchr(text,'('),*rp=strrchr(text,')'),*cursor;
+            char *lp=strchr(def_start,'('),*rp=strrchr(def_start,')'),*cursor;
             int j=i+1;
             if(!lp||!rp||rp<lp||c->func_count>=128){c->current_line=c->lines[i].number;set_error(c,"invalid function declaration");return 0;}
             fn=&c->funcs[c->func_count++];memset(fn,0,sizeof(*fn));
-            snprintf(fn->name,sizeof(fn->name),"%.*s",(int)(lp-(text+4)),text+4);
+            fn->is_exported=is_exp;
+            snprintf(fn->name,sizeof(fn->name),"%.*s",(int)(lp-def_start),def_start);
+            char *nend=fn->name+strlen(fn->name);
+            while(nend>fn->name&&isspace((unsigned char)nend[-1]))*--nend='\0';
             cursor=lp+1;
             while(cursor<rp){
                 char *comma=strchr(cursor,',');char *stop=comma&&comma<rp?comma:rp;
@@ -123,9 +128,36 @@ static int scan_functions(Compiler *c) {
                 while(stop>cursor&&isspace((unsigned char)stop[-1]))stop--;
                 if(stop>cursor){
                     if(fn->arity>=16){c->current_line=c->lines[i].number;set_error(c,"function has more than 16 parameters");return 0;}
-                    snprintf(fn->params[fn->arity++],64,"%.*s",(int)(stop-cursor),cursor);
+                    char *colon=memchr(cursor,':',(size_t)(stop-cursor));
+                    if(colon){
+                        char *pname_stop=colon;
+                        while(pname_stop>cursor&&isspace((unsigned char)pname_stop[-1]))pname_stop--;
+                        snprintf(fn->params[fn->arity],64,"%.*s",(int)(pname_stop-cursor),cursor);
+                        char *ptype_start=colon+1;
+                        while(ptype_start<stop&&isspace((unsigned char)*ptype_start))ptype_start++;
+                        snprintf(fn->param_types[fn->arity],32,"%.*s",(int)(stop-ptype_start),ptype_start);
+                    }else{
+                        snprintf(fn->params[fn->arity],64,"%.*s",(int)(stop-cursor),cursor);
+                        strcpy(fn->param_types[fn->arity],"i64");
+                    }
+                    fn->arity++;
                 }
                 cursor=comma&&comma<rp?comma+1:rp;
+            }
+            char *ret_colon=strchr(rp,':');
+            if(ret_colon){
+                char *rstart=ret_colon+1;
+                while(*rstart&&isspace((unsigned char)*rstart))rstart++;
+                char *rend=strchr(rstart,':');
+                if(!rend)rend=rstart+strlen(rstart);
+                while(rend>rstart&&(isspace((unsigned char)rend[-1])||rend[-1]==':'))rend--;
+                if(rend>rstart){
+                    snprintf(fn->ret_type,sizeof(fn->ret_type),"%.*s",(int)(rend-rstart),rstart);
+                }else{
+                    strcpy(fn->ret_type,"void");
+                }
+            }else{
+                strcpy(fn->ret_type,"void");
             }
             while(j<c->line_count&&(c->lines[j].indent>0||!*trim(c->lines[j].text)))j++;
             fn->line_start=i;fn->line_end=j;fn->body_indent=4;
@@ -161,6 +193,29 @@ int mellow_compile_source(const char *source,const char *source_name,MNativeProg
     emit(&c,MOP_HALT,0,0,0);
     out->code=c.code;out->code_len=c.code_len;out->consts=c.consts;out->const_len=c.const_len;
     out->spans=c.spans;out->span_len=c.span_len;out->source_name=copy_text(source_name?source_name:"<memory>",strlen(source_name?source_name:"<memory>"));
+    {
+        size_t exp_cnt=0;
+        for(i=0;i<c.func_count;++i)if(c.funcs[i].is_exported)exp_cnt++;
+        if(exp_cnt>0){
+            out->exports=(MExportedFunc*)calloc(exp_cnt,sizeof(MExportedFunc));
+            out->export_count=exp_cnt;
+            size_t idx=0;
+            for(i=0;i<c.func_count;++i){
+                if(c.funcs[i].is_exported){
+                    MExportedFunc *ef=&out->exports[idx++];
+                    strncpy(ef->name,c.funcs[i].name,sizeof(ef->name)-1);
+                    strncpy(ef->ret_type,c.funcs[i].ret_type,sizeof(ef->ret_type)-1);
+                    ef->arity=c.funcs[i].arity;
+                    ef->address=c.funcs[i].address;
+                    ef->local_count=c.funcs[i].local_count;
+                    ef->const_slot=c.funcs[i].const_slot;
+                    for(int p=0;p<ef->arity;++p){
+                        strncpy(ef->param_types[p],c.funcs[i].param_types[p],31);
+                    }
+                }
+            }
+        }
+    }
     for(i=0;i<c.line_count;++i)free(c.lines[i].text);
     free(c.lines);
     free(expanded_source);
@@ -187,5 +242,6 @@ void mellow_native_program_free(MNativeProgram *program){
     size_t i;if(!program)return;
     for(i=0;i<program->const_len;++i)mvalue_free(&program->consts[i]);
     free(program->consts);free(program->code);free(program->spans);free(program->source_name);
+    if(program->exports)free(program->exports);
     memset(program,0,sizeof(*program));
 }

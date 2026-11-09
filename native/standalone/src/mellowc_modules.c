@@ -159,7 +159,13 @@ static int builtin_id(const char *name, size_t len) {
         {"data_sqlite_open",369},{"data.sqlite_open",369},
         {"data_sqlite_close",370},{"data.sqlite_close",370},
         {"data_sqlite_query",371},{"data.sqlite_query",371},
-        {"data_sqlite_execute",372},{"data.sqlite_execute",372}
+        {"data_sqlite_execute",372},{"data.sqlite_execute",372},
+        {"ffi.load",380},{"ffi.open",380},{"ffi_load",380},{"ffi_open",380},
+        {"ffi.bind",381},{"ffi_bind",381},
+        {"ffi.call",382},{"ffi.invoke",382},{"ffi_call",382},{"ffi_invoke",382},
+        {"ffi.close",383},{"ffi.free",383},{"ffi_close",383},{"ffi_free",383},
+        {"ffi.error",384},{"ffi.last_error",384},{"ffi_error",384},
+        {"ffi.call_symbol",385},{"ffi_call_symbol",385}
     };
     size_t i;
     for (i=0;i<sizeof(builtins)/sizeof(builtins[0]);++i)
@@ -192,7 +198,8 @@ static int module_is_builtin(const char *module) {
            strcmp(module, "assert") == 0 || strcmp(module, "std.assert") == 0 ||
            strcmp(module, "event") == 0 || strcmp(module, "std.event") == 0 ||
            strcmp(module, "game") == 0 || strcmp(module, "std.game") == 0 ||
-           strcmp(module, "data") == 0 || strcmp(module, "std.data") == 0;
+           strcmp(module, "data") == 0 || strcmp(module, "std.data") == 0 ||
+           strcmp(module, "ffi") == 0 || strcmp(module, "std.ffi") == 0;
 }
 
 static int add_module_alias(Compiler *c, const char *module, const char *alias) {
@@ -217,6 +224,7 @@ static int add_module_alias(Compiler *c, const char *module, const char *alias) 
     snprintf(c->module_aliases[c->module_alias_count].module,
              sizeof(c->module_aliases[c->module_alias_count].module), "%s", module);
     c->module_alias_count++;
+    scope_slot(&c->globals, alias, strlen(alias), 1);
     return 1;
 }
 
@@ -246,13 +254,24 @@ int resolve_builtin_id(Compiler *c, const char *name, size_t len) {
     const char *dot = memchr(name, '.', len);
     int direct = builtin_id(name, len);
     int i;
-    if (direct || !dot) return direct;
-    for (i = 0; i < c->module_alias_count; ++i) {
-        size_t alias_len = strlen(c->module_aliases[i].alias);
-        if ((size_t)(dot - name) == alias_len && memcmp(name, c->module_aliases[i].alias, alias_len) == 0) {
-            snprintf(rewritten, sizeof(rewritten), "%s.%.*s",
-                     c->module_aliases[i].module, (int)(len - alias_len - 1), dot + 1);
-            return builtin_id(rewritten, strlen(rewritten));
+    if (direct) return direct;
+    if (dot) {
+        for (i = 0; i < c->module_alias_count; ++i) {
+            size_t alias_len = strlen(c->module_aliases[i].alias);
+            if ((size_t)(dot - name) == alias_len && memcmp(name, c->module_aliases[i].alias, alias_len) == 0) {
+                snprintf(rewritten, sizeof(rewritten), "%s.%.*s",
+                         c->module_aliases[i].module, (int)(len - alias_len - 1), dot + 1);
+                return builtin_id(rewritten, strlen(rewritten));
+            }
+        }
+        return 0;
+    }
+    if (find_function(c, name, len)) return 0;
+    if (c && c->scope) {
+        int slot = scope_find(c->scope, name, len);
+        if (slot < 0 && c->scope != &c->globals) slot = scope_find(&c->globals, name, len);
+        if (slot >= 0) {
+            return 10000 + slot;
         }
     }
     return 0;

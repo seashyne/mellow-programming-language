@@ -7,6 +7,8 @@
 #include "mellowrt_syscalls.h"
 #include "mellowrt_sm_cli.h"
 #include "mellowrt_server.h"
+#include "mellow_aot.h"
+#include "mellow_export.h"
 
 #include <stdio.h>
 #include <stdlib.h>
