@@ -78,13 +78,13 @@ static int pk_net_request(const char *method, const char *url, const char *token
     int redirects = 0;
     int follow = !strcmp(method, "GET");
     if (!url || strlen(url) >= sizeof current) {
-        snprintf(err, cap, "registry url is too long");
+        snprintf(err, cap, "url is too long");
         return 0;
     }
     snprintf(current, sizeof current, "%s", url);
     for (;;) {
         if (!pk_url_parse(current, &parsed)) {
-            snprintf(err, cap, "unsupported registry url: %s", current);
+            snprintf(err, cap, "unsupported url: %s", current);
             return 0;
         }
         body->len = 0;

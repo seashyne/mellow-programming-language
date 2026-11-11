@@ -94,23 +94,26 @@ Expected native layout:
 
 - `native/standalone/src/mellowrt_storage.c`
 - `native/standalone/src/mellowrt_save.c`
-- `native/standalone/src/mellowrt_data.c`
-- `native/standalone/src/mellowrt_net.c`
+- `native/standalone/src/mellowrt_data.inc`
+- `native/standalone/src/mellowrt_net.inc`
+- `native/standalone/src/mellowrt_pkg_net*.inc` (shared HTTP(S) transport)
 
 Use Mellow packages for the public declarations and examples, with C built-ins
 behind them.
 
 Landed: storage slots plus the `file_*` and `fs_*` APIs, the secure save
-envelope, and the ledger, money, server, and SM CLI services are native
-built-ins in both engines (`native/mellowvm/src/mellowvm_storage.inc`,
+envelope, the data transforms, HTTP GET/POST, and the ledger, money, server, and
+SM CLI services are native built-ins in both engines
+(`native/mellowvm/src/mellowvm_storage.inc`,
 `native/standalone/src/mellowrt_storage.c`, `mellowrt_save.c`,
-`mellowrt_ledger.c`, `mellowrt_money.c`, `mellowrt_server.c`,
-`mellowrt_sm_cli.c`). `tests/fixtures/storage_core.mellow`,
-`tests/fixtures/ledger_core.mellow`, and
-`tests/native/test_native_save_standalone.py` are the conformance programs they
-share with the Python VM. Remaining P1 targets: network host bindings
-(`mellowrt_net.c`), data transforms (`mellowrt_data.c`), and the time/range/list
-and math helper cores.
+`mellowrt_data.inc`, `mellowrt_net.inc`, `mellowrt_ledger.c`,
+`mellowrt_money.c`, `mellowrt_server.c`, `mellowrt_sm_cli.c`).
+`tests/fixtures/storage_core.mellow`, `tests/fixtures/ledger_core.mellow`,
+`tests/native/test_native_save_standalone.py`, and
+`tests/native/test_native_net_standalone.py` are the conformance programs they
+share with the Python VM. Remaining P1 targets: the native WebSocket client
+(`net_ws_*`), and the time/range/list helper parity where the Python cores
+expose more than the native surface.
 
 ### P2: Native Asset/Codec Tooling
 
@@ -256,9 +259,10 @@ A Python-backed system is considered migrated only when:
 ## Current Next Step
 
 Storage, save-slot, ledger, money, and server services now run behind native
-built-ins, and the secure save envelope (`mellowrt_save.c`) has joined them, so
-the next practical move is the standalone MELV CLI hook: make `mellow melv ...`
-work from the C executable without importing Python, keeping the Python CLI as a
-compatibility wrapper. The network host bindings (`mellowrt_net.c`) are the
-remaining P1 item before the runtime no longer needs a Python fallback for
-always-online saves.
+built-ins, the secure save envelope (`mellowrt_save.c`) has joined them, and
+`net_http_get` / `net_http_post` run through the native HTTP transport with the
+same deny-by-default allowlist and quotas. The next practical move is the
+standalone MELV CLI hook: make `mellow melv ...` work from the C executable
+without importing Python, keeping the Python CLI as a compatibility wrapper.
+The native WebSocket client (`net_ws_*`) is the remaining P1 item before the
+runtime no longer needs a Python fallback for always-online saves.

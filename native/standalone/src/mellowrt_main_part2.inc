@@ -33,6 +33,42 @@ int main(int argc, char **argv){
                 ctx.data_max_query_rows=strtoll(argv[i]+16,NULL,10);
                 continue;
             }
+            if(!strcmp(argv[i],"--allow-net")){
+                ctx.allow_net=1;
+                continue;
+            }
+            if(!strcmp(argv[i],"--net-http-allow")&&i+1<argc){
+                snprintf(ctx.net_http_allow,sizeof(ctx.net_http_allow),"%s",argv[++i]);
+                continue;
+            }
+            if(!strncmp(argv[i],"--net-http-allow=",17)){
+                snprintf(ctx.net_http_allow,sizeof(ctx.net_http_allow),"%s",argv[i]+17);
+                continue;
+            }
+            if(!strcmp(argv[i],"--net-ws-allow")&&i+1<argc){
+                snprintf(ctx.net_ws_allow,sizeof(ctx.net_ws_allow),"%s",argv[++i]);
+                continue;
+            }
+            if(!strncmp(argv[i],"--net-ws-allow=",15)){
+                snprintf(ctx.net_ws_allow,sizeof(ctx.net_ws_allow),"%s",argv[i]+15);
+                continue;
+            }
+            if(!strcmp(argv[i],"--net-max-bytes")&&i+1<argc){
+                ctx.net_max_bytes=strtoll(argv[++i],NULL,10);
+                continue;
+            }
+            if(!strncmp(argv[i],"--net-max-bytes=",16)){
+                ctx.net_max_bytes=strtoll(argv[i]+16,NULL,10);
+                continue;
+            }
+            if(!strcmp(argv[i],"--net-timeout")&&i+1<argc){
+                ctx.net_timeout_s=atof(argv[++i]);
+                continue;
+            }
+            if(!strncmp(argv[i],"--net-timeout=",14)){
+                ctx.net_timeout_s=atof(argv[i]+14);
+                continue;
+            }
             argv[out++]=argv[i];
         }
         argc=out;

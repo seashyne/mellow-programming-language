@@ -3,6 +3,24 @@
 ## Unreleased
 
 ### Added
+- The standalone runtime implements `net_http_get` and `net_http_post` in C
+  through the same HTTP(S) transport the package client uses. The calls keep the
+  Python VM's contract: net is deny-by-default, the URL must match a
+  comma-separated `net_http_allow` prefix list, a third argument becomes a
+  `Bearer` token, the response must be a JSON object, and responses larger than
+  `net_max_bytes` fail with `NET_QUOTA_BYTES`. HTTP 4xx/5xx statuses report
+  `NET_HTTP_STATUS: <code>`, invalid JSON reports `NET_HTTP_BAD_JSON`, and
+  malformed calls report the same argument errors as the reference. Configure a
+  run with `--allow-net`, `--net-http-allow=<prefixes>`, `--net-max-bytes=N`,
+  `--net-timeout=S`, or the `MELLOW_ALLOW_NET` / `MELLOW_NET_HTTP_ALLOW` /
+  `MELLOW_NET_MAX_BYTES` / `MELLOW_NET_TIMEOUT` environment variables; AOT
+  binaries read the environment form. `net_ws_*` names are registered and fail
+  with `NET_WS_UNAVAILABLE` until the native WebSocket client lands. Both
+  checked-in stubs are regenerated with the new builtin table.
+- `tests/native/test_native_net_standalone.py` runs a local HTTP server and
+  compares GET, POST, bearer headers, sandbox denial, allowlist rejection, 404,
+  byte quota, environment configuration, and the WebSocket message against the
+  Python VM.
 - The standalone runtime implements the secure save envelope in native C:
   `save_init`, `save_set`, `save_get`, `save_commit`, `save_load`, `save_list`,
   `save_delete`, and `save_clear` (syscalls 390-397) run without Python. The

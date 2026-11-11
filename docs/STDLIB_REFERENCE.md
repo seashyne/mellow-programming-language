@@ -315,6 +315,14 @@ Use this when the game is **always-online** and you want to detect/stop save tam
 - `net_ws_state(conn_id)` -> `map`
 - `net_ws_close(conn_id)` -> `true/false`
 
+`net_http_get` and `net_http_post` run in the standalone C runtime through the
+package client's HTTP(S) transport. Enable them with `--allow-net` and
+`--net-http-allow=<prefixes>` (or `MELLOW_ALLOW_NET` / `MELLOW_NET_HTTP_ALLOW`
+for AOT binaries); the response must be a JSON object and is bounded by
+`net_max_bytes`. The native transport rounds `--net-timeout` to whole seconds
+(minimum 1). `net_ws_*` still requires the Python VM until the native WebSocket
+client lands, and reports `NET_WS_UNAVAILABLE` otherwise.
+
 > Networking is **deny-by-default** in project mode. Enable with `permissions` allowlists.
 
 ### Notes

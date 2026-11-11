@@ -31,7 +31,7 @@ Legend:
 | Ledger core | pass | pass | core | Hash-chain behavior is deterministic; the standalone runtime computes entry hashes in C and is tested against `mellowlang.ledger_core`. |
 | Package imports | pass | fallback | extended | Runtime resolution is still host/tooling assisted. |
 | `interop` module | pass | fallback | extended | External process execution stays host-backed and allowlisted. |
-| Network helpers | pass | fallback | extended | Deny-by-default project permissions. |
+| Network helpers | pass | partial | extended | `net_http_get` / `net_http_post` run natively with the same allowlist, bearer token, JSON-object, and byte quota; `net_ws_*` still routes through the Python VM. |
 | Secure save | pass | pass | extended | The standalone runtime writes and reads the same `MSAV` envelope in C (syscalls 390-397); only server-signed commits still need the Python signing service. |
 | LSP | pass | unsupported | tooling | Editor tooling, not runtime execution. |
 | Debugger | pass | partial | tooling | Native debugger parity is not yet complete. |

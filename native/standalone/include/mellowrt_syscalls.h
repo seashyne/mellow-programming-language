@@ -46,6 +46,11 @@ typedef struct {
     long long data_max_query_rows;
     void *data_state;
     MellowSaveState save;
+    int allow_net;
+    char net_http_allow[1024];
+    char net_ws_allow[1024];
+    long long net_max_bytes;
+    double net_timeout_s;
 } MellowRuntimeContext;
 
 int mellowrt_default_syscall(

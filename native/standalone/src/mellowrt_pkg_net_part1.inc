@@ -1,10 +1,14 @@
 /* ── URL parsing, sockets, and the HTTP/1.1 response parser ─────────────── */
 
 static int pk_net_ready = 0;
+static int pk_net_timeout_override = 0;
 
 static int pk_net_timeout_s(void) {
-    const char *raw = getenv("MELLOW_HTTP_TIMEOUT");
-    int seconds = raw && *raw ? atoi(raw) : PKG_NET_DEFAULT_TIMEOUT;
+    const char *raw;
+    int seconds;
+    if (pk_net_timeout_override > 0) return pk_net_timeout_override;
+    raw = getenv("MELLOW_HTTP_TIMEOUT");
+    seconds = raw && *raw ? atoi(raw) : PKG_NET_DEFAULT_TIMEOUT;
     if (seconds <= 0) seconds = PKG_NET_DEFAULT_TIMEOUT;
     if (seconds > 300) seconds = 300;
     return seconds;

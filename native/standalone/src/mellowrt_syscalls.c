@@ -8,6 +8,7 @@
 #include "mellowrt_ledger.h"
 #include "mellowrt_storage.h"
 #include "mellowrt_ffi.h"
+#include "mellowrt_pkg.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -55,6 +56,7 @@ static void mark_channel_queue_values(void *user, MVM *vm);
 #include "mellowrt_random.inc"
 #include "mellowrt_ai.inc"
 #include "mellowrt_std.inc"
+#include "mellowrt_net.inc"
 
 #define mellowrt_default_syscall mellowrt_default_syscall_orig
 #include "mellowrt_syscalls_part2.inc"
@@ -102,6 +104,12 @@ int mellowrt_default_syscall(
         ctx->syscall_error[0] = '\0';
         return mellowrt_save_syscall(&ctx->save, id, args, argc, out_result,
                                      ctx->syscall_error, sizeof(ctx->syscall_error));
+    }
+    if (id >= 400 && id <= 406) {
+        MellowRuntimeContext *ctx = (MellowRuntimeContext*)user;
+        if (!ctx) return 0;
+        ctx->syscall_error[0] = '\0';
+        return mellowrt_net_syscall(ctx, id, args, argc, out_result);
     }
     return mellowrt_default_syscall_orig(user, id, args, argc, out_result);
 }

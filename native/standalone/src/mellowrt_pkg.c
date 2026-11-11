@@ -59,3 +59,33 @@
 #include "mellowrt_pkg_remote.inc"
 #include "mellowrt_pkg_update.inc"
 #include "mellowrt_pkg_cli.inc"
+
+int mellowrt_http_fetch(const char *method, const char *url, const char *token,
+                        const char *payload, int timeout_s, char **body,
+                        size_t *body_len, int *status, char *err, size_t err_cap) {
+    PkgBuf out = {0};
+    int ok;
+    if (body) *body = NULL;
+    if (body_len) *body_len = 0;
+    pk_net_timeout_override = timeout_s > 0 ? timeout_s : 0;
+    ok = pk_net_request(method, url, token, payload, &out, status, err, err_cap);
+    pk_net_timeout_override = 0;
+    if (!ok) {
+        pk_buf_free(&out);
+        return 0;
+    }
+    if (body && body_len) {
+        char *copy = (char *)malloc(out.len + 1);
+        if (!copy) {
+            pk_buf_free(&out);
+            snprintf(err, err_cap, "out of memory while reading the response");
+            return 0;
+        }
+        if (out.len) memcpy(copy, out.ptr, out.len);
+        copy[out.len] = '\0';
+        *body = copy;
+        *body_len = out.len;
+    }
+    pk_buf_free(&out);
+    return 1;
+}

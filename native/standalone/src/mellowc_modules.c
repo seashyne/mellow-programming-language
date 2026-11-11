@@ -167,7 +167,14 @@ static int builtin_id(const char *name, size_t len) {
         {"ffi.error",384},{"ffi.last_error",384},{"ffi_error",384},
         {"ffi.call_symbol",385},{"ffi_call_symbol",385},
         {"save_init",390},{"save_set",391},{"save_get",392},{"save_commit",393},
-        {"save_load",394},{"save_list",395},{"save_delete",396},{"save_clear",397}
+        {"save_load",394},{"save_list",395},{"save_delete",396},{"save_clear",397},
+        {"net_http_get",400},{"net.http_get",400},
+        {"net_http_post",401},{"net.http_post",401},
+        {"net_ws_connect",402},{"net.ws_connect",402},
+        {"net_ws_send",403},{"net.ws_send",403},
+        {"net_ws_recv",404},{"net.ws_recv",404},
+        {"net_ws_close",405},{"net.ws_close",405},
+        {"net_ws_state",406},{"net.ws_state",406}
     };
     size_t i;
     for (i=0;i<sizeof(builtins)/sizeof(builtins[0]);++i)
