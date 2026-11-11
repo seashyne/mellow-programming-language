@@ -7,6 +7,10 @@ The goal is to compete with Python/Lua in the *scripting* space by being:
 - **More deterministic** (seed + record/replay)
 - **Better developer UX** (clear errors + stable CLI + good tooling)
 
+> Current release: **2.9.10**. The v1.x entries below are historical notes kept
+> for context; the live stability contract is `docs/STABLE_CORE.md` plus the
+> v3 plan in `docs/V3_STABILITY_PLAN.md`.
+
 ## Guiding Principles
 
 1. **No breaking CLI in v1.x**  
@@ -20,7 +24,7 @@ The goal is to compete with Python/Lua in the *scripting* space by being:
 
 ## v1.x (Stability + UX)
 
-### v1.4.0 (current)
+### v1.4.0 (historical)
 - Standard library expansion (game/AI oriented)
   - `get("game")` allowlisted module (pure deterministic helpers)
   - easing + tween step helper

@@ -284,6 +284,13 @@ This is the **recommended** way to store player progress outside the project fol
 - `save_delete(slot)` -> `true/false`
 - `save_clear()`
 
+The standalone C runtime implements all eight calls above (syscalls 390-397)
+without Python: it writes the same `MSAV` v1 envelope as
+`mellowlang.save_core`, reads v2 files with a detached signature, enforces the
+same default quotas, and reports `SAVE_TAMPERED` for modified files.
+`save_commit_signed` / `save_load_signed` below still require the Python
+tooling because they call the signing service.
+
 ## Hybrid Save (Level C): Server-signed Save + Online calls — v1.3.5
 
 Use this when the game is **always-online** and you want to detect/stop save tampering.

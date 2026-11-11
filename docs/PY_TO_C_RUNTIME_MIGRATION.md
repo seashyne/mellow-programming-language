@@ -100,14 +100,15 @@ Expected native layout:
 Use Mellow packages for the public declarations and examples, with C built-ins
 behind them.
 
-Landed: storage slots plus the `file_*` and `fs_*` APIs, and the ledger, money,
-server, and SM CLI services are native built-ins in both engines
-(`native/mellowvm/src/mellowvm_storage.inc`,
-`native/standalone/src/mellowrt_storage.c`, `mellowrt_ledger.c`,
-`mellowrt_money.c`, `mellowrt_server.c`, `mellowrt_sm_cli.c`).
-`tests/fixtures/storage_core.mellow` and `tests/fixtures/ledger_core.mellow` are
-the conformance programs they share with the Python VM. Remaining P1 targets:
-secure save envelope (`mellowrt_save.c`), network host bindings
+Landed: storage slots plus the `file_*` and `fs_*` APIs, the secure save
+envelope, and the ledger, money, server, and SM CLI services are native
+built-ins in both engines (`native/mellowvm/src/mellowvm_storage.inc`,
+`native/standalone/src/mellowrt_storage.c`, `mellowrt_save.c`,
+`mellowrt_ledger.c`, `mellowrt_money.c`, `mellowrt_server.c`,
+`mellowrt_sm_cli.c`). `tests/fixtures/storage_core.mellow`,
+`tests/fixtures/ledger_core.mellow`, and
+`tests/native/test_native_save_standalone.py` are the conformance programs they
+share with the Python VM. Remaining P1 targets: network host bindings
 (`mellowrt_net.c`), data transforms (`mellowrt_data.c`), and the time/range/list
 and math helper cores.
 
@@ -255,8 +256,9 @@ A Python-backed system is considered migrated only when:
 ## Current Next Step
 
 Storage, save-slot, ledger, money, and server services now run behind native
-built-ins, so the next practical move is the standalone MELV CLI hook: make
-`mellow melv ...` work from the C executable without importing Python, keeping
-the Python CLI as a compatibility wrapper. The secure save envelope
-(`mellowrt_save.c`) and the network host bindings (`mellowrt_net.c`) stay in the
-queue; the envelope is deliberately held for phase 2.
+built-ins, and the secure save envelope (`mellowrt_save.c`) has joined them, so
+the next practical move is the standalone MELV CLI hook: make `mellow melv ...`
+work from the C executable without importing Python, keeping the Python CLI as a
+compatibility wrapper. The network host bindings (`mellowrt_net.c`) are the
+remaining P1 item before the runtime no longer needs a Python fallback for
+always-online saves.

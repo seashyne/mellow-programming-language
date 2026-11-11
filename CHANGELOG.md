@@ -2,6 +2,43 @@
 
 ## Unreleased
 
+### Added
+- The standalone runtime implements the secure save envelope in native C:
+  `save_init`, `save_set`, `save_get`, `save_commit`, `save_load`, `save_list`,
+  `save_delete`, and `save_clear` (syscalls 390-397) run without Python. The
+  `.msav` writer emits the same `MSAV` v1 layout as `mellowlang.save_core`
+  (HKDF-SHA256 key derivation, ChaCha20-Poly1305 ciphertext, 16-byte tag),
+  writes atomically through a `.tmp` sibling, enforces the 10-slot and 1 MiB
+  defaults (overridable with `MELLOW_SAVE_SLOTS_MAX` / `MELLOW_SAVE_BYTES_MAX`),
+  and rejects modified files with `SAVE_TAMPERED`. Version 2 files that carry a
+  detached signature still load and expose `$signature`; server-signed commits
+  remain Python tooling. `tests/native/test_native_save_standalone.py` checks
+  round-trips, cross-engine reads in both directions, tamper rejection, and the
+  slot/byte quotas against the Python VM.
+- The native compiler accepts `for ... in range(start, stop, step)` with a
+  negative step, rejects a zero step with `range: step cannot be 0`, iterates
+  lists and strings, evaluates `**` right-associatively, decodes string escapes
+  (`\n`, `\r`, `\t`, `\\`, `\"`, `\'`, `\uXXXX`), treats a tab as four columns
+  of indentation, and keeps identifiers up to 128 characters. The loop body
+  moved to `native/standalone/src/mellowc_loops.inc`.
+- `tests/native/test_native_loops_standalone.py` pins the loop, operator,
+  escape, and indentation behaviour against the Python reference CLI.
+
+### Fixed
+- `sv_hmac_sha256` allocated `64 + msg_len` bytes but wrote the 32-byte inner
+  digest at offset 64, so every save commit with a short message corrupted the
+  heap and exited with `STATUS_HEAP_CORRUPTION` (`0xC0000374`) at the first
+  `fopen`. The buffer now reserves at least 96 bytes.
+- `mellow export` failed to link generated DLLs with `undefined symbol:
+  mellowrt_save_syscall` because the Zig compile command did not include
+  `native/standalone/src/mellowrt_save.c`. The same source is now in the stub
+  rebuild script and every native test build list, so clean Linux/CI builds and
+  regenerated `share/mellow/stubs` link as well.
+- The E2E `run_command` timeout path called `.decode()` on an already-decoded
+  string, turning a slow test into `AttributeError` instead of a timeout result.
+- The B21 indentation test expected a tab plus four spaces to be rejected; a
+  tab is four columns, so the case now uses a tab plus two spaces.
+
 ## 2.9.10 - 2026-11-06
 
 ### Added

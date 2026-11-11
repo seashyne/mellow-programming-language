@@ -32,7 +32,7 @@ Legend:
 | Package imports | pass | fallback | extended | Runtime resolution is still host/tooling assisted. |
 | `interop` module | pass | fallback | extended | External process execution stays host-backed and allowlisted. |
 | Network helpers | pass | fallback | extended | Deny-by-default project permissions. |
-| Secure save | pass | fallback | extended | Optional security dependency may be required. |
+| Secure save | pass | pass | extended | The standalone runtime writes and reads the same `MSAV` envelope in C (syscalls 390-397); only server-signed commits still need the Python signing service. |
 | LSP | pass | unsupported | tooling | Editor tooling, not runtime execution. |
 | Debugger | pass | partial | tooling | Native debugger parity is not yet complete. |
 | Record/replay | pass | fallback | tooling | Python VM remains canonical replay path. |

@@ -27,7 +27,11 @@ Mellow v3.0.0 is ready when these gates are green:
 
 - Additional loop forms beyond `while` and `for ... in range(...)` need a single
   normative iteration rule in `LANGUAGE_SPEC_3_0.md` and parity tests before
-  promotion.
+  promotion. The 2.9.x native runtime now implements `range(start, stop, step)`
+  (including a negative step), list/string iteration, `**`, escapes, and tab
+  indentation; the rule is written in `LANGUAGE_SPEC_3_0.md` and pinned by
+  `tests/native/test_native_loops_standalone.py`. The 2.9 spec stays frozen, so
+  these forms remain v3 candidates until that spec is promoted.
 - Native C behavior must not silently diverge from Python VM behavior for stable
   core programs.
 

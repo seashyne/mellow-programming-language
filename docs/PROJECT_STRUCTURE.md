@@ -66,6 +66,7 @@ area that matches the task and stay inside it.
 - `project_template/` - Template copied into new user projects.
 - `.github/` - CI and GitHub configuration.
 - `packaging/` - Native/distribution packaging configuration.
+- `share/` - Precompiled AOT runner stubs (`share/mellow/stubs/`) that `mellow build` appends bytecode to.
 - `packages/npm/` - npm installer wrapper that downloads a built distribution.
 
 ### Documentation

@@ -37,6 +37,25 @@ The v3 Core Profile starts from the frozen 2.9 Core Profile:
 - `true`, `false`, and `none`
 - standard built-ins listed in `spec/mellow-2.9-core.json`
 
+### Iteration and expression rules
+
+- `for <name> in range(stop)`, `range(start, stop)`, and
+  `range(start, stop, step)` are the only counted-loop forms.
+- `step` defaults to `1`. A literal `0` step is a syntax error with the message
+  `range: step cannot be 0`.
+- A positive step continues while the counter is below `stop`; a negative step
+  continues while it is above `stop`. `range(5, 0, -1)` yields `5, 4, 3, 2, 1`.
+- `for <name> in <list>` yields items in index order and
+  `for <name> in <string>` yields one-character strings in order.
+- `**` is right-associative (`2 ** 3 ** 2` is `512`) and binds tighter than
+  multiplication. Unary minus binds tighter than `**`, so `-2 ** 2` is `4`.
+- String literals decode `\n`, `\r`, `\t`, `\\`, `\"`, `\'`, and `\uXXXX`; any
+  other backslash escape keeps the escaped character and drops the backslash.
+- A tab in leading indentation counts as four columns. Mixing tabs and spaces at
+  one block level is accepted only when both spell the same column width;
+  otherwise the parser reports `unexpected indentation`.
+- Identifiers may be up to 128 characters long.
+
 ## 3. Extended Profile
 
 The Extended Profile may include:

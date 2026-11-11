@@ -101,13 +101,15 @@ Every required feature from the survey and specifications is enumerated here wit
 
 | # | Name | Scope | Dependencies | Status |
 |---|------|-------|-------------|--------|
-| M1 | Self-Contained Toolchain & Dual-Arch Runtime Stubs | Architecture probing, bundled Zig toolchain integration, precompiled standalone runner stubs for x86_64 (`0x8664`) and ARM64 (`0xAA64`), clean environment execution verification. | none | PLANNED |
-| M2 | Universal C ABI FFI Dynamic Loading | Dynamic library loading (`ffi.load`), symbol resolution (`ffi.bind`), dual-arch calling convention thunks (MS x64 and AAPCS64), safe error diagnostics. | none | PLANNED |
-| M3 | Dual-Architecture C ABI Shared Library Export | `mellow export` CLI command, C header (`.h`) generator, C export wrapper thunk, bundled Zig compiler invocation emitting x86_64 and ARM64 `.dll` files, host verification via C and Python `ctypes`. | M1 | PLANNED |
-| M4 | Native AOT Build Pipeline (`mellow build`) & Unification | `mellow build` CLI command, payload embedding into precompiled stubs, standalone `.exe` emission for x86_64 & ARM64, CLI wrappers (`mellow.cmd`, `mellow.ps1`), documentation in `docs/NATIVE_TOOLCHAIN.md`. | M1, M2 | PLANNED |
-| M5 | E2E Testing Pass (Tiers 1-4) & Adversarial Hardening (Tier 5) | Phase 1: 100% pass of E2E test suite published in `TEST_READY.md`. Phase 2: Adversarial coverage hardening (Tier 5) with Challenger -> Worker -> Reviewer loop. | M1, M2, M3, M4, TEST_READY | PLANNED |
+| M1 | Self-Contained Toolchain & Dual-Arch Runtime Stubs | Architecture probing, bundled Zig toolchain integration, precompiled standalone runner stubs for x86_64 (`0x8664`) and ARM64 (`0xAA64`), clean environment execution verification. | none | COMPLETE |
+| M2 | Universal C ABI FFI Dynamic Loading | Dynamic library loading (`ffi.load`), symbol resolution (`ffi.bind`), dual-arch calling convention thunks (MS x64 and AAPCS64), safe error diagnostics. | none | COMPLETE |
+| M3 | Dual-Architecture C ABI Shared Library Export | `mellow export` CLI command, C header (`.h`) generator, C export wrapper thunk, bundled Zig compiler invocation emitting x86_64 and ARM64 `.dll` files, host verification via C and Python `ctypes`. | M1 | COMPLETE |
+| M4 | Native AOT Build Pipeline (`mellow build`) & Unification | `mellow build` CLI command, payload embedding into precompiled stubs, standalone `.exe` emission for x86_64 & ARM64, CLI wrappers (`mellow.cmd`, `mellow.ps1`), documentation in `docs/NATIVE_TOOLCHAIN.md`. | M1, M2 | COMPLETE |
+| M5 | E2E Testing Pass (Tiers 1-4) & Adversarial Hardening (Tier 5) | Phase 1: 100% pass of E2E test suite published in `TEST_READY.md`. Phase 2: Adversarial coverage hardening (Tier 5) with Challenger -> Worker -> Reviewer loop. | M1, M2, M3, M4, TEST_READY | COMPLETE |
 
-*(Note: M1 and M2 have no dependencies on each other and will be launched in parallel alongside the E2E Testing Track.)*
+All five milestones are implemented and verified by the E2E suite. The current
+gate is `python tests/e2e/run_all.py`: 238 discovered, 238 executed, 0 skipped,
+0 failed (2026-11-11).
 
 ---
 

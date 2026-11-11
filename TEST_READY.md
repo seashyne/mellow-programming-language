@@ -1,9 +1,9 @@
 # Mellow Native E2E Test Suite Readiness Report (TEST_READY.md)
 
-**Generated Date**: 2026-11-09  
-**Status**: COMPLETE & VERIFIED  
-**Pass Rate**: 100% (133 Passed, 103 Skipped Pending Milestones M3/M4, 0 Failed)  
-**Total Discovered Tests**: 236  
+**Generated Date**: 2026-11-11 · **Status**: COMPLETE & VERIFIED · **Pass Rate**: 100% (238 Passed, 0 Skipped, 0 Failed)
+
+**Total Discovered Tests**: 238
+
 **Governing Documents**: `PROJECT.md`, `ORIGINAL_REQUEST.md`, `TEST_INFRA.md`
 
 ---
@@ -13,8 +13,8 @@
 The complete four-tier End-to-End (E2E) Test Suite for Mellow Native is fully authored, integrated, and verified. The test suite provides rigorous, zero-facade verification across all 21 features defined in `PROJECT.md`, testing real binaries, real compiler processes, PE headers, calling conventions, and clean environment isolation.
 
 All tests adhere strictly to the progressive testability contract:
-- Features implemented in current milestones (M1 precompiled stubs, M2 dynamic C ABI FFI, and core runtime) execute directly and pass with **0 failures**.
-- Features depending on future milestones (M3 C ABI library export, M4 AOT binary build, and toolchain docs) cleanly declare their prerequisites and skip gracefully, ensuring full pipeline reliability while standing ready for immediate zero-code-change verification once M3/M4 land.
+- Every milestone feature now ships: M1 precompiled stubs, M2 dynamic C ABI FFI, M3 C ABI library export, M4 AOT binary build, and M5 documentation and hardening.
+- No test is skipped. The suite runs the full 238 cases against the current binaries on every invocation.
 
 ---
 
@@ -60,13 +60,13 @@ pytest tests/e2e -q
 
 ## 3. Test Suite Breakdown by Tier
 
-| Tier | Description | Target Files | Total Tests | Passed | Skipped (Pending) | Failed |
-|------|-------------|--------------|-------------|--------|-------------------|--------|
-| **Tier 1** | Feature Coverage (Happy Path, F01–F21) | 21 test files | 105 | 60 | 45 | 0 |
-| **Tier 2** | Boundary & Corner Cases (Limits, Errors, Fuzzing) | 21 test files | 110 | 65 | 45 | 0 |
-| **Tier 3** | Cross-Feature Pairwise Interactions | 15 test files | 15 | 7 | 8 | 0 |
-| **Tier 4** | Real-World End-to-End Applications | 6 test files | 6 | 1 | 5 | 0 |
-| **TOTAL** | **Full E2E Suite** | **63 test files** | **236** | **133** | **103** | **0** |
+| Tier | Description | Target Files | Total Tests | Passed | Skipped | Failed |
+|------|-------------|--------------|-------------|--------|---------|--------|
+| **Tier 1** | Feature Coverage (Happy Path, F01–F21) | 21 test files | 105 | 105 | 0 | 0 |
+| **Tier 2** | Boundary & Corner Cases (Limits, Errors, Fuzzing) | 22 test files | 112 | 112 | 0 | 0 |
+| **Tier 3** | Cross-Feature Pairwise Interactions | 15 test files | 15 | 15 | 0 | 0 |
+| **Tier 4** | Real-World End-to-End Applications | 6 test files | 6 | 6 | 0 | 0 |
+| **TOTAL** | **Full E2E Suite** | **64 test files** | **238** | **238** | **0** | **0** |
 
 ---
 
@@ -82,17 +82,17 @@ pytest tests/e2e -q
 | **F06** | x86_64 Calling Convention Thunk | M2 | 5 | 5 | C05 | **PASS** (100%) |
 | **F07** | ARM64 Calling Convention Thunk | M2 | 5 | 5 | C10 | **PASS** (100%) |
 | **F08** | FFI Error Diagnostics | M2 | 5 | 5 | C08 | **PASS** (100%) |
-| **F09** | C Header Generator (`.h`) | M3 | 5 | 5 | C04 | SKIP (Pending M3) |
-| **F10** | C ABI Export Wrapper Stub | M3 | 5 | 5 | C07 | SKIP (Pending M3) |
+| **F09** | C Header Generator (`.h`) | M3 | 5 | 5 | C04 | **PASS** (100%) |
+| **F10** | C ABI Export Wrapper Stub | M3 | 5 | 5 | C07 | **PASS** (100%) |
 | **F11** | Bundled Toolchain DLL Compilation | M3 | 5 | 5 | C10 | **PASS** (100%) |
-| **F12** | `mellow export` CLI Command | M3 | 5 | 5 | C09, APP03 | SKIP (Pending M3) |
-| **F13** | External Host Consumability | M3 | 5 | 5 | C13, APP03 | SKIP (Pending M3) |
-| **F14** | Payload Packager & Embedder | M4 | 5 | 5 | C09 | SKIP (Pending M4) |
-| **F15** | `mellow build` CLI Command | M4 | 5 | 5 | C03, APP01 | SKIP (Pending M4) |
-| **F16** | Dual-Target Executable Generation | M4 | 5 | 5 | C15, APP06 | SKIP (Pending M4) |
-| **F17** | Standalone Execution Independence | M4 | 5 | 5 | C06, APP05 | SKIP (Pending M4) |
+| **F12** | `mellow export` CLI Command | M3 | 5 | 5 | C09, APP03 | **PASS** (100%) |
+| **F13** | External Host Consumability | M3 | 5 | 5 | C13, APP03 | **PASS** (100%) |
+| **F14** | Payload Packager & Embedder | M4 | 5 | 5 | C09 | **PASS** (100%) |
+| **F15** | `mellow build` CLI Command | M4 | 5 | 5 | C03, APP01 | **PASS** (100%) |
+| **F16** | Dual-Target Executable Generation | M4 | 5 | 5 | C15, APP06 | **PASS** (100%) |
+| **F17** | Standalone Execution Independence | M4 | 5 | 5 | C06, APP05 | **PASS** (100%) |
 | **F18** | Unified CLI & Script Wrappers | Base/M1 | 5 | 5 | C14 | **PASS** (100%) |
-| **F19** | Native Toolchain Documentation | M4 | 5 | 5 | - | SKIP (Pending M4) |
+| **F19** | Native Toolchain Documentation | M4 | 5 | 5 | - | **PASS** (100%) |
 | **F20** | E2E Test Suite Structure & Coverage | M5 | 5 | 5 | - | **PASS** (100%) |
 | **F21** | Adversarial Hardening | Base/M1 | 5 | 5 | - | **PASS** (100%) |
 
@@ -174,18 +174,31 @@ pytest tests/e2e -q
 
 ---
 
-## 6. Implementation Defect Discovered & Escalated
+## 6. Implementation Defects Found And Fixed
 
-During Tier 2 adversarial testing of `native/standalone/stubs/stub_runner.c` (Milestone M1 deliverable):
-- **Location**: `native/standalone/stubs/stub_runner.c`, lines 165, 173, 184, 193, 201 (`calloc` invocations for tables).
-- **Defect Description**: When a table count is set to `0xFFFFFFFF` (or any value causing memory allocation exhaustion), `calloc` returns `NULL`. `stub_runner.c` dereferences the resulting pointer without checking for `NULL` (e.g. `out->consts[0] = mval_none()`), resulting in a Windows Access Violation crash (`0xC0000005`) instead of a clean error exit code (`1`).
-- **Escalation**: Formally escalated to the parent orchestrator and M1 developer for a NULL check guard (`if (!out->consts) goto fail;`).
+Tier 2 adversarial testing caught two real defects while the suite was being
+brought to 100%:
+
+- **`stub_runner.c` table allocation (fixed)**: when a table count was set to
+  `0xFFFFFFFF`, `calloc` returned `NULL` and the loader dereferenced it, causing
+  an access violation instead of a clean exit. Every table allocation now checks
+  the result and jumps to `fail`.
+- **`sv_hmac_sha256` heap overflow (fixed)**: the HMAC buffer was sized
+  `64 + msg_len`, but the outer pass writes the 32-byte inner digest at offset
+  64. Any save commit with a message shorter than 32 bytes corrupted the heap and
+  exited with `STATUS_HEAP_CORRUPTION` at the next `fopen`. The buffer now
+  reserves at least 96 bytes; AddressSanitizer and
+  `tests/native/test_native_save_standalone.py` cover the path.
+
+Two harness defects were also fixed: the export DLL link command omitted
+`mellowrt_save.c`, and `run_command` called `.decode()` on an already-decoded
+timeout string.
 
 ---
 
 ## 7. Verification Evidence
 
-- `python tests/e2e/run_all.py` completed in **26.77s** with exit code **0**.
-- `pytest tests/e2e -q` completed in **22.08s** with exit code **0**.
-- Verification output: **133 passed, 103 skipped, 0 failed**.
+- `python tests/e2e/run_all.py` completed in **151.86s** with exit code **0**.
+- `pytest tests/e2e -q` completed in **123.65s** with exit code **0**.
+- Verification output: **238 passed, 0 skipped, 0 failed**.
 - Result status: **TEST SUITE READY FOR CI / CD DEPLOYMENT**.
