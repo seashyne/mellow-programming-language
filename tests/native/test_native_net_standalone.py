@@ -9,6 +9,7 @@ native client lands.
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import io
 import json
@@ -77,6 +78,48 @@ def http_server() -> str:
         thread.join(timeout=5)
 
 
+@pytest.fixture(scope="module")
+def ws_server() -> str:
+    pytest.importorskip("websockets")
+    from websockets.asyncio.server import serve
+
+    loop = asyncio.new_event_loop()
+    ready = threading.Event()
+    holder: dict[str, object] = {}
+
+    async def handler(ws: object) -> None:
+        async for message in ws:  # type: ignore[attr-defined]
+            if isinstance(message, bytes):
+                await ws.send(b"echo:" + message)  # type: ignore[attr-defined]
+            else:
+                await ws.send("echo:" + message)  # type: ignore[attr-defined]
+
+    def run() -> None:
+        asyncio.set_event_loop(loop)
+
+        async def main() -> None:
+            stop = asyncio.Event()
+            holder["stop"] = stop
+            async with serve(handler, "127.0.0.1", 0) as server:
+                holder["port"] = server.sockets[0].getsockname()[1]
+                ready.set()
+                await stop.wait()
+
+        loop.run_until_complete(main())
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    assert ready.wait(5), "websocket server did not start"
+    try:
+        yield f"ws://127.0.0.1:{holder['port']}/"
+    finally:
+        stop = holder.get("stop")
+        if stop is not None:
+            loop.call_soon_threadsafe(stop.set)  # type: ignore[attr-defined]
+        thread.join(timeout=5)
+        loop.close()
+
+
 def _write_script(source: str, cwd: Path) -> Path:
     script = cwd / "case.mellow"
     script.write_text(textwrap.dedent(source).lstrip("\n"), encoding="utf-8")
@@ -124,6 +167,7 @@ def _run_python(
     *,
     allow_net: bool = True,
     net_http_allow: str | None = None,
+    net_ws_allow: str | None = None,
     net_max_bytes: int | None = None,
 ) -> str:
     program = Compiler().compile(
@@ -141,6 +185,7 @@ def _run_python(
                     engine="py",
                     allow_net=allow_net,
                     net_http_allow=net_http_allow,
+                    net_ws_allow=net_ws_allow,
                     net_max_bytes=net_max_bytes,
                 ),
             )
@@ -254,17 +299,80 @@ def test_http_env_configuration(
     assert '"ok": true' in native
 
 
-def test_websocket_reports_native_unavailable(
-    native_binary: Path, tmp_path: Path, http_server: str
+def test_ws_echo_matches_python(
+    native_binary: Path, tmp_path: Path, ws_server: str
 ) -> None:
-    ws_url = http_server.replace("http://", "ws://")
-    source = f'net_ws_connect("{ws_url}ws")\n'
+    source = f"""
+        let cid = net_ws_connect("{ws_server}")
+        print(get json.encode(net_ws_send(cid, "hello")))
+        print(get json.encode(net_ws_recv(cid, 2.0)))
+        print(get json.encode(net_ws_close(cid)))
+    """
+    native = _native_stdout(
+        native_binary, source, tmp_path, "--allow-net", f"--net-ws-allow={ws_server}"
+    )
+    python = _run_python(source, tmp_path, net_ws_allow=ws_server)
+    assert native == python
+    assert "echo:hello" in native
+
+
+def test_ws_json_payload_matches_python(
+    native_binary: Path, tmp_path: Path, ws_server: str
+) -> None:
+    source = f"""
+        let cid = net_ws_connect("{ws_server}")
+        print(get json.encode(net_ws_send(cid, {{"a": 1, "b": "x"}})))
+        print(get json.encode(net_ws_recv(cid, 2.0)))
+        print(get json.encode(net_ws_close(cid)))
+    """
+    native = _native_stdout(
+        native_binary, source, tmp_path, "--allow-net", f"--net-ws-allow={ws_server}"
+    )
+    python = _run_python(source, tmp_path, net_ws_allow=ws_server)
+    assert native == python
+    assert json.loads(native.splitlines()[1]) == 'echo:{"a":1,"b":"x"}'
+
+
+def test_ws_state_and_close(
+    native_binary: Path, tmp_path: Path, ws_server: str
+) -> None:
+    source = f"""
+        let cid = net_ws_connect("{ws_server}")
+        let s = net_ws_state(cid)
+        print(get json.encode(s["ok"]))
+        print(get json.encode(s["connected"]))
+        print(get json.encode(net_ws_close(cid)))
+        let after = net_ws_state(cid)
+        print(get json.encode(after["ok"]))
+        print(get json.encode(after["connected"]))
+    """
+    assert _native_stdout(
+        native_binary, source, tmp_path, "--allow-net", f"--net-ws-allow={ws_server}"
+    ) == "true\ntrue\ntrue\ntrue\nfalse\n"
+
+
+def test_ws_sandbox_is_denied_by_default(
+    native_binary: Path, tmp_path: Path, ws_server: str
+) -> None:
+    source = f'net_ws_connect("{ws_server}")\n'
+    result = _run_native(native_binary, source, tmp_path)
+    assert result.returncode != 0
+    assert "SANDBOX: net is disabled" in result.stderr
+
+    message = _python_error(source, tmp_path, allow_net=False)
+    assert "SANDBOX" in message and "net is disabled" in message
+
+
+def test_wss_reports_native_tls_unavailable(
+    native_binary: Path, tmp_path: Path
+) -> None:
+    source = 'net_ws_connect("wss://example.com/")\n'
     result = _run_native(
         native_binary,
         source,
         tmp_path,
         "--allow-net",
-        f"--net-ws-allow={ws_url}",
+        "--net-ws-allow=wss://example.com/",
     )
     assert result.returncode != 0
-    assert "NET_WS_UNAVAILABLE" in result.stderr
+    assert "NET_WS_TLS_UNAVAILABLE" in result.stderr

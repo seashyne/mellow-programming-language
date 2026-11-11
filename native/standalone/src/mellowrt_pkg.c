@@ -54,6 +54,7 @@
 #include "mellowrt_pkg_manifest.inc"
 #include "mellowrt_pkg_store.inc"
 #include "mellowrt_pkg_net.inc"
+#include "mellowrt_ws.inc"
 #include "mellowrt_pkg_sha.inc"
 #include "mellowrt_pkg_zip.inc"
 #include "mellowrt_pkg_remote.inc"

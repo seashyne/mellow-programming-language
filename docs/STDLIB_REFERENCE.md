@@ -320,8 +320,9 @@ package client's HTTP(S) transport. Enable them with `--allow-net` and
 `--net-http-allow=<prefixes>` (or `MELLOW_ALLOW_NET` / `MELLOW_NET_HTTP_ALLOW`
 for AOT binaries); the response must be a JSON object and is bounded by
 `net_max_bytes`. The native transport rounds `--net-timeout` to whole seconds
-(minimum 1). `net_ws_*` still requires the Python VM until the native WebSocket
-client lands, and reports `NET_WS_UNAVAILABLE` otherwise.
+(minimum 1). `net_ws_*` runs a native RFC 6455 client for `ws://` URLs, enabled
+with `--net-ws-allow=<prefixes>` (or `MELLOW_NET_WS_ALLOW`); `wss://` still
+requires the Python VM and reports `NET_WS_TLS_UNAVAILABLE`.
 
 > Networking is **deny-by-default** in project mode. Enable with `permissions` allowlists.
 

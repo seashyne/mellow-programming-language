@@ -96,6 +96,7 @@ Expected native layout:
 - `native/standalone/src/mellowrt_save.c`
 - `native/standalone/src/mellowrt_data.inc`
 - `native/standalone/src/mellowrt_net.inc`
+- `native/standalone/src/mellowrt_ws.inc`
 - `native/standalone/src/mellowrt_pkg_net*.inc` (shared HTTP(S) transport)
 
 Use Mellow packages for the public declarations and examples, with C built-ins
@@ -106,14 +107,15 @@ envelope, the data transforms, HTTP GET/POST, and the ledger, money, server, and
 SM CLI services are native built-ins in both engines
 (`native/mellowvm/src/mellowvm_storage.inc`,
 `native/standalone/src/mellowrt_storage.c`, `mellowrt_save.c`,
-`mellowrt_data.inc`, `mellowrt_net.inc`, `mellowrt_ledger.c`,
-`mellowrt_money.c`, `mellowrt_server.c`, `mellowrt_sm_cli.c`).
+`mellowrt_data.inc`, `mellowrt_net.inc`, `mellowrt_ws.inc`,
+`mellowrt_ledger.c`, `mellowrt_money.c`, `mellowrt_server.c`,
+`mellowrt_sm_cli.c`).
 `tests/fixtures/storage_core.mellow`, `tests/fixtures/ledger_core.mellow`,
 `tests/native/test_native_save_standalone.py`, and
 `tests/native/test_native_net_standalone.py` are the conformance programs they
-share with the Python VM. Remaining P1 targets: the native WebSocket client
-(`net_ws_*`), and the time/range/list helper parity where the Python cores
-expose more than the native surface.
+share with the Python VM. Remaining P1 targets: the `wss://` TLS transport for
+the native WebSocket client (`ws://` now runs in C), and the time/range/list
+helper parity where the Python cores expose more than the native surface.
 
 ### P2: Native Asset/Codec Tooling
 
@@ -259,10 +261,11 @@ A Python-backed system is considered migrated only when:
 ## Current Next Step
 
 Storage, save-slot, ledger, money, and server services now run behind native
-built-ins, the secure save envelope (`mellowrt_save.c`) has joined them, and
-`net_http_get` / `net_http_post` run through the native HTTP transport with the
-same deny-by-default allowlist and quotas. The next practical move is the
+built-ins, the secure save envelope (`mellowrt_save.c`) has joined them,
+`net_http_get` / `net_http_post` run through the native HTTP transport, and
+`ws://` WebSockets use a native RFC 6455 client. All of them keep the
+deny-by-default allowlists and quotas. The next practical move is the
 standalone MELV CLI hook: make `mellow melv ...` work from the C executable
 without importing Python, keeping the Python CLI as a compatibility wrapper.
-The native WebSocket client (`net_ws_*`) is the remaining P1 item before the
-runtime no longer needs a Python fallback for always-online saves.
+The `wss://` TLS transport is the remaining P1 sub-item before the runtime no
+longer needs a Python fallback for always-online saves.

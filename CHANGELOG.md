@@ -14,13 +14,16 @@
   run with `--allow-net`, `--net-http-allow=<prefixes>`, `--net-max-bytes=N`,
   `--net-timeout=S`, or the `MELLOW_ALLOW_NET` / `MELLOW_NET_HTTP_ALLOW` /
   `MELLOW_NET_MAX_BYTES` / `MELLOW_NET_TIMEOUT` environment variables; AOT
-  binaries read the environment form. `net_ws_*` names are registered and fail
-  with `NET_WS_UNAVAILABLE` until the native WebSocket client lands. Both
-  checked-in stubs are regenerated with the new builtin table.
-- `tests/native/test_native_net_standalone.py` runs a local HTTP server and
-  compares GET, POST, bearer headers, sandbox denial, allowlist rejection, 404,
-  byte quota, environment configuration, and the WebSocket message against the
-  Python VM.
+  binaries read the environment form. `net_ws_connect`, `net_ws_send`,
+  `net_ws_recv`, `net_ws_close`, and `net_ws_state` run a native RFC 6455 client
+  for `ws://` URLs: masked client frames, ping/pong, fragmented-message
+  reassembly, a 16-connection cap, and text-or-base64 receive results.
+  `wss://` reports `NET_WS_TLS_UNAVAILABLE` until a TLS transport is wired in.
+  Both checked-in stubs are regenerated with the new builtin table.
+- `tests/native/test_native_net_standalone.py` runs a local HTTP server and a
+  local WebSocket echo server, then compares GET, POST, bearer headers, sandbox
+  denial, allowlist rejection, 404, byte quota, environment configuration, WS
+  echo, WS JSON payloads, and WS state/close against the Python VM.
 - The standalone runtime implements the secure save envelope in native C:
   `save_init`, `save_set`, `save_get`, `save_commit`, `save_load`, `save_list`,
   `save_delete`, and `save_clear` (syscalls 390-397) run without Python. The
