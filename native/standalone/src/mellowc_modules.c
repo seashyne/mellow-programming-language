@@ -165,7 +165,9 @@ static int builtin_id(const char *name, size_t len) {
         {"ffi.call",382},{"ffi.invoke",382},{"ffi_call",382},{"ffi_invoke",382},
         {"ffi.close",383},{"ffi.free",383},{"ffi_close",383},{"ffi_free",383},
         {"ffi.error",384},{"ffi.last_error",384},{"ffi_error",384},
-        {"ffi.call_symbol",385},{"ffi_call_symbol",385}
+        {"ffi.call_symbol",385},{"ffi_call_symbol",385},
+        {"save_init",390},{"save_set",391},{"save_get",392},{"save_commit",393},
+        {"save_load",394},{"save_list",395},{"save_delete",396},{"save_clear",397}
     };
     size_t i;
     for (i=0;i<sizeof(builtins)/sizeof(builtins[0]);++i)

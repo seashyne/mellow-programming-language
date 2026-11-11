@@ -42,6 +42,7 @@ add_library(mellowrt_core STATIC
   src/mellowrt_packages.c
   src/mellowrt_pkg.c
   src/mellowrt_scheduler.c
+  src/mellowrt_save.c
   src/mellowrt_server.c
   src/mellowrt_sm_cli.c
   src/mellowrt_storage.c

@@ -49,6 +49,7 @@ def native_binary(tmp_path_factory: pytest.TempPathFactory) -> Path:
         str(NATIVE / "src" / "mellowrt_sm_cli.c"),
         str(NATIVE / "src" / "mellowrt_storage.c"),
         str(NATIVE / "src" / "mellowrt_syscalls.c"),
+        str(NATIVE / "src" / "mellowrt_save.c"),
         str(NATIVE / "src" / "mellowc.c"),
         str(NATIVE / "src" / "mellowc_lexer.c"),
         str(NATIVE / "src" / "mellowc_modules.c"),

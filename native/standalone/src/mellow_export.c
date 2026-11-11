@@ -367,6 +367,7 @@ static int generate_c_wrapper(const MNativeProgram *prog, const uint8_t *mlvi, s
         "    mvalue_free(&rr.result);\n"
         "    mellowrt_collect_garbage(&ctx); ctx.vm = NULL; mvm_free(&vm); mellowrt_collect_garbage(&ctx);\n"
         "    mellowrt_data_release(&ctx);\n"
+        "    mellowrt_save_context_release(&ctx);\n"
         "    g_inited = 1;\n"
         "    return 1;\n"
         "}\n\n");
@@ -448,6 +449,7 @@ static int generate_c_wrapper(const MNativeProgram *prog, const uint8_t *mlvi, s
         fprintf(f, "    mvalue_free(&rr.result);\n");
         fprintf(f, "    mellowrt_collect_garbage(&ctx); ctx.vm = NULL; mvm_free(&vm); mellowrt_collect_garbage(&ctx);\n");
         fprintf(f, "    mellowrt_data_release(&ctx);\n");
+        fprintf(f, "    mellowrt_save_context_release(&ctx);\n");
         fprintf(f, "    leave_lock();\n");
         fprintf(f, "    return ret_val;\n");
         fprintf(f, "}\n\n");
@@ -596,6 +598,7 @@ int mellow_export_cli(int argc, char **argv) {
         "\"%s\" cc -target %s -shared -O2 -o \"%s\" \"%s\" "
         "\"%s\\native\\standalone\\src\\mellowrt_core.c\" "
         "\"%s\\native\\standalone\\src\\mellowrt_syscalls.c\" "
+        "\"%s\\native\\standalone\\src\\mellowrt_save.c\" "
         "\"%s\\native\\standalone\\src\\mellowrt_platform.c\" "
         "\"%s\\native\\standalone\\src\\mellowrt_money.c\" "
         "\"%s\\native\\standalone\\src\\mellowrt_ledger.c\" "
@@ -621,7 +624,7 @@ int mellow_export_cli(int argc, char **argv) {
         repo_root, repo_root, repo_root, repo_root, repo_root,
         repo_root, repo_root, repo_root, repo_root, repo_root,
         repo_root, repo_root, repo_root,
-        repo_root, repo_root, repo_root);
+        repo_root, repo_root, repo_root, repo_root);
 
     int rc = run_process(cmd);
     remove(wrapper_path);

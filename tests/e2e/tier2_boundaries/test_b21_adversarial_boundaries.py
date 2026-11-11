@@ -41,16 +41,20 @@ def test_b21_unclosed_string_literal():
 
 
 def test_b21_mixed_tabs_and_spaces_indent():
-    """Boundary: Mixing tab characters with spaces for block indentation is rejected."""
+    """Boundary: Mismatched tab/space widths at one block level are rejected.
+
+    A tab counts as four columns (same as the reference), so a tab and two
+    spaces are different levels and the second line is an unexpected indent.
+    """
     if not MELLOW_EXE.is_file():
         raise unittest.SkipTest("mellow.exe binary not found")
 
     with temporary_sandbox() as sb:
         src = sb / "mixed_indent.mellow"
-        src.write_text("def fn():\n\tlet a = 1\n    let b = 2\n", encoding="utf-8")
+        src.write_text("def fn():\n\tlet a = 1\n  let b = 2\n", encoding="utf-8")
 
         rc, out, err, _ = run_command([MELLOW_EXE, src])
-        assert rc != 0, "Expected rejection of mixed tabs and spaces"
+        assert rc != 0, "Expected rejection of mismatched indentation levels"
 
 
 def test_b21_excessive_indentation_depth():

@@ -40,7 +40,7 @@ static int parse_primary(Expr *e) {
         return ci >= 0 && emit(c, MOP_PUSH_CONST, ci, 0, 0) >= 0;
     }
     if (token.kind == TK_STR) {
-        int ci = add_const(c, owned_string(token.start, token.len));
+        int ci = add_const(c, owned_unescaped_string(token.start, token.len));
         lex_next(&e->lexer);
         return ci >= 0 && emit(c, MOP_PUSH_CONST, ci, 0, 0) >= 0;
     }
@@ -160,6 +160,7 @@ static int precedence(Token *t) {
     if (t->kind==TK_EQ||t->kind==TK_NE||t->kind==TK_LT||t->kind==TK_LE||t->kind==TK_GT||t->kind==TK_GE) return 3;
     if (t->kind==TK_PLUS||t->kind==TK_MINUS) return 4;
     if (t->kind==TK_STAR||t->kind==TK_SLASH||t->kind==TK_PERCENT) return 5;
+    if (t->kind==TK_POW) return 6;
     return -1;
 }
 
@@ -171,10 +172,11 @@ static int parse_expression(Expr *e, int min_prec) {
         int prec = precedence(&op), opcode = -1, cmp = 0;
         if (prec < min_prec) break;
         lex_next(&e->lexer);
-        if (!parse_expression(e, prec + 1)) return 0;
+        if (!parse_expression(e, op.kind == TK_POW ? prec : prec + 1)) return 0;
         if (op.kind==TK_PLUS) opcode=MOP_ADD; else if(op.kind==TK_MINUS) opcode=MOP_SUB;
         else if(op.kind==TK_STAR) opcode=MOP_MUL; else if(op.kind==TK_SLASH) opcode=MOP_DIV;
-        else if(op.kind==TK_PERCENT) opcode=MOP_MOD; else if(token_is(&op,"and")) opcode=MOP_BOOL_AND;
+        else if(op.kind==TK_PERCENT) opcode=MOP_MOD; else if(op.kind==TK_POW) opcode=MOP_POW;
+        else if(token_is(&op,"and")) opcode=MOP_BOOL_AND;
         else if(token_is(&op,"or")) opcode=MOP_BOOL_OR;
         else {
             opcode=MOP_COMPARE;
@@ -193,5 +195,10 @@ int compile_expr(Compiler *c, const char *text) {
     e.lexer.cur = text;
     e.lexer.line = c->current_line;
     lex_next(&e.lexer);
-    return parse_expression(&e, 0);
+    if (!parse_expression(&e, 0)) return 0;
+    if (e.lexer.token.kind != TK_EOF) {
+        set_error(c, "unexpected trailing input after expression");
+        return 0;
+    }
+    return 1;
 }

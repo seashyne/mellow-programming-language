@@ -182,6 +182,7 @@ int mellow_compile_source(const char *source,const char *source_name,MNativeProg
         for(int p=0;p<fn->arity;++p)scope_slot(&local,fn->params[p],strlen(fn->params[p]),1);
         c.scope=&local;fn->address=(int)c.code_len;pos=fn->line_start+1;
         if(!compile_block(&c,&pos,fn->line_end,fn->body_indent))goto fail;
+        if(pos<fn->line_end){c.current_line=c.lines[pos].number;set_error(&c,"unexpected indentation");goto fail;}
         if(!c.code_len||c.code[c.code_len-1].opcode!=MOP_RETURN){
             int none=add_const(&c,mval_none());emit(&c,MOP_PUSH_CONST,none,0,0);emit(&c,MOP_RETURN,0,0,0);
         }

@@ -85,8 +85,12 @@ def run_command(
         return proc.returncode, proc.stdout, proc.stderr, elapsed
     except subprocess.TimeoutExpired as exc:
         elapsed = time.perf_counter() - start
-        stdout = exc.stdout.decode("utf-8", errors="replace") if exc.stdout else ""
-        stderr = exc.stderr.decode("utf-8", errors="replace") if exc.stderr else ""
+        stdout = exc.stdout or ""
+        stderr = exc.stderr or ""
+        if isinstance(stdout, bytes):
+            stdout = stdout.decode("utf-8", errors="replace")
+        if isinstance(stderr, bytes):
+            stderr = stderr.decode("utf-8", errors="replace")
         return -1, stdout, stderr + f"\n[ERROR] Command timed out after {timeout_s}s", elapsed
 
 

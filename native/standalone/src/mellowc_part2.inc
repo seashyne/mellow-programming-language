@@ -103,58 +103,8 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
         c->loop_depth--;
         return 1;
     }
-    if (starts(text,"for ") && text[strlen(text)-1]==':') {
-        char name[64], start_expr[256], stop_expr[256];
-        int slot, stop_slot, loop, jf;
-        int depth=c->loop_depth++;
-        c->loop_break_count[depth]=0;
-        c->loop_continue_count[depth]=0;
-        if(sscanf(text,"for %63s in range(%255[^,],%255[^)]):",name,start_expr,stop_expr)==3 ||
-           (sscanf(text,"for %63s in range(%255[^)]):",name,stop_expr)==2 && snprintf(start_expr,sizeof(start_expr),"0"))){
-            slot=scope_slot(c->scope,name,strlen(name),1);
-            snprintf(name,sizeof(name),"__stop_%d",line->number);
-            stop_slot=scope_slot(c->scope,name,strlen(name),1);
-            if(!compile_expr(c,start_expr)||emit(c,MOP_STORE_LOCAL,slot,0,0)<0||
-               !compile_expr(c,stop_expr)||emit(c,MOP_STORE_LOCAL,stop_slot,0,0)<0)return 0;
-            loop=(int)c->code_len;
-            emit(c,MOP_LOAD_LOCAL,slot,0,0);emit(c,MOP_LOAD_LOCAL,stop_slot,0,0);emit(c,MOP_COMPARE,MCMP_LT,0,0);
-            jf=emit(c,MOP_JUMP_IF_FALSE,0,0,0);
-            (*position)++;
-            if(!compile_block(c,position,end,indent+4))return 0;
-            for(int j=0;j<c->loop_continue_count[depth];++j)c->code[c->loop_continues[depth][j]].a=(int32_t)c->code_len;
-            emit(c,MOP_LOAD_LOCAL,slot,0,0);
-            {int one=add_const(c,mval_i64(1));emit(c,MOP_PUSH_CONST,one,0,0);}
-            emit(c,MOP_ADD,0,0,0);emit(c,MOP_STORE_LOCAL,slot,0,0);emit(c,MOP_JUMP,loop,0,0);
-            c->code[jf].a=(int32_t)c->code_len;
-            for(int j=0;j<c->loop_break_count[depth];++j)c->code[c->loop_breaks[depth][j]].a=(int32_t)c->code_len;
-            c->loop_depth--;
-            return 1;
-        } else if (sscanf(text,"for %63s in %255[^:]:",name,start_expr)==2){
-            char ivar[64], cvar[64];
-            snprintf(ivar,sizeof(ivar),"__idx_%d",line->number);
-            snprintf(cvar,sizeof(cvar),"__cnt_%d",line->number);
-            int islot=scope_slot(c->scope,ivar,strlen(ivar),1);
-            int cslot=scope_slot(c->scope,cvar,strlen(cvar),1);
-            slot=scope_slot(c->scope,name,strlen(name),1);
-            if(!compile_expr(c,start_expr)||emit(c,MOP_STORE_LOCAL,cslot,0,0)<0)return 0;
-            {int zero=add_const(c,mval_i64(0));emit(c,MOP_PUSH_CONST,zero,0,0);emit(c,MOP_STORE_LOCAL,islot,0,0);}
-            loop=(int)c->code_len;
-            emit(c,MOP_LOAD_LOCAL,islot,0,0);emit(c,MOP_LOAD_LOCAL,cslot,0,0);emit(c,MOP_LEN,0,0,0);emit(c,MOP_COMPARE,MCMP_LT,0,0);
-            jf=emit(c,MOP_JUMP_IF_FALSE,0,0,0);
-            emit(c,MOP_LOAD_LOCAL,cslot,0,0);emit(c,MOP_LOAD_LOCAL,islot,0,0);emit(c,MOP_GETITEM,0,0,0);emit(c,MOP_STORE_LOCAL,slot,0,0);
-            (*position)++;
-            if(!compile_block(c,position,end,indent+4))return 0;
-            for(int j=0;j<c->loop_continue_count[depth];++j)c->code[c->loop_continues[depth][j]].a=(int32_t)c->code_len;
-            emit(c,MOP_LOAD_LOCAL,islot,0,0);
-            {int one=add_const(c,mval_i64(1));emit(c,MOP_PUSH_CONST,one,0,0);}
-            emit(c,MOP_ADD,0,0,0);emit(c,MOP_STORE_LOCAL,islot,0,0);emit(c,MOP_JUMP,loop,0,0);
-            c->code[jf].a=(int32_t)c->code_len;
-            for(int j=0;j<c->loop_break_count[depth];++j)c->code[c->loop_breaks[depth][j]].a=(int32_t)c->code_len;
-            c->loop_depth--;
-            return 1;
-        }
-        set_error(c,"expected for name in range(...) or for name in container:");return 0;
-    }
+    if (starts(text,"for ") && text[strlen(text)-1]==':')
+        return compile_for_statement(c, position, end, indent, text);
     if (starts(text,"break")) {
         int depth=c->loop_depth-1;
         int jump;
@@ -199,9 +149,10 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
     else if(starts(text,"keep "))text=(char*)trim(text+5);
     assign=find_assignment(text);
     if(assign>=0){
-        char name[64];const char *expr;
+        char name[128];const char *expr;
         size_t n=(size_t)assign;
         while(n&&isspace((unsigned char)text[n-1]))n--;
+        if(n==0||n>=sizeof(name)){set_error(c,"invalid assignment target");return 0;}
         snprintf(name,sizeof(name),"%.*s",(int)n,text);
         expr=trim(text+assign+1);
         {
@@ -265,6 +216,28 @@ static int split_lines(Compiler *c, const char *source) {
                 if (in_c || line[k] == '\n' || line[k] == '\r') line[k] = ' ';
             }
             while (line[indent] == ' ') indent++;
+            if (line[indent] == '\t') {
+                size_t off = (size_t)indent, tabs = 0, k, w = 0;
+                int level = indent;
+                char *fixed;
+                while (line[off] == ' ' || line[off] == '\t') {
+                    if (line[off] == '\t') { level += 4; tabs++; }
+                    else level++;
+                    off++;
+                }
+                fixed = (char *)malloc(n + 3u * tabs + 1u);
+                if (!fixed) { free(line); return 0; }
+                for (k = 0; k < off; ++k) {
+                    if (line[k] == '\t') { memset(fixed + w, ' ', 4); w += 4; }
+                    else fixed[w++] = ' ';
+                }
+                memcpy(fixed + w, line + off, n - off + 1u);
+                w += n - off;
+                free(line);
+                line = fixed;
+                n = w;
+                indent = level;
+            }
             if (!split_lines_add(c, line, indent, number)) return 0;
             for (const char *s = start; s < p; ++s) if (*s == '\n') number++;
             if (*p == '\n') number++;

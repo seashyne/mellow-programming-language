@@ -40,17 +40,23 @@ void lex_next(Lexer *l) {
         if (*l->cur == quote) l->cur++;
         return;
     }
+    if (*start == '*') {
+        l->cur++;
+        if (*l->cur == '*') { l->cur++; l->token = (Token){TK_POW, start, 2, 0, 0}; return; }
+        l->token = (Token){TK_STAR, start, 1, 0, 0};
+        return;
+    }
 #define ONE(ch, token_kind) case ch: l->cur++; l->token.kind=token_kind; l->token.len=1; return
     switch (*start) {
         ONE('(', TK_LP); ONE(')', TK_RP); ONE('[', TK_LB); ONE(']', TK_RB);
         ONE('{', TK_LC); ONE('}', TK_RC); ONE(',', TK_COMMA); ONE(':', TK_COLON);
-        ONE('+', TK_PLUS); ONE('-', TK_MINUS); ONE('*', TK_STAR);
+        ONE('+', TK_PLUS); ONE('-', TK_MINUS);
         ONE('/', TK_SLASH); ONE('%', TK_PERCENT);
-        case '=': l->cur++; l->token.kind = (*l->cur == '=') ? (l->cur++, TK_EQ) : TK_EOF; l->token.len=(size_t)(l->cur-start); return;
-        case '!': l->cur++; l->token.kind = (*l->cur == '=') ? (l->cur++, TK_NE) : TK_EOF; l->token.len=(size_t)(l->cur-start); return;
+        case '=': l->cur++; l->token.kind = (*l->cur == '=') ? (l->cur++, TK_EQ) : TK_BAD; l->token.len=(size_t)(l->cur-start); return;
+        case '!': l->cur++; l->token.kind = (*l->cur == '=') ? (l->cur++, TK_NE) : TK_BAD; l->token.len=(size_t)(l->cur-start); return;
         case '<': l->cur++; l->token.kind = (*l->cur == '=') ? (l->cur++, TK_LE) : TK_LT; l->token.len=(size_t)(l->cur-start); return;
         case '>': l->cur++; l->token.kind = (*l->cur == '=') ? (l->cur++, TK_GE) : TK_GT; l->token.len=(size_t)(l->cur-start); return;
-        default: l->cur++; return;
+        default: l->cur++; l->token.kind = TK_BAD; l->token.len = 1; return;
     }
 #undef ONE
 }

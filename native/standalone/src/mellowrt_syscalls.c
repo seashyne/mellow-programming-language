@@ -96,5 +96,16 @@ int mellowrt_default_syscall(
     if (id >= 380 && id <= 385) {
         return mellowrt_ffi_syscall(user, id, args, argc, out_result);
     }
+    if (id >= 390 && id <= 397) {
+        MellowRuntimeContext *ctx = (MellowRuntimeContext*)user;
+        if (!ctx) return 0;
+        ctx->syscall_error[0] = '\0';
+        return mellowrt_save_syscall(&ctx->save, id, args, argc, out_result,
+                                     ctx->syscall_error, sizeof(ctx->syscall_error));
+    }
     return mellowrt_default_syscall_orig(user, id, args, argc, out_result);
+}
+
+void mellowrt_save_context_release(MellowRuntimeContext *ctx) {
+    if (ctx) mellowrt_save_release(&ctx->save);
 }

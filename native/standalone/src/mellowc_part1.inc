@@ -56,6 +56,73 @@ MValue owned_string(const char *s, size_t n) {
     return value;
 }
 
+static int hex_digit(char ch) {
+    if (ch >= '0' && ch <= '9') return ch - '0';
+    if (ch >= 'a' && ch <= 'f') return ch - 'a' + 10;
+    if (ch >= 'A' && ch <= 'F') return ch - 'A' + 10;
+    return -1;
+}
+
+static size_t utf8_encode(uint32_t cp, char out[4]) {
+    if (cp < 0x80u) { out[0] = (char)cp; return 1; }
+    if (cp < 0x800u) {
+        out[0] = (char)(0xC0u | (cp >> 6));
+        out[1] = (char)(0x80u | (cp & 0x3Fu));
+        return 2;
+    }
+    if (cp < 0x10000u) {
+        out[0] = (char)(0xE0u | (cp >> 12));
+        out[1] = (char)(0x80u | ((cp >> 6) & 0x3Fu));
+        out[2] = (char)(0x80u | (cp & 0x3Fu));
+        return 3;
+    }
+    out[0] = (char)(0xF0u | (cp >> 18));
+    out[1] = (char)(0x80u | ((cp >> 12) & 0x3Fu));
+    out[2] = (char)(0x80u | ((cp >> 6) & 0x3Fu));
+    out[3] = (char)(0x80u | (cp & 0x3Fu));
+    return 4;
+}
+
+/* Mirrors the Python lexer's escape handling: \n \r \t \\ \" \' \uXXXX,
+ * any other escape keeps the escaped character and drops the backslash. */
+MValue owned_unescaped_string(const char *s, size_t n) {
+    MValue value = mval_none();
+    char *buf = (char *)calloc(n + 1u, 1u);
+    size_t i = 0, w = 0;
+    if (!buf) return value;
+    while (i < n) {
+        char ch = s[i];
+        if (ch != '\\' || i + 1u >= n) { buf[w++] = ch; i++; continue; }
+        ch = s[i + 1u];
+        i += 2u;
+        if (ch == 'n') buf[w++] = '\n';
+        else if (ch == 'r') buf[w++] = '\r';
+        else if (ch == 't') buf[w++] = '\t';
+        else if (ch == '\\') buf[w++] = '\\';
+        else if (ch == '"') buf[w++] = '"';
+        else if (ch == '\'') buf[w++] = '\'';
+        else if (ch == 'u' && i + 4u <= n) {
+            int h0 = hex_digit(s[i]), h1 = hex_digit(s[i + 1u]);
+            int h2 = hex_digit(s[i + 2u]), h3 = hex_digit(s[i + 3u]);
+            if (h0 >= 0 && h1 >= 0 && h2 >= 0 && h3 >= 0) {
+                char enc[4];
+                size_t k, wrote = utf8_encode((uint32_t)((h0 << 12) | (h1 << 8) | (h2 << 4) | h3), enc);
+                for (k = 0; k < wrote; ++k) buf[w++] = enc[k];
+                i += 4u;
+            } else {
+                buf[w++] = 'u';
+            }
+        } else {
+            buf[w++] = ch;
+        }
+    }
+    value.tag = MVAL_STR;
+    value.flags = 1u;
+    value.as.str.ptr = buf;
+    value.as.str.len = w;
+    return value;
+}
+
 int scope_find(Scope *scope, const char *name, size_t len) {
     int i;
     for (i = 0; i < scope->len; ++i)
@@ -147,6 +214,7 @@ int find_assignment(const char *text) {
 }
 
 static int compile_block(Compiler *c, int *position, int end, int indent);
+
 
 static int parse_import_module_name(const char *line, char *module, size_t module_cap) {
     char tmp[512];

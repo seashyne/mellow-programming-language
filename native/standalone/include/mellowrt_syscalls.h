@@ -2,6 +2,7 @@
 #define MELLOWRT_SYSCALLS_H
 
 #include "mellowrt.h"
+#include "mellowrt_save.h"
 
 /* MT19937 state, seeded the same way CPython's random.Random(seed) is, so a
  * Mellow program gets the same sequence on the standalone runtime without
@@ -44,6 +45,7 @@ typedef struct {
     int allow_data_write;
     long long data_max_query_rows;
     void *data_state;
+    MellowSaveState save;
 } MellowRuntimeContext;
 
 int mellowrt_default_syscall(
@@ -61,5 +63,8 @@ void mellowrt_collect_garbage(MellowRuntimeContext *ctx);
 
 /* Free open std.data streams when a runtime context is torn down. */
 void mellowrt_data_release(MellowRuntimeContext *ctx);
+
+/* Free the pending save buffer when a runtime context is torn down. */
+void mellowrt_save_context_release(MellowRuntimeContext *ctx);
 
 #endif

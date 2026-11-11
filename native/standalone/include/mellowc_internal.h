@@ -8,9 +8,9 @@
 #include <stdint.h>
 
 typedef enum {
-    TK_EOF, TK_NUM, TK_STR, TK_ID, TK_LP, TK_RP, TK_LB, TK_RB, TK_LC, TK_RC,
+    TK_EOF, TK_BAD, TK_NUM, TK_STR, TK_ID, TK_LP, TK_RP, TK_LB, TK_RB, TK_LC, TK_RC,
     TK_COMMA, TK_COLON, TK_PLUS, TK_MINUS, TK_STAR, TK_SLASH, TK_PERCENT,
-    TK_EQ, TK_NE, TK_LT, TK_LE, TK_GT, TK_GE
+    TK_POW, TK_EQ, TK_NE, TK_LT, TK_LE, TK_GT, TK_GE
 } TokenKind;
 
 typedef struct {
@@ -34,7 +34,7 @@ typedef struct {
 } SourceLine;
 
 typedef struct {
-    char name[64];
+    char name[128];
     int slot;
 } Variable;
 
@@ -51,7 +51,7 @@ typedef struct {
 } ModuleAlias;
 
 typedef struct {
-    char name[64];
+    char name[128];
     char params[16][64];
     char param_types[16][32];
     char ret_type[32];
@@ -101,6 +101,7 @@ char *copy_text(const char *s, size_t n);
 int emit(Compiler *c, int op, int a, int b, int d);
 int add_const(Compiler *c, MValue value);
 MValue owned_string(const char *s, size_t n);
+MValue owned_unescaped_string(const char *s, size_t n);
 
 void lex_next(Lexer *l);
 int token_is(Token *t, const char *text);

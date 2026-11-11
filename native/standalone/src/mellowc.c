@@ -7,5 +7,6 @@
 #include <string.h>
 
 #include "mellowc_part1.inc"
+#include "mellowc_loops.inc"
 #include "mellowc_part2.inc"
 #include "mellowc_part3.inc"

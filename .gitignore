@@ -30,6 +30,7 @@ packages/npm/mellowlang/native/
 .vscode/
 .idea/
 .qoder/
+.workbuddy-ai/
 .DS_Store
 *.log
 *.vsix
