@@ -113,9 +113,12 @@ SM CLI services are native built-ins in both engines
 `tests/fixtures/storage_core.mellow`, `tests/fixtures/ledger_core.mellow`,
 `tests/native/test_native_save_standalone.py`, and
 `tests/native/test_native_net_standalone.py` are the conformance programs they
-share with the Python VM. Remaining P1 targets: the `wss://` TLS transport for
-the native WebSocket client (`ws://` now runs in C), and the time/range/list
-helper parity where the Python cores expose more than the native surface.
+share with the Python VM. P1 is complete on the shipping Windows target:
+`wss://` uses WinHTTP WebSocket with normal certificate validation, and the
+time/range/list surfaces are covered by the native std/range/time builtins.
+POSIX builds report `NET_WS_TLS_UNAVAILABLE` for `wss://` until a libcurl
+WebSocket transport is enabled; callback-based `list.map`, `list.filter`, and
+`list.reduce` remain intentionally Python-only and are documented as such.
 
 ### P2: Native Asset/Codec Tooling
 
@@ -263,9 +266,8 @@ A Python-backed system is considered migrated only when:
 Storage, save-slot, ledger, money, and server services now run behind native
 built-ins, the secure save envelope (`mellowrt_save.c`) has joined them,
 `net_http_get` / `net_http_post` run through the native HTTP transport, and
-`ws://` WebSockets use a native RFC 6455 client. All of them keep the
-deny-by-default allowlists and quotas. The next practical move is the
-standalone MELV CLI hook: make `mellow melv ...` work from the C executable
-without importing Python, keeping the Python CLI as a compatibility wrapper.
-The `wss://` TLS transport is the remaining P1 sub-item before the runtime no
-longer needs a Python fallback for always-online saves.
+WebSockets use a native RFC 6455 client with WinHTTP TLS on Windows. All of them
+keep the deny-by-default allowlists and quotas, so P1 is complete on the Windows
+target. The next practical move is P2: the standalone MELV CLI hook, making
+`mellow melv ...` work from the C executable without importing Python while the
+Python CLI stays a compatibility wrapper.

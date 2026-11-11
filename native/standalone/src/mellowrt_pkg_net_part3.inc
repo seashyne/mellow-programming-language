@@ -18,6 +18,12 @@ typedef struct {
     BOOL (WINAPI *receive)(HINTERNET, LPVOID);
     BOOL (WINAPI *query)(HINTERNET, DWORD, LPCWSTR, LPVOID, LPDWORD, LPDWORD);
     BOOL (WINAPI *read)(HINTERNET, LPVOID, DWORD, LPDWORD);
+    BOOL (WINAPI *set_option)(HINTERNET, DWORD, LPVOID, DWORD);
+    HINTERNET (WINAPI *ws_upgrade)(HINTERNET, DWORD_PTR);
+    DWORD (WINAPI *ws_send)(HINTERNET, WINHTTP_WEB_SOCKET_BUFFER_TYPE, PVOID, DWORD);
+    DWORD (WINAPI *ws_receive)(HINTERNET, PVOID, DWORD, LPDWORD,
+                               WINHTTP_WEB_SOCKET_BUFFER_TYPE *);
+    DWORD (WINAPI *ws_close)(HINTERNET, USHORT, PVOID, DWORD);
 } PkgWinHttp;
 
 static PkgWinHttp pk_winhttp;
@@ -48,6 +54,17 @@ static int pk_winhttp_load(char *err, size_t cap) {
         GetProcAddress(pk_winhttp.module, "WinHttpQueryHeaders");
     pk_winhttp.read = (BOOL (WINAPI *)(HINTERNET, LPVOID, DWORD, LPDWORD))
         GetProcAddress(pk_winhttp.module, "WinHttpReadData");
+    pk_winhttp.set_option = (BOOL (WINAPI *)(HINTERNET, DWORD, LPVOID, DWORD))
+        GetProcAddress(pk_winhttp.module, "WinHttpSetOption");
+    pk_winhttp.ws_upgrade = (HINTERNET (WINAPI *)(HINTERNET, DWORD_PTR))
+        GetProcAddress(pk_winhttp.module, "WinHttpWebSocketCompleteUpgrade");
+    pk_winhttp.ws_send = (DWORD (WINAPI *)(HINTERNET, WINHTTP_WEB_SOCKET_BUFFER_TYPE, PVOID, DWORD))
+        GetProcAddress(pk_winhttp.module, "WinHttpWebSocketSend");
+    pk_winhttp.ws_receive = (DWORD (WINAPI *)(HINTERNET, PVOID, DWORD, LPDWORD,
+                                              WINHTTP_WEB_SOCKET_BUFFER_TYPE *))
+        GetProcAddress(pk_winhttp.module, "WinHttpWebSocketReceive");
+    pk_winhttp.ws_close = (DWORD (WINAPI *)(HINTERNET, USHORT, PVOID, DWORD))
+        GetProcAddress(pk_winhttp.module, "WinHttpWebSocketClose");
     if (!pk_winhttp.open || !pk_winhttp.close || !pk_winhttp.connect || !pk_winhttp.open_request ||
         !pk_winhttp.add_headers || !pk_winhttp.set_timeouts || !pk_winhttp.send ||
         !pk_winhttp.receive || !pk_winhttp.query || !pk_winhttp.read) {

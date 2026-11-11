@@ -14,6 +14,7 @@ import contextlib
 import io
 import json
 import os
+import ssl
 import subprocess
 import textwrap
 import threading
@@ -112,6 +113,81 @@ def ws_server() -> str:
     assert ready.wait(5), "websocket server did not start"
     try:
         yield f"ws://127.0.0.1:{holder['port']}/"
+    finally:
+        stop = holder.get("stop")
+        if stop is not None:
+            loop.call_soon_threadsafe(stop.set)  # type: ignore[attr-defined]
+        thread.join(timeout=5)
+        loop.close()
+
+
+@pytest.fixture(scope="module")
+def wss_server(tmp_path_factory: pytest.TempPathFactory) -> str:
+    if os.name != "nt":
+        pytest.skip("native wss:// currently uses the WinHTTP WebSocket transport")
+    pytest.importorskip("websockets")
+    from websockets.asyncio.server import serve
+
+    cert_dir = tmp_path_factory.mktemp("wss-cert")
+    cert = cert_dir / "cert.pem"
+    key = cert_dir / "key.pem"
+    generated = subprocess.run(
+        [
+            "openssl",
+            "req",
+            "-x509",
+            "-newkey",
+            "rsa:2048",
+            "-keyout",
+            str(key),
+            "-out",
+            str(cert),
+            "-days",
+            "1",
+            "-nodes",
+            "-subj",
+            "/CN=localhost",
+            "-addext",
+            "subjectAltName=DNS:localhost,IP:127.0.0.1",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if generated.returncode != 0:
+        pytest.skip("openssl is required for the local wss test")
+
+    loop = asyncio.new_event_loop()
+    ready = threading.Event()
+    holder: dict[str, object] = {}
+
+    async def handler(ws: object) -> None:
+        async for message in ws:  # type: ignore[attr-defined]
+            if isinstance(message, bytes):
+                await ws.send(b"echo:" + message)  # type: ignore[attr-defined]
+            else:
+                await ws.send("echo:" + message)  # type: ignore[attr-defined]
+
+    def run() -> None:
+        asyncio.set_event_loop(loop)
+
+        async def main() -> None:
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.load_cert_chain(str(cert), str(key))
+            stop = asyncio.Event()
+            holder["stop"] = stop
+            async with serve(handler, "127.0.0.1", 0, ssl=context) as server:
+                holder["port"] = server.sockets[0].getsockname()[1]
+                ready.set()
+                await stop.wait()
+
+        loop.run_until_complete(main())
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    assert ready.wait(5), "wss server did not start"
+    try:
+        yield f"wss://127.0.0.1:{holder['port']}/"
     finally:
         stop = holder.get("stop")
         if stop is not None:
@@ -363,16 +439,37 @@ def test_ws_sandbox_is_denied_by_default(
     assert "SANDBOX" in message and "net is disabled" in message
 
 
-def test_wss_reports_native_tls_unavailable(
-    native_binary: Path, tmp_path: Path
+def test_wss_echo_with_loopback_insecure(
+    native_binary: Path, tmp_path: Path, wss_server: str
 ) -> None:
-    source = 'net_ws_connect("wss://example.com/")\n'
+    source = f"""
+        let cid = net_ws_connect("{wss_server}")
+        print(get json.encode(net_ws_send(cid, "secure")))
+        print(get json.encode(net_ws_recv(cid, 3.0)))
+        print(get json.encode(net_ws_close(cid)))
+    """
     result = _run_native(
         native_binary,
         source,
         tmp_path,
         "--allow-net",
-        "--net-ws-allow=wss://example.com/",
+        f"--net-ws-allow={wss_server}",
+        extra_env={"MELLOW_WS_INSECURE": "1"},
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout.splitlines()[1]) == "echo:secure"
+
+
+def test_wss_rejects_untrusted_certificate(
+    native_binary: Path, tmp_path: Path, wss_server: str
+) -> None:
+    source = f'net_ws_connect("{wss_server}")\n'
+    result = _run_native(
+        native_binary,
+        source,
+        tmp_path,
+        "--allow-net",
+        f"--net-ws-allow={wss_server}",
     )
     assert result.returncode != 0
-    assert "NET_WS_TLS_UNAVAILABLE" in result.stderr
+    assert "NET_WS_HANDSHAKE" in result.stderr or "NET_WS_TLS" in result.stderr

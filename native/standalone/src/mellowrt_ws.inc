@@ -14,7 +14,13 @@
 typedef struct {
     int used;
     int connected;
+    int transport; /* 0 = raw socket (ws://), 1 = WinHTTP (wss://) */
     PkgSocket fd;
+#ifdef _WIN32
+    HINTERNET session;
+    HINTERNET connection;
+    HINTERNET ws;
+#endif
     char url[PKG_PATH_MAX];
     char last_error[256];
 } WsConn;
@@ -466,6 +472,112 @@ static int ws_recv_message(PkgSocket fd, int timeout_ms, unsigned char **out,
 
 /* ── public entry points used by mellowrt_net.inc ───────────────────────── */
 
+#ifdef _WIN32
+static int ws_loopback_host(const char *host) {
+    return strcmp(host, "127.0.0.1") == 0 || strcmp(host, "localhost") == 0 ||
+           strcmp(host, "::1") == 0;
+}
+
+static int ws_connect_wss(const PkgUrl *url, const char *token, int timeout_s,
+                          WsConn *conn, char *err, size_t cap) {
+    wchar_t *host = NULL, *path = NULL, *headers = NULL;
+    HINTERNET session = NULL, connection = NULL, request = NULL, ws = NULL;
+    int seconds = timeout_s > 0 ? timeout_s : 10;
+    int ok = 0;
+    if (!pk_winhttp_load(err, cap)) return 0;
+    if (!pk_winhttp.set_option || !pk_winhttp.ws_upgrade || !pk_winhttp.ws_send ||
+        !pk_winhttp.ws_receive || !pk_winhttp.ws_close) {
+        snprintf(err, cap, "NET_WS_TLS_UNAVAILABLE: WinHTTP WebSocket is not available");
+        return 0;
+    }
+    host = pk_wide_from_utf8(url->host);
+    path = pk_wide_from_utf8(url->path);
+    if (!host || !path) {
+        snprintf(err, cap, "NET_WS_IO: out of memory");
+        goto done;
+    }
+    if (token && *token) {
+        PkgBuf value = {0};
+        pk_buf_puts(&value, "Authorization: Bearer ");
+        pk_buf_puts(&value, token);
+        pk_buf_puts(&value, "\r\n");
+        headers = pk_wide_from_utf8(value.ptr);
+        pk_buf_free(&value);
+        if (!headers) {
+            snprintf(err, cap, "NET_WS_IO: out of memory");
+            goto done;
+        }
+    }
+    session = pk_winhttp.open(L"MellowWS", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+                              WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!session) {
+        snprintf(err, cap, "NET_WS_CONNECT: WinHTTP session open failed");
+        goto done;
+    }
+    pk_winhttp.set_timeouts(session, seconds * 1000, seconds * 1000,
+                            seconds * 1000, seconds * 1000);
+    connection = pk_winhttp.connect(session, host, (INTERNET_PORT)atoi(url->port), 0);
+    if (!connection) {
+        snprintf(err, cap, "NET_WS_CONNECT: WinHTTP connect failed");
+        goto done;
+    }
+    request = pk_winhttp.open_request(connection, L"GET", path, NULL, WINHTTP_NO_REFERER,
+                                      WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
+    if (!request) {
+        snprintf(err, cap, "NET_WS_CONNECT: WinHTTP request open failed");
+        goto done;
+    }
+    if (!pk_winhttp.set_option(request, WINHTTP_OPTION_UPGRADE_TO_WEB_SOCKET, NULL, 0)) {
+        snprintf(err, cap, "NET_WS_HANDSHAKE: WinHTTP upgrade option failed");
+        goto done;
+    }
+    if (headers)
+        pk_winhttp.add_headers(request, headers, (DWORD)-1,
+                               WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
+    {
+        const char *insecure = getenv("MELLOW_WS_INSECURE");
+        if (insecure && *insecure && strcmp(insecure, "0") != 0 && ws_loopback_host(url->host)) {
+            DWORD flags = SECURITY_FLAG_IGNORE_UNKNOWN_CA |
+                          SECURITY_FLAG_IGNORE_CERT_CN_INVALID |
+                          SECURITY_FLAG_IGNORE_CERT_DATE_INVALID |
+                          SECURITY_FLAG_IGNORE_CERT_WRONG_USAGE;
+            pk_winhttp.set_option(request, WINHTTP_OPTION_SECURITY_FLAGS, &flags, sizeof flags);
+        }
+    }
+    if (!pk_winhttp.send(request, WINHTTP_NO_ADDITIONAL_HEADERS, 0, NULL, 0, 0, 0) ||
+        !pk_winhttp.receive(request, NULL)) {
+        snprintf(err, cap, "NET_WS_HANDSHAKE: WinHTTP upgrade failed");
+        goto done;
+    }
+    ws = pk_winhttp.ws_upgrade(request, 0);
+    if (!ws) {
+        snprintf(err, cap, "NET_WS_HANDSHAKE: WinHTTP websocket upgrade failed");
+        goto done;
+    }
+    pk_winhttp.close(request);
+    request = NULL;
+    memset(conn, 0, sizeof *conn);
+    conn->used = 1;
+    conn->connected = 1;
+    conn->transport = 1;
+    conn->session = session;
+    conn->connection = connection;
+    conn->ws = ws;
+    snprintf(conn->url, sizeof conn->url, "wss://%s%s", url->host, url->path);
+    session = connection = ws = NULL;
+    ok = 1;
+done:
+    if (request) pk_winhttp.close(request);
+    if (ws) pk_winhttp.close(ws);
+    if (connection) pk_winhttp.close(connection);
+    if (session) pk_winhttp.close(session);
+    free(headers);
+    free(path);
+    free(host);
+    return ok;
+}
+#endif /* _WIN32 */
+
 int mellowrt_ws_connect(const char *url, const char *token, int timeout_s,
                         char *err, size_t cap) {
     PkgUrl parsed;
@@ -476,15 +588,22 @@ int mellowrt_ws_connect(const char *url, const char *token, int timeout_s,
         snprintf(err, cap, "NET_WS_URL: websocket url must start with ws:// or wss://");
         return 0;
     }
-    if (parsed.https) {
-        snprintf(err, cap, "NET_WS_TLS_UNAVAILABLE: wss:// needs a TLS transport");
-        return 0;
-    }
     for (handle = 1; handle <= 16; ++handle)
         if (!ws_conns[handle - 1].used) break;
     if (handle > 16) {
         snprintf(err, cap, "NET_WS_LIMIT: too many open websocket connections");
         return 0;
+    }
+    if (parsed.https) {
+#ifdef _WIN32
+        if (!ws_connect_wss(&parsed, token, timeout_s, &ws_conns[handle - 1], err, cap))
+            return 0;
+        snprintf(ws_conns[handle - 1].url, sizeof ws_conns[handle - 1].url, "%s", url);
+        return handle;
+#else
+        snprintf(err, cap, "NET_WS_TLS_UNAVAILABLE: wss:// needs a TLS transport");
+        return 0;
+#endif
     }
     previous_timeout = pk_net_timeout_override;
     pk_net_timeout_override = timeout_s > 0 ? timeout_s : 0;
@@ -511,6 +630,22 @@ int mellowrt_ws_send(int handle, const unsigned char *data, size_t len,
         snprintf(err, cap, "NET_WS_STATE: connection is not open");
         return 0;
     }
+    if (conn->transport == 1) {
+#ifdef _WIN32
+        DWORD rc = pk_winhttp.ws_send(conn->ws, WINHTTP_WEB_SOCKET_BINARY_MESSAGE_BUFFER_TYPE,
+                                      (PVOID)data, (DWORD)len);
+        if (rc != ERROR_SUCCESS) {
+            snprintf(err, cap, "NET_WS_IO: WinHTTP send failed");
+            conn->connected = 0;
+            snprintf(conn->last_error, sizeof conn->last_error, "%s", err);
+            return 0;
+        }
+        return 1;
+#else
+        snprintf(err, cap, "NET_WS_TLS_UNAVAILABLE: wss:// needs a TLS transport");
+        return 0;
+#endif
+    }
     if (!ws_send_frame(conn->fd, 0x2, data, len, err, cap)) {
         conn->connected = 0;
         snprintf(conn->last_error, sizeof conn->last_error, "%s", err);
@@ -530,6 +665,46 @@ int mellowrt_ws_recv(int handle, double timeout_s, unsigned char **out,
     if (timeout_s < 0.0) timeout_s = 0.0;
     if (timeout_s > 120.0) timeout_s = 120.0;
     ms = (int)(timeout_s * 1000.0);
+    if (conn->transport == 1) {
+#ifdef _WIN32
+        WsBuf buf = {0};
+        unsigned char chunk[8192];
+        for (;;) {
+            DWORD got = 0;
+            WINHTTP_WEB_SOCKET_BUFFER_TYPE type;
+            DWORD rc = pk_winhttp.ws_receive(conn->ws, chunk, (DWORD)sizeof chunk, &got, &type);
+            if (rc != ERROR_SUCCESS) {
+                snprintf(err, cap, "NET_WS_IO: WinHTTP receive failed");
+                free(buf.data);
+                conn->connected = 0;
+                snprintf(conn->last_error, sizeof conn->last_error, "%s", err);
+                return 0;
+            }
+            if (type == WINHTTP_WEB_SOCKET_CLOSE_BUFFER_TYPE) {
+                free(buf.data);
+                if (closed) *closed = 1;
+                conn->connected = 0;
+                return 1;
+            }
+            if (!ws_buf_append(&buf, chunk, (size_t)got)) {
+                snprintf(err, cap, "NET_WS_TOO_LARGE: message exceeds the native limit");
+                free(buf.data);
+                return 0;
+            }
+            if (type == WINHTTP_WEB_SOCKET_UTF8_MESSAGE_BUFFER_TYPE ||
+                type == WINHTTP_WEB_SOCKET_BINARY_MESSAGE_BUFFER_TYPE)
+                break;
+            /* Fragments are accumulated until the complete-message type. */
+        }
+        if (out) *out = buf.data;
+        else free(buf.data);
+        if (out_len) *out_len = buf.len;
+        return 1;
+#else
+        snprintf(err, cap, "NET_WS_TLS_UNAVAILABLE: wss:// needs a TLS transport");
+        return 0;
+#endif
+    }
     if (!ws_recv_message(conn->fd, ms, out, out_len, closed, err, cap)) {
         conn->connected = 0;
         snprintf(conn->last_error, sizeof conn->last_error, "%s", err);
@@ -544,6 +719,21 @@ int mellowrt_ws_close(int handle, char *err, size_t cap) {
     if (!conn) {
         snprintf(err, cap, "NET_WS_STATE: unknown connection");
         return 0;
+    }
+    if (conn->transport == 1) {
+#ifdef _WIN32
+        if (conn->connected && pk_winhttp.ws_close)
+            pk_winhttp.ws_close(conn->ws, 1000, NULL, 0);
+        if (conn->ws) pk_winhttp.close(conn->ws);
+        if (conn->connection) pk_winhttp.close(conn->connection);
+        if (conn->session) pk_winhttp.close(conn->session);
+        conn->ws = conn->connection = conn->session = NULL;
+        conn->connected = 0;
+        return 1;
+#else
+        snprintf(err, cap, "NET_WS_TLS_UNAVAILABLE: wss:// needs a TLS transport");
+        return 0;
+#endif
     }
     if (conn->connected) ws_send_frame(conn->fd, 0x8, (const unsigned char *)"", 0, err, cap);
     if (conn->fd != PKG_INVALID_SOCKET) pk_socket_close(conn->fd);
@@ -567,10 +757,20 @@ void mellowrt_ws_release_all(void) {
     int i;
     for (i = 0; i < 16; ++i) {
         if (ws_conns[i].used) {
-            if (ws_conns[i].connected)
-                ws_send_frame(ws_conns[i].fd, 0x8, (const unsigned char *)"", 0,
-                              err, sizeof err);
-            if (ws_conns[i].fd != PKG_INVALID_SOCKET) pk_socket_close(ws_conns[i].fd);
+            if (ws_conns[i].transport == 1) {
+#ifdef _WIN32
+                if (ws_conns[i].connected && pk_winhttp.ws_close)
+                    pk_winhttp.ws_close(ws_conns[i].ws, 1000, NULL, 0);
+                if (ws_conns[i].ws) pk_winhttp.close(ws_conns[i].ws);
+                if (ws_conns[i].connection) pk_winhttp.close(ws_conns[i].connection);
+                if (ws_conns[i].session) pk_winhttp.close(ws_conns[i].session);
+#endif
+            } else {
+                if (ws_conns[i].connected)
+                    ws_send_frame(ws_conns[i].fd, 0x8, (const unsigned char *)"", 0,
+                                  err, sizeof err);
+                if (ws_conns[i].fd != PKG_INVALID_SOCKET) pk_socket_close(ws_conns[i].fd);
+            }
             ws_conns[i].used = 0;
             ws_conns[i].connected = 0;
         }

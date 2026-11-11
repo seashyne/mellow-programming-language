@@ -17,13 +17,18 @@
   binaries read the environment form. `net_ws_connect`, `net_ws_send`,
   `net_ws_recv`, `net_ws_close`, and `net_ws_state` run a native RFC 6455 client
   for `ws://` URLs: masked client frames, ping/pong, fragmented-message
-  reassembly, a 16-connection cap, and text-or-base64 receive results.
-  `wss://` reports `NET_WS_TLS_UNAVAILABLE` until a TLS transport is wired in.
-  Both checked-in stubs are regenerated with the new builtin table.
-- `tests/native/test_native_net_standalone.py` runs a local HTTP server and a
-  local WebSocket echo server, then compares GET, POST, bearer headers, sandbox
-  denial, allowlist rejection, 404, byte quota, environment configuration, WS
-  echo, WS JSON payloads, and WS state/close against the Python VM.
+  reassembly, a 16-connection cap, and text-or-base64 receive results. On
+  Windows, `wss://` uses the WinHTTP WebSocket transport with normal certificate
+  validation; `MELLOW_WS_INSECURE=1` disables validation only for loopback hosts
+  so a local self-signed test server can run. POSIX builds report
+  `NET_WS_TLS_UNAVAILABLE` until a libcurl WebSocket transport is enabled. Both
+  checked-in stubs are regenerated with the new builtin table.
+- `tests/native/test_native_net_standalone.py` runs a local HTTP server, a local
+  WebSocket echo server, and a self-signed TLS WebSocket server, then compares
+  GET, POST, bearer headers, sandbox denial, allowlist rejection, 404, byte
+  quota, environment configuration, WS echo, WS JSON payloads, WS state/close,
+  wss echo, and the untrusted-certificate rejection against the Python VM (wss
+  is checked natively because the Python client also rejects the test cert).
 - The standalone runtime implements the secure save envelope in native C:
   `save_init`, `save_set`, `save_get`, `save_commit`, `save_load`, `save_list`,
   `save_delete`, and `save_clear` (syscalls 390-397) run without Python. The
