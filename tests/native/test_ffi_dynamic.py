@@ -29,6 +29,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import pytest
+
+# The runner and fixture DLLs are Windows PE binaries; POSIX coverage lives in
+# test_native_ffi_posix.py, which builds native .so fixtures on the fly.
+pytestmark = pytest.mark.skipif(os.name != "nt", reason="Windows PE runner and DLL fixtures")
+
 ROOT = Path(__file__).resolve().parent.parent.parent
 MELLOW_EXE = ROOT / "bin" / "mellow.exe"
 FIXTURES_DIR = ROOT / "tests" / "fixtures" / "ffi"

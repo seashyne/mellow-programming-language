@@ -7,7 +7,7 @@ from pathlib import Path
 
 from tests.e2e.common.assertions import assert_exit_code, assert_stdout_contains
 from tests.e2e.common.c_compiler import compile_shared_library
-from tests.e2e.common.env import MELLOW_EXE, is_m2_ffi_available, run_command, temporary_sandbox
+from tests.e2e.common.env import MELLOW_EXE, is_m2_ffi_available, run_command, temporary_sandbox, requires_windows
 from tests.e2e.common.models import Milestone
 
 FEATURE_ID = "APP04"
@@ -16,6 +16,7 @@ MILESTONE = Milestone.M2
 
 def test_app04_native_crypto_math_interop_pipeline():
     """Verify full end-to-end Mellow workflow dynamically binding a C crypto/math library."""
+    requires_windows()
     if not is_m2_ffi_available():
         raise unittest.SkipTest("Requires Milestone M2: FFI dynamic library loading")
 

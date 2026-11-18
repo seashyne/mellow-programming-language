@@ -11,6 +11,7 @@ from tests.e2e.common.assertions import (
 )
 from tests.e2e.common.c_compiler import create_sample_c_dll
 from tests.e2e.common.env import (
+    requires_windows,
     MELLOW_EXE,
     is_m2_ffi_available,
     run_command,
@@ -24,6 +25,7 @@ MILESTONE = Milestone.M2
 
 def test_f04_load_valid_dll():
     """Verify ffi.load successfully loads a compiled dynamic library."""
+    requires_windows()
     if not is_m2_ffi_available():
         raise unittest.SkipTest("Requires Milestone M2: FFI dynamic library loading")
 
@@ -43,6 +45,7 @@ print(lib != none)
 
 def test_f04_load_system_dll():
     """Verify ffi.load can load standard system library (kernel32.dll on Windows)."""
+    requires_windows()
     if not is_m2_ffi_available():
         raise unittest.SkipTest("Requires Milestone M2: FFI dynamic library loading")
 
@@ -61,6 +64,7 @@ print(lib != none)
 
 def test_f04_load_relative_path():
     """Verify ffi.load resolves libraries via relative paths in current directory."""
+    requires_windows()
     if not is_m2_ffi_available():
         raise unittest.SkipTest("Requires Milestone M2: FFI dynamic library loading")
 
@@ -80,6 +84,7 @@ print(lib != none)
 
 def test_f04_load_multiple_libraries():
     """Verify ffi.load can load multiple distinct libraries without collision."""
+    requires_windows()
     if not is_m2_ffi_available():
         raise unittest.SkipTest("Requires Milestone M2: FFI dynamic library loading")
 
@@ -101,6 +106,7 @@ print(lib1 != none and lib2 != none and lib1 != lib2)
 
 def test_f04_load_unload_lifecycle():
     """Verify ffi handles remain valid and multiple loads succeed cleanly."""
+    requires_windows()
     if not is_m2_ffi_available():
         raise unittest.SkipTest("Requires Milestone M2: FFI dynamic library loading")
 

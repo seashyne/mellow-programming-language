@@ -11,6 +11,7 @@ from tests.e2e.common.assertions import (
     assert_stdout_contains,
 )
 from tests.e2e.common.env import (
+    requires_windows,
     MELLOW_EXE,
     is_m4_build_available,
     make_clean_env,
@@ -36,6 +37,7 @@ def test_f15_build_help_options():
 
 def test_f15_build_default_executable():
     """Verify mellow build compiles source file into standalone native .exe."""
+    requires_windows()
     if not is_m4_build_available():
         raise unittest.SkipTest("Requires Milestone M4: native AOT mellow build")
 
@@ -55,6 +57,7 @@ def test_f15_build_default_executable():
 
 def test_f15_build_custom_output_name():
     """Verify -o flag correctly names the generated executable binary."""
+    requires_windows()
     if not is_m4_build_available():
         raise unittest.SkipTest("Requires Milestone M4: native AOT mellow build")
 
@@ -89,6 +92,7 @@ def test_f15_build_compilation_failure_reporting():
 
 def test_f15_build_zero_dependency_generation():
     """Verify mellow build functions in clean environment without Python or external compilers."""
+    requires_windows()
     if not is_m4_build_available():
         raise unittest.SkipTest("Requires Milestone M4: native AOT mellow build")
 

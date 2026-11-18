@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from tests.e2e.common.env import (
+    requires_windows,
     MELLOW_EXE,
     is_m3_export_available,
     run_command,
@@ -21,6 +22,7 @@ MILESTONE = Milestone.M3
 
 def test_b13_host_null_string_arg():
     """Boundary: Host passes NULL char* to exported function expecting str."""
+    requires_windows()
     if not is_m3_export_available():
         raise unittest.SkipTest("Requires Milestone M3: C ABI shared library export")
 
@@ -48,6 +50,7 @@ export def check_str(s: str): bool:
 
 def test_b13_host_empty_string_arg():
     """Boundary: Host passes empty string "" to exported function."""
+    requires_windows()
     if not is_m3_export_available():
         raise unittest.SkipTest("Requires Milestone M3: C ABI shared library export")
 
@@ -73,6 +76,7 @@ export def str_len(s: str): i64:
 
 def test_b13_host_utf8_multibyte_string():
     """Boundary: Host passes multi-byte UTF-8 emoji and non-ASCII strings to exported function."""
+    requires_windows()
     if not is_m3_export_available():
         raise unittest.SkipTest("Requires Milestone M3: C ABI shared library export")
 
@@ -99,6 +103,7 @@ export def echo_str(s: str): str:
 
 def test_b13_host_zero_division_guard():
     """Boundary: Host invokes exported function that triggers division by zero."""
+    requires_windows()
     if not is_m3_export_available():
         raise unittest.SkipTest("Requires Milestone M3: C ABI shared library export")
 
@@ -126,6 +131,7 @@ export def unsafe_div(a: i64, b: i64): i64:
 
 def test_b13_host_stress_1000_calls():
     """Boundary: External host performs 1000 consecutive calls to exported function."""
+    requires_windows()
     if not is_m3_export_available():
         raise unittest.SkipTest("Requires Milestone M3: C ABI shared library export")
 

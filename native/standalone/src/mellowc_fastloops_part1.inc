@@ -112,6 +112,7 @@ static int parse_assignment_parts(const char *text, char *lhs, size_t lhs_cap, c
     if (assign < 0) return 0;
     n = (size_t)assign;
     while (n && isspace((unsigned char)text[n-1])) n--;
+    if (n && (text[n-1] == '+' || text[n-1] == '-' || text[n-1] == '*' || text[n-1] == '/' || text[n-1] == '%')) return 0;
     if (!n || n >= lhs_cap) return 0;
     memcpy(lhs, text, n);
     lhs[n] = '\0';

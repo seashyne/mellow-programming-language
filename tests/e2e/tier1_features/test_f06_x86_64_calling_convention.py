@@ -11,6 +11,7 @@ from tests.e2e.common.assertions import (
 )
 from tests.e2e.common.c_compiler import create_sample_c_dll
 from tests.e2e.common.env import (
+    requires_windows,
     MELLOW_EXE,
     is_m2_ffi_available,
     run_command,
@@ -24,6 +25,7 @@ MILESTONE = Milestone.M2
 
 def test_f06_four_register_args():
     """Verify first 4 integer parameters pass correctly via RCX, RDX, R8, R9 registers."""
+    requires_windows()
     if not is_m2_ffi_available():
         raise unittest.SkipTest("Requires Milestone M2: FFI dynamic library loading")
 
@@ -45,6 +47,7 @@ print(res)
 
 def test_f06_stack_spill_eight_args():
     """Verify 8 integer parameters spill to shadow stack beyond 4th register correctly."""
+    requires_windows()
     if not is_m2_ffi_available():
         raise unittest.SkipTest("Requires Milestone M2: FFI dynamic library loading")
 
@@ -66,6 +69,7 @@ print(res)
 
 def test_f06_float_in_xmm_registers():
     """Verify floating point parameters pass in XMM0..XMM3 registers."""
+    requires_windows()
     if not is_m2_ffi_available():
         raise unittest.SkipTest("Requires Milestone M2: FFI dynamic library loading")
 
@@ -86,6 +90,7 @@ print(mul(3.5, 2.0))
 
 def test_f06_mixed_int_and_float_args():
     """Verify thunk correctly handles mixed register sets (integer and float)."""
+    requires_windows()
     if not is_m2_ffi_available():
         raise unittest.SkipTest("Requires Milestone M2: FFI dynamic library loading")
 
@@ -115,6 +120,7 @@ print(mix(2, 1.5, 3, 2.5))
 
 def test_f06_return_value_in_rax_and_xmm0():
     """Verify 64-bit integers return via RAX and double precision floats via XMM0."""
+    requires_windows()
     if not is_m2_ffi_available():
         raise unittest.SkipTest("Requires Milestone M2: FFI dynamic library loading")
 

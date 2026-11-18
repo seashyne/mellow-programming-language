@@ -551,7 +551,7 @@ int main(int argc, char **argv) {
         }
         if (!strcmp(argv[1], "--version") || !strcmp(argv[1], "-v")) {
             MRuntimePlatform platform = mellow_runtime_platform();
-            printf("Mellow Standalone Runner Stub 2.9.10 (%s)\n", platform.architecture);
+            printf("Mellow Standalone Runner Stub 3.0.0 (%s)\n", platform.architecture);
             return 0;
         }
         if (!strcmp(argv[1], "--help") || !strcmp(argv[1], "-h")) {

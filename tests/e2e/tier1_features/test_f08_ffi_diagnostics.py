@@ -11,6 +11,7 @@ from tests.e2e.common.assertions import (
 )
 from tests.e2e.common.c_compiler import create_sample_c_dll
 from tests.e2e.common.env import (
+    requires_windows,
     MELLOW_EXE,
     is_m2_ffi_available,
     run_command,
@@ -100,6 +101,7 @@ add(10) # Missing second argument
 
 def test_f08_null_pointer_safety():
     """Verify passing null/none to pointer or string arguments is handled safely."""
+    requires_windows()
     if not is_m2_ffi_available():
         raise unittest.SkipTest("Requires Milestone M2: FFI dynamic library loading")
 

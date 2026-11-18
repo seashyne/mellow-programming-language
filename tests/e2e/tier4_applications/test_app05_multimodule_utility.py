@@ -7,6 +7,7 @@ from pathlib import Path
 
 from tests.e2e.common.assertions import assert_exit_code, assert_stdout_contains
 from tests.e2e.common.env import (
+    requires_windows,
     MELLOW_EXE,
     is_m4_build_available,
     make_clean_env,
@@ -21,6 +22,7 @@ MILESTONE = Milestone.M4
 
 def test_app05_multimodule_utility_build():
     """Verify compiling a modular application structured across multiple internal routines into standalone binary."""
+    requires_windows()
     if not is_m4_build_available():
         raise unittest.SkipTest("Requires Milestone M4: native AOT mellow build")
 

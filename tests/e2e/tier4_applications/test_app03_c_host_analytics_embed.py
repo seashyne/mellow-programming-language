@@ -8,6 +8,7 @@ from pathlib import Path
 from tests.e2e.common.assertions import assert_exit_code, assert_stdout_contains
 from tests.e2e.common.c_compiler import compile_executable
 from tests.e2e.common.env import (
+    requires_windows,
     MELLOW_EXE,
     is_m3_export_available,
     run_command,
@@ -21,6 +22,7 @@ MILESTONE = Milestone.M3
 
 def test_app03_c_host_invoking_exported_analytics():
     """Verify external C application embedding exported Mellow module for financial analytics."""
+    requires_windows()
     if not is_m3_export_available():
         raise unittest.SkipTest("Requires Milestone M3: C ABI shared library export")
 

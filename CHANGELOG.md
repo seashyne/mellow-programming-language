@@ -1,8 +1,18 @@
 # Changelog
 
-## Unreleased
+## 3.0.0 - 2026-11-15
 
 ### Added
+- Mellow v3.0.0 is the first Language Stability Release. `docs/LANGUAGE_SPEC_3_0.md`
+  is now the normative specification and classifies every surface as `core`,
+  `extended`, or `experimental`; `docs/RUNTIME_PARITY_3_0.md` publishes an honest
+  Python VM vs Native C VM parity matrix; and `SPEC.md` points to the v3 contract
+  while the frozen 2.9 baseline stays available for historical conformance.
+- The native compiler and the Python parser accept compound assignment `+=`,
+  `-=`, `*=`, `/=`, and `%=`, desugaring `x op= expr` to `x = x op (expr)`.
+- `mellow run --allow-input` (alias `--allow-ask`) permits stdin input reading,
+  matching the Python VM's input gate; the standalone native runtime accepts the
+  same flag.
 - The standalone runtime implements `net_http_get` and `net_http_post` in C
   through the same HTTP(S) transport the package client uses. The calls keep the
   Python VM's contract: net is deny-by-default, the URL must match a
@@ -49,6 +59,13 @@
   moved to `native/standalone/src/mellowc_loops.inc`.
 - `tests/native/test_native_loops_standalone.py` pins the loop, operator,
   escape, and indentation behaviour against the Python reference CLI.
+- `tests/native/test_native_ffi_posix.py` covers the standalone FFI surface on
+  Linux/macOS: it compiles a C shared library on the fly and checks `ffi.load`,
+  `ffi.bind`, integer/float/string argument marshalling, list expansion,
+  missing-library and missing-symbol errors, and call-after-close. The
+  Windows-only PE FFI suites now carry platform skip guards with a pointer to
+  this file, and `tests/e2e/common/env.py` falls back to a `zig` on PATH when
+  the bundled compiler is absent.
 
 ### Fixed
 - `sv_hmac_sha256` allocated `64 + msg_len` bytes but wrote the 32-byte inner
@@ -64,6 +81,20 @@
   string, turning a slow test into `AttributeError` instead of a timeout result.
 - The B21 indentation test expected a tab plus four spaces to be rejected; a
   tab is four columns, so the case now uses a tab plus two spaces.
+- Native `type.to_int` and `type.to_float` freed the input string before
+  reading the `strtod` end pointer, a use-after-free that produced random
+  results under `-O2`, and accepted formats the Python reference rejects
+  (hex floats) while rejecting ones it accepts. String conversion now uses a
+  dedicated parser that mirrors CPython `float()` for ASCII text: surrounding
+  whitespace, digit separators, `inf`/`infinity`/`nan`, exponents with required
+  digits, and no hex literals; `to_int` maps non-finite results to the
+  reference's `0` fallback. `tests/native/test_native_std_standalone.py` pins
+  the edge cases against the Python VM.
+- `mellow export` and `mellow build` on Linux/macOS resolved the bundled Zig
+  compiler and runtime root from Windows-only paths and mishandled exit codes
+  from `system()`. Path resolution now uses the executable's own directory
+  (`/proc/self/exe`, `_NSGetExecutablePath`), normalizes separators, and
+  reports child exit statuses correctly.
 
 ## 2.9.10 - 2026-11-06
 

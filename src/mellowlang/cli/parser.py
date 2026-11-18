@@ -67,7 +67,8 @@ def _build_modern_parser() -> argparse.ArgumentParser:
     pr.add_argument("--replay", dest="replay_path")
     pr.add_argument("--seed", type=int)
     pr.add_argument("--global-seed", type=int)
-    pr.add_argument("--allow-ask", action="store_true")
+    pr.add_argument("--allow-ask", dest="allow_ask", action="store_true", help="Allow stdin input reading (legacy)")
+    pr.add_argument("--allow-input", dest="allow_ask", action="store_true", help="Allow stdin input reading")
     pr.add_argument("--no-wait", action="store_true")
     pr.add_argument("--sandbox", dest="sandbox_profile", choices=["default", "finance", "data"], default="default",
                     help="Runtime sandbox profile")

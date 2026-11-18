@@ -1,3 +1,9 @@
+#ifndef _WIN32
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200809L
+#endif
+#endif
+
 #include "mellow_export.h"
 #include "mellow_aot.h"
 #include "mellowrt.h"
@@ -10,6 +16,12 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#else
+#include <unistd.h>
+#include <sys/wait.h>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
 #endif
 
 /* ── Path Helpers ────────────────────────────────────────────────────────── */
@@ -17,6 +29,33 @@ static void normalize_path(char *p) {
 #ifdef _WIN32
     for (size_t i = 0; p[i]; ++i) {
         if (p[i] == '/') p[i] = '\\';
+    }
+#else
+    for (size_t i = 0; p[i]; ++i) {
+        if (p[i] == '\\') p[i] = '/';
+    }
+#endif
+}
+
+static void get_exe_dir(char *out, size_t cap) {
+    out[0] = '\0';
+#ifdef _WIN32
+    GetModuleFileNameA(NULL, out, (DWORD)cap);
+    char *ls = strrchr(out, '\\');
+    if (!ls) ls = strrchr(out, '/');
+    if (ls) *ls = '\0';
+#elif defined(__linux__)
+    ssize_t n = readlink("/proc/self/exe", out, cap - 1);
+    if (n > 0) {
+        out[n] = '\0';
+        char *ls = strrchr(out, '/');
+        if (ls) *ls = '\0';
+    }
+#elif defined(__APPLE__)
+    uint32_t size = (uint32_t)cap;
+    if (_NSGetExecutablePath(out, &size) == 0) {
+        char *ls = strrchr(out, '/');
+        if (ls) *ls = '\0';
     }
 #endif
 }
@@ -44,7 +83,8 @@ static int run_process(const char *cmdline) {
     CloseHandle(pi.hThread);
     return (int)exit_code;
 #else
-    return system(cmdline);
+    int rc = system(cmdline);
+    return (rc == -1) ? 1 : WEXITSTATUS(rc);
 #endif
 }
 
@@ -60,14 +100,10 @@ static int find_zig_compiler(char *out_path, size_t cap) {
     }
 
     char exe_dir[1024] = {0};
-#ifdef _WIN32
-    GetModuleFileNameA(NULL, exe_dir, sizeof(exe_dir));
-    char *last_slash = strrchr(exe_dir, '\\');
-    if (!last_slash) last_slash = strrchr(exe_dir, '/');
-    if (last_slash) *last_slash = '\0';
-#endif
+    get_exe_dir(exe_dir, sizeof(exe_dir));
 
     if (exe_dir[0]) {
+#ifdef _WIN32
         const char *rel_paths[] = {
             "..\\tools\\zig\\zig-x86_64-windows-0.16.0\\zig.exe",
             "tools\\zig\\zig-x86_64-windows-0.16.0\\zig.exe",
@@ -75,6 +111,15 @@ static int find_zig_compiler(char *out_path, size_t cap) {
             "..\\..\\..\\tools\\zig\\zig-x86_64-windows-0.16.0\\zig.exe",
             NULL
         };
+#else
+        const char *rel_paths[] = {
+            "../tools/zig/zig-x86_64-windows-0.16.0/zig",
+            "tools/zig/zig-x86_64-windows-0.16.0/zig",
+            "../../tools/zig/zig-x86_64-windows-0.16.0/zig",
+            "../../../tools/zig/zig-x86_64-windows-0.16.0/zig",
+            NULL
+        };
+#endif
         for (int i = 0; rel_paths[i]; ++i) {
             snprintf(out_path, cap, "%s\\%s", exe_dir, rel_paths[i]);
             normalize_path(out_path);
@@ -83,11 +128,19 @@ static int find_zig_compiler(char *out_path, size_t cap) {
         }
     }
 
+#ifdef _WIN32
     const char *cwd_paths[] = {
         "tools\\zig\\zig-x86_64-windows-0.16.0\\zig.exe",
         "tools\\zig\\zig.exe",
         NULL
     };
+#else
+    const char *cwd_paths[] = {
+        "tools/zig/zig-x86_64-windows-0.16.0/zig",
+        "tools/zig/zig",
+        NULL
+    };
+#endif
     for (int i = 0; cwd_paths[i]; ++i) {
         snprintf(out_path, cap, "%s", cwd_paths[i]);
         normalize_path(out_path);
@@ -101,7 +154,10 @@ static int find_zig_compiler(char *out_path, size_t cap) {
 
 /* ── Find Repo / Runtime Root ────────────────────────────────────────────── */
 static int find_runtime_root(char *out_path, size_t cap) {
-    FILE *f = fopen("native\\standalone\\src\\mellowrt_core.c", "rb");
+    char cwd_probe[1024];
+    snprintf(cwd_probe, sizeof(cwd_probe), "native\\standalone\\src\\mellowrt_core.c");
+    normalize_path(cwd_probe);
+    FILE *f = fopen(cwd_probe, "rb");
     if (f) {
         fclose(f);
 #ifdef _WIN32
@@ -114,12 +170,7 @@ static int find_runtime_root(char *out_path, size_t cap) {
     }
 
     char exe_dir[1024] = {0};
-#ifdef _WIN32
-    GetModuleFileNameA(NULL, exe_dir, sizeof(exe_dir));
-    char *ls = strrchr(exe_dir, '\\');
-    if (!ls) ls = strrchr(exe_dir, '/');
-    if (ls) *ls = '\0';
-#endif
+    get_exe_dir(exe_dir, sizeof(exe_dir));
 
     const char *checks[] = { ".", "..", "..\\..", "..\\..\\..", NULL };
     for (int i = 0; checks[i]; ++i) {
@@ -625,6 +676,10 @@ int mellow_export_cli(int argc, char **argv) {
         repo_root, repo_root, repo_root, repo_root, repo_root,
         repo_root, repo_root, repo_root,
         repo_root, repo_root, repo_root, repo_root);
+
+#ifndef _WIN32
+    normalize_path(cmd);
+#endif
 
     int rc = run_process(cmd);
     remove(wrapper_path);

@@ -46,6 +46,94 @@ static int std_map_syscall(MellowRuntimeContext *ctx, int id, const MValue *args
     }
 }
 
+/* Parse like Python's float(): surrounding ASCII whitespace, decimal and
+   exponent forms, inf/infinity/nan, underscores between digits. Hex forms are
+   rejected even though strtod accepts them. Unicode digits/whitespace are not
+   accepted (ASCII-only core). */
+static int std_py_float(const char *text, double *out) {
+    const char *p = text;
+    const char *q;
+    char *clean;
+    size_t len, i, j;
+    char c;
+    int has_digit = 0, prev_digit = 0, dot_seen = 0, exp_seen = 0;
+
+    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r' || *p == '\v' || *p == '\f') p++;
+    q = p + strlen(p);
+    while (q > p && (q[-1] == ' ' || q[-1] == '\t' || q[-1] == '\n' ||
+                     q[-1] == '\r' || q[-1] == '\v' || q[-1] == '\f')) q--;
+    len = (size_t)(q - p);
+    if (len == 0) return 0;
+
+    clean = (char *)malloc(len + 1);
+    if (!clean) return 0;
+    i = 0;
+    j = 0;
+    if (p[i] == '+' || p[i] == '-') clean[j++] = p[i++];
+    if (len - i == 3 && (p[i] == 'i' || p[i] == 'I') && (p[i+1] == 'n' || p[i+1] == 'N') &&
+        (p[i+2] == 'f' || p[i+2] == 'F')) {
+        *out = (p[0] == '-') ? -HUGE_VAL : HUGE_VAL;
+        free(clean);
+        return 1;
+    }
+    if (len - i == 8 && (p[i] == 'i' || p[i] == 'I') && (p[i+1] == 'n' || p[i+1] == 'N') &&
+        (p[i+2] == 'f' || p[i+2] == 'F') && (p[i+3] == 'i' || p[i+3] == 'I') &&
+        (p[i+4] == 'n' || p[i+4] == 'N') && (p[i+5] == 'i' || p[i+5] == 'I') &&
+        (p[i+6] == 't' || p[i+6] == 'T') && (p[i+7] == 'y' || p[i+7] == 'Y')) {
+        *out = (p[0] == '-') ? -HUGE_VAL : HUGE_VAL;
+        free(clean);
+        return 1;
+    }
+    if (len - i == 3 && (p[i] == 'n' || p[i] == 'N') && (p[i+1] == 'a' || p[i+1] == 'A') &&
+        (p[i+2] == 'n' || p[i+2] == 'N')) {
+        *out = NAN;
+        free(clean);
+        return 1;
+    }
+    if (len - i >= 2 && p[i] == '0' && (p[i+1] == 'x' || p[i+1] == 'X')) {
+        free(clean);
+        return 0;
+    }
+    for (; i < len; ++i) {
+        c = p[i];
+        if (c >= '0' && c <= '9') {
+            clean[j++] = c;
+            has_digit = 1;
+            prev_digit = 1;
+        } else if (c == '_') {
+            if (!prev_digit || i + 1 >= len || p[i+1] < '0' || p[i+1] > '9') {
+                free(clean);
+                return 0;
+            }
+            prev_digit = 0;
+        } else if (c == '.' && !dot_seen && !exp_seen) {
+            dot_seen = 1;
+            prev_digit = 0;
+            clean[j++] = c;
+        } else if ((c == 'e' || c == 'E') && has_digit && !exp_seen) {
+            exp_seen = 1;
+            prev_digit = 0;
+            clean[j++] = c;
+            if (i + 1 < len && (p[i+1] == '+' || p[i+1] == '-')) clean[j++] = p[++i];
+            if (i + 1 >= len || p[i+1] < '0' || p[i+1] > '9') {
+                free(clean);
+                return 0;
+            }
+        } else {
+            free(clean);
+            return 0;
+        }
+    }
+    if (!has_digit) {
+        free(clean);
+        return 0;
+    }
+    clean[j] = '\0';
+    *out = strtod(clean, NULL);
+    free(clean);
+    return 1;
+}
+
 static int std_to_int_syscall(const MValue *args, size_t argc, MValue *out) {
     double number = 0.0;
     if (argc != 1) return 0;
@@ -55,12 +143,15 @@ static int std_to_int_syscall(const MValue *args, size_t argc, MValue *out) {
     }
     if (args[0].tag == MVAL_STR) {
         char *text = std_text(&args[0], NULL);
-        char *end = NULL;
         double parsed;
         if (!text) return 0;
-        parsed = strtod(text, &end);
+        /* int(float(s)): inf/nan raise in Python and fall back to 0. */
+        if (std_py_float(text, &parsed) && isfinite(parsed)) {
+            free(text);
+            *out = mval_i64((int64_t)parsed);
+            return 1;
+        }
         free(text);
-        if (end && *end == '\0') { *out = mval_i64((int64_t)parsed); return 1; }
     }
     *out = mval_i64(0);
     return 1;
@@ -75,12 +166,14 @@ static int std_to_float_syscall(const MValue *args, size_t argc, MValue *out) {
     }
     if (args[0].tag == MVAL_STR) {
         char *text = std_text(&args[0], NULL);
-        char *end = NULL;
         double parsed;
         if (!text) return 0;
-        parsed = strtod(text, &end);
+        if (std_py_float(text, &parsed)) {
+            free(text);
+            *out = mval_f64(parsed);
+            return 1;
+        }
         free(text);
-        if (end && *end == '\0') { *out = mval_f64(parsed); return 1; }
     }
     *out = mval_f64(0.0);
     return 1;

@@ -60,7 +60,7 @@ def test_f01_version_reporting():
 
     rc, stdout, stderr, _ = run_command([MELLOW_EXE, "--version"])
     assert_exit_code(rc, 0, f"Stderr: {stderr}")
-    assert_stdout_contains(stdout, "Mellow Programming Language 2.9.10 (Full Native C)")
+    assert_stdout_contains(stdout, "Mellow Programming Language 3.0.0 (Full Native C)")
 
 
 def test_f01_check_command():

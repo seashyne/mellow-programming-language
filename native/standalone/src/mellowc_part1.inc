@@ -208,7 +208,7 @@ int find_assignment(const char *text) {
         if(ch=='('||ch=='['||ch=='{')depth++;
         else if(ch==')'||ch==']'||ch=='}')depth--;
         else if(ch=='='&&depth==0&&text[i+1]!='='&&
-                (i==0||(text[i-1]!='!'&&text[i-1]!='<'&&text[i-1]!='>')))return i;
+                (i==0||(text[i-1]!='='&&text[i-1]!='!'&&text[i-1]!='<'&&text[i-1]!='>')))return i;
     }
     return -1;
 }

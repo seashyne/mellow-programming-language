@@ -8,6 +8,7 @@ from pathlib import Path
 
 from tests.e2e.common.assertions import assert_exit_code
 from tests.e2e.common.env import (
+    requires_windows,
     MELLOW_EXE,
     is_m3_export_available,
     run_command,
@@ -22,6 +23,7 @@ MILESTONE = Milestone.M3
 
 def test_c13_exported_dll_wrapping_money_math():
     """Verify C ABI exported DLL can encapsulate exact Mellow money operations."""
+    requires_windows()
     if not is_m3_export_available():
         raise unittest.SkipTest("Requires Milestone M3: C ABI shared library export")
 

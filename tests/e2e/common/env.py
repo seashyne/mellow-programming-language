@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+import unittest
 from pathlib import Path
 from typing import Any, Dict, Generator, List, Optional, Tuple
 
@@ -17,7 +18,8 @@ BIN_DIR = ROOT_DIR / "bin"
 MELLOW_EXE = BIN_DIR / ("mellow.exe" if os.name == "nt" else "mellow")
 TOOLS_DIR = ROOT_DIR / "tools"
 ZIG_DIR = TOOLS_DIR / "zig" / "zig-x86_64-windows-0.16.0"
-ZIG_EXE = ZIG_DIR / ("zig.exe" if os.name == "nt" else "zig")
+_bundled_zig = ZIG_DIR / ("zig.exe" if os.name == "nt" else "zig")
+ZIG_EXE = _bundled_zig if _bundled_zig.is_file() else Path(shutil.which("zig") or str(_bundled_zig))
 SHARE_DIR = ROOT_DIR / "share" / "mellow"
 STUBS_DIR = SHARE_DIR / "stubs"
 STUB_X86_64 = STUBS_DIR / "stub_x86_64.exe"
@@ -115,6 +117,22 @@ def temporary_sandbox(prefix: str = "mellow_e2e_") -> Generator[Path, None, None
 def is_zig_available() -> bool:
     """Check if bundled Zig compiler exists and executes."""
     return ZIG_EXE.is_file()
+
+
+def is_bundled_zig() -> bool:
+    """True only when the pinned bundled toolchain is present (not a PATH fallback)."""
+    return _bundled_zig.is_file()
+
+
+def requires_windows(reason: str = "executes Windows PE binaries or loads Windows DLLs") -> None:
+    """Skip a test on POSIX.
+
+    The native E2E PE/FFI/host tiers build and run Windows x86_64/aarch64
+    images; POSIX coverage for the FFI surface lives in
+    tests/native/test_native_ffi_posix.py.
+    """
+    if os.name != "nt":
+        raise unittest.SkipTest(f"Windows-only: {reason}")
 
 
 def is_m1_stubs_available() -> bool:

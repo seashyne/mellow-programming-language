@@ -13,6 +13,7 @@ from tests.e2e.common.assertions import (
 )
 from tests.e2e.common.c_compiler import compile_executable
 from tests.e2e.common.env import (
+    requires_windows,
     MELLOW_EXE,
     is_m3_export_available,
     run_command,
@@ -27,6 +28,7 @@ MILESTONE = Milestone.M3
 
 def test_f13_python_ctypes_load_exported_dll():
     """Verify Python ctypes can load exported Mellow DLL and invoke functions."""
+    requires_windows()
     if not is_m3_export_available():
         raise unittest.SkipTest("Requires Milestone M3: C ABI shared library export")
 
@@ -50,6 +52,7 @@ def test_f13_python_ctypes_load_exported_dll():
 
 def test_f13_c_host_binary_links_exported_dll():
     """Verify standalone C host program can link and call exported Mellow DLL."""
+    requires_windows()
     if not is_m3_export_available():
         raise unittest.SkipTest("Requires Milestone M3: C ABI shared library export")
 
@@ -90,6 +93,7 @@ int main(void) {{
 
 def test_f13_host_receives_exact_return_values():
     """Verify C host receives exact return values across primitive integer and float types."""
+    requires_windows()
     if not is_m3_export_available():
         raise unittest.SkipTest("Requires Milestone M3: C ABI shared library export")
 
@@ -118,6 +122,7 @@ export def div_float(a: f64, b: f64): f64: return a / b
 
 def test_f13_host_string_return_memory():
     """Verify returned C strings from exported functions are readable by external host."""
+    requires_windows()
     if not is_m3_export_available():
         raise unittest.SkipTest("Requires Milestone M3: C ABI shared library export")
 
@@ -139,6 +144,7 @@ def test_f13_host_string_return_memory():
 
 def test_f13_host_repeated_calls_stability():
     """Verify external host can call exported functions repeatedly without leak or crash."""
+    requires_windows()
     if not is_m3_export_available():
         raise unittest.SkipTest("Requires Milestone M3: C ABI shared library export")
 

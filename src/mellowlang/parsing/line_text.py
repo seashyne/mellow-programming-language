@@ -182,6 +182,13 @@ def _split_top_level_assign(s: str) -> Optional[Tuple[str, str]]:
             nxt  = s[i+1] if i+1 < len(s) else ''
             if prev in ('=', '!', '>', '<') or nxt == '=':
                 continue
+            if prev in ('+', '-', '*', '/', '%'):
+                lhs = s[:i-1].strip()
+                op = prev
+                rhs_val = s[i+1:].strip()
+                if lhs and rhs_val:
+                    return lhs, f"{lhs} {op} ({rhs_val})"
+                return None
             lhs = s[:i].strip()
             rhs = s[i+1:].strip()
             if lhs and rhs:

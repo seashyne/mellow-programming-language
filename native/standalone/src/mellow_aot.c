@@ -1,3 +1,9 @@
+#ifndef _WIN32
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200809L
+#endif
+#endif
+
 #include "mellow_aot.h"
 #include "mellowrt.h"
 
@@ -8,7 +14,36 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#else
+#include <sys/stat.h>
+#include <unistd.h>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
 #endif
+#endif
+
+static void aot_exe_dir(char *out, size_t cap) {
+    out[0] = '\0';
+#ifdef _WIN32
+    GetModuleFileNameA(NULL, out, (DWORD)cap);
+    char *ls = strrchr(out, '\\');
+    if (!ls) ls = strrchr(out, '/');
+    if (ls) *ls = '\0';
+#elif defined(__linux__)
+    ssize_t n = readlink("/proc/self/exe", out, cap - 1);
+    if (n > 0) {
+        out[n] = '\0';
+        char *ls = strrchr(out, '/');
+        if (ls) *ls = '\0';
+    }
+#elif defined(__APPLE__)
+    uint32_t size = (uint32_t)cap;
+    if (_NSGetExecutablePath(out, &size) == 0) {
+        char *ls = strrchr(out, '/');
+        if (ls) *ls = '\0';
+    }
+#endif
+}
 
 /* ── Dynamic Byte Buffer ─────────────────────────────────────────────────── */
 typedef struct {
@@ -203,12 +238,7 @@ static int find_stub_path(const char *target, char *out_path, size_t cap) {
     }
 
     char exe_dir[1024] = {0};
-#ifdef _WIN32
-    GetModuleFileNameA(NULL, exe_dir, sizeof(exe_dir));
-    char *last_slash = strrchr(exe_dir, '\\');
-    if (!last_slash) last_slash = strrchr(exe_dir, '/');
-    if (last_slash) *last_slash = '\0';
-#endif
+    aot_exe_dir(exe_dir, sizeof(exe_dir));
 
     if (exe_dir[0]) {
         const char *rel_paths[] = {
@@ -378,6 +408,9 @@ int mellow_build_cli(int argc, char **argv) {
     fwrite(mlvi_data, 1, mlvi_len, out_file);
     fwrite(footer, 1, sizeof(footer), out_file);
     fclose(out_file);
+#ifndef _WIN32
+    chmod(out_path, 0755);
+#endif
 
     free(stub_bytes);
     free(mlvi_data);

@@ -11,6 +11,7 @@ from tests.e2e.common.assertions import (
 )
 from tests.e2e.common.c_compiler import compile_shared_library
 from tests.e2e.common.env import (
+    requires_windows,
     MELLOW_EXE,
     is_m2_ffi_available,
     run_command,
@@ -24,6 +25,7 @@ MILESTONE = Milestone.M2
 
 def test_b06_int64_min_value_roundtrip():
     """Boundary: INT64_MIN (-9223372036854775808) passed via x64 register returns accurately."""
+    requires_windows()
     if not is_m2_ffi_available():
         raise unittest.SkipTest("Requires Milestone M2: FFI dynamic library loading")
 
@@ -51,6 +53,7 @@ print(echo(-9223372036854775807 - 1))
 
 def test_b06_int64_max_value_roundtrip():
     """Boundary: INT64_MAX (9223372036854775807) passed via RCX and returned via RAX."""
+    requires_windows()
     if not is_m2_ffi_available():
         raise unittest.SkipTest("Requires Milestone M2: FFI dynamic library loading")
 

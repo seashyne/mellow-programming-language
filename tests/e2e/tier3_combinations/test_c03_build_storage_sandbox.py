@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from tests.e2e.common.assertions import assert_exit_code, assert_stdout_contains
-from tests.e2e.common.env import MELLOW_EXE, is_m4_build_available, run_command, temporary_sandbox
+from tests.e2e.common.env import MELLOW_EXE, is_m4_build_available, run_command, temporary_sandbox, requires_windows
 from tests.e2e.common.models import Milestone
 
 FEATURE_ID = "C03"
@@ -15,6 +15,7 @@ MILESTONE = Milestone.M4
 
 def test_c03_compiled_app_storage_and_filesystem():
     """Verify application compiled with mellow build successfully executes storage & file ops."""
+    requires_windows()
     if not is_m4_build_available():
         raise unittest.SkipTest("Requires Milestone M4: native AOT mellow build")
 

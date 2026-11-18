@@ -7,7 +7,7 @@ from pathlib import Path
 
 from tests.e2e.common.assertions import assert_exit_code, assert_stdout_contains
 from tests.e2e.common.c_compiler import create_sample_c_dll
-from tests.e2e.common.env import MELLOW_EXE, is_m2_ffi_available, run_command, temporary_sandbox
+from tests.e2e.common.env import MELLOW_EXE, is_m2_ffi_available, run_command, temporary_sandbox, requires_windows
 from tests.e2e.common.models import Milestone
 
 FEATURE_ID = "C01"
@@ -16,6 +16,7 @@ MILESTONE = Milestone.M2
 
 def test_c01_ffi_repeated_calls_in_for_loop():
     """Verify invoking bound C function inside for-loop 100 times executes without state or stack corruption."""
+    requires_windows()
     if not is_m2_ffi_available():
         raise unittest.SkipTest("Requires Milestone M2: FFI dynamic library loading")
 

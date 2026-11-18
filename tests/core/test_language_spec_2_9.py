@@ -6,7 +6,6 @@ import io
 import json
 from pathlib import Path
 
-from mellowlang import __version__
 from mellowlang.compiler import Compiler
 from mellowlang.vm import MellowVM, RunConfig
 
@@ -22,7 +21,6 @@ def test_language_spec_manifest_is_frozen_and_versioned() -> None:
     assert spec["version"] == "2.9"
     assert spec["profile"] == "core"
     assert spec["status"] == "frozen"
-    assert __version__.startswith(f'{spec["version"]}.')
     assert spec["normative_document"] == "docs/LANGUAGE_SPEC_2_9.md"
 
 

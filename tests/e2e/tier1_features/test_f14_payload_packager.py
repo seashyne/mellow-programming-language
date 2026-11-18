@@ -10,6 +10,7 @@ from tests.e2e.common.assertions import (
     assert_file_exists,
 )
 from tests.e2e.common.env import (
+    requires_windows,
     MELLOW_EXE,
     is_m4_build_available,
     run_command,
@@ -72,6 +73,7 @@ def test_f14_payload_length_field():
 
 def test_f14_crc32_checksum_trailer():
     """Verify payload integrity trailer allows standalone runner to validate payload."""
+    requires_windows()
     if not is_m4_build_available():
         raise unittest.SkipTest("Requires Milestone M4: native AOT mellow build")
 
@@ -91,6 +93,7 @@ def test_f14_crc32_checksum_trailer():
 
 def test_f14_stub_payload_concatenation():
     """Verify combining runner stub with serialized payload produces functional standalone PE."""
+    requires_windows()
     if not is_m4_build_available():
         raise unittest.SkipTest("Requires Milestone M4: native AOT mellow build")
 

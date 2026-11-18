@@ -2,7 +2,7 @@
   "schema": 1,
   "language": "Mellow Programming Language",
   "target_version": "3.0",
-  "status": "planned",
+  "status": "released",
   "goal": "Language Stability Release",
   "baseline": {
     "version": "2.9",
@@ -13,7 +13,7 @@
   },
   "entrypoint": "SPEC.md",
   "plan": "docs/V3_STABILITY_PLAN.md",
-  "draft_spec": "docs/LANGUAGE_SPEC_3_0.md",
+  "normative_spec": "docs/LANGUAGE_SPEC_3_0.md",
   "runtime_parity": "docs/RUNTIME_PARITY_3_0.md",
   "compiler": {
     "pipeline": "source-parser-ast-ir-bytecode-native",

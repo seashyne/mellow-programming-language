@@ -9,6 +9,7 @@ from pathlib import Path
 
 from tests.e2e.common.assertions import assert_exit_code
 from tests.e2e.common.env import (
+    requires_windows,
     MELLOW_EXE,
     is_m3_export_available,
     run_command,
@@ -23,6 +24,7 @@ MILESTONE = Milestone.M3
 
 def test_c07_threaded_host_invocations():
     """Verify exported DLL functions can be invoked concurrently from multiple host threads."""
+    requires_windows()
     if not is_m3_export_available():
         raise unittest.SkipTest("Requires Milestone M3: C ABI shared library export")
 

@@ -1,6 +1,6 @@
 # Mellow Runtime Parity Matrix 3.0
 
-Status: draft
+Status: released
 
 Native C has complete parity for the frozen Mellow 2.9 Core Profile. This does
 not promote host or tooling surfaces to Core and does not imply debugger,
@@ -31,6 +31,7 @@ Legend:
 | Ledger core | pass | pass | core | Hash-chain behavior is deterministic; the standalone runtime computes entry hashes in C and is tested against `mellowlang.ledger_core`. |
 | Package imports | pass | fallback | extended | Runtime resolution is still host/tooling assisted. |
 | `interop` module | pass | fallback | extended | External process execution stays host-backed and allowlisted. |
+| `ffi` module | unsupported | pass | extended | Native-only dynamic C ABI loading (`ffi.load`/`ffi.bind`/`ffi.call`). Windows PE coverage runs in the Windows-gated `tests/native` FFI suites; POSIX coverage builds `.so` fixtures in `tests/native/test_native_ffi_posix.py`. |
 | Network helpers | pass | partial | extended | `net_http_get` / `net_http_post`, `ws://`, and Windows `wss://` run natively with the same allowlists, bearer token, JSON-object rule, and byte quota; POSIX `wss://` still routes through the Python VM. |
 | Secure save | pass | pass | extended | The standalone runtime writes and reads the same `MSAV` envelope in C (syscalls 390-397); only server-signed commits still need the Python signing service. |
 | LSP | pass | unsupported | tooling | Editor tooling, not runtime execution. |

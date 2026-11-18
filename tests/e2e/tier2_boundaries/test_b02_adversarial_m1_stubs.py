@@ -14,6 +14,7 @@ import unittest
 from pathlib import Path
 
 from tests.e2e.common.env import (
+    requires_windows,
     STUB_X86_64,
     is_m1_stubs_available,
     temporary_sandbox,
@@ -59,6 +60,7 @@ def _run_stub_mvi(sb, mvi_bytes):
 
 def test_adversarial_stub_corrupted_magic():
     """Verify stub exits cleanly on corrupted MLVI magic."""
+    requires_windows()
     if not is_m1_stubs_available():
         raise unittest.SkipTest("Requires Milestone M1 stubs")
 
@@ -75,6 +77,7 @@ def test_adversarial_stub_corrupted_magic():
 
 def test_adversarial_stub_truncated_magic():
     """Verify stub exits cleanly on truncated magic (< 8 bytes)."""
+    requires_windows()
     if not is_m1_stubs_available():
         raise unittest.SkipTest("Requires Milestone M1 stubs")
 
@@ -87,6 +90,7 @@ def test_adversarial_stub_truncated_magic():
 
 def test_adversarial_stub_oversized_payload_len_uint64():
     """Verify stub exits cleanly when payload_len field exceeds 32-bit and 64-bit bounds."""
+    requires_windows()
     if not is_m1_stubs_available():
         raise unittest.SkipTest("Requires Milestone M1 stubs")
 
@@ -109,6 +113,7 @@ def test_adversarial_stub_oversized_payload_len_uint64():
 
 def test_adversarial_stub_corrupted_instruction_stream():
     """Verify invalid opcodes and out-of-bounds operands trigger clean runtime error, not crash."""
+    requires_windows()
     if not is_m1_stubs_available():
         raise unittest.SkipTest("Requires Milestone M1 stubs")
 
@@ -140,6 +145,7 @@ def test_adversarial_stub_corrupted_instruction_stream():
 
 def test_adversarial_stub_table_count_alloc_failure():
     """Adversarial stress: Oversized table counts (0xFFFFFFFF, boundary counts) larger than payload must exit cleanly with code 1."""
+    requires_windows()
     if not is_m1_stubs_available():
         raise unittest.SkipTest("Requires Milestone M1 stubs")
 
@@ -172,6 +178,7 @@ def test_adversarial_stub_table_count_alloc_failure():
 
 def test_adversarial_stub_malformed_string_const_length():
     """Verify stub exits cleanly without crash when string constant length is adversarial."""
+    requires_windows()
     if not is_m1_stubs_available():
         raise unittest.SkipTest("Requires Milestone M1 stubs")
 
@@ -187,6 +194,7 @@ def test_adversarial_stub_malformed_string_const_length():
 
 def test_adversarial_stub_truncated_stream_fuzzing():
     """Verify stub never crashes when valid bytecode is chopped at arbitrary byte boundaries."""
+    requires_windows()
     if not is_m1_stubs_available():
         raise unittest.SkipTest("Requires Milestone M1 stubs")
 

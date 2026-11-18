@@ -9,6 +9,7 @@ from tests.e2e.common.assertions import (
     assert_file_exists,
 )
 from tests.e2e.common.env import (
+    requires_windows,
     STUB_X86_64,
     is_m1_stubs_available,
     run_command,
@@ -22,6 +23,7 @@ MILESTONE = Milestone.M1
 
 def test_b02_stub_truncated_footer():
     """Boundary: Executable with incomplete footer bytes (< 16 bytes) rejects execution cleanly."""
+    requires_windows()
     if not is_m1_stubs_available():
         raise unittest.SkipTest("Requires Milestone M1: precompiled stubs in share/mellow/stubs/")
 
@@ -37,6 +39,7 @@ def test_b02_stub_truncated_footer():
 
 def test_b02_stub_corrupt_payload_magic():
     """Boundary: Binary with invalid magic signature footer is rejected."""
+    requires_windows()
     if not is_m1_stubs_available():
         raise unittest.SkipTest("Requires Milestone M1: precompiled stubs in share/mellow/stubs/")
 
@@ -53,6 +56,7 @@ def test_b02_stub_corrupt_payload_magic():
 
 def test_b02_stub_payload_len_larger_than_file():
     """Boundary: Binary where footer length field exceeds physical file size reports error."""
+    requires_windows()
     if not is_m1_stubs_available():
         raise unittest.SkipTest("Requires Milestone M1: precompiled stubs in share/mellow/stubs/")
 
@@ -70,6 +74,7 @@ def test_b02_stub_payload_len_larger_than_file():
 
 def test_b02_stub_crc_mismatch():
     """Boundary: Manipulated payload bytes causing checksum failure halt execution cleanly."""
+    requires_windows()
     if not is_m1_stubs_available():
         raise unittest.SkipTest("Requires Milestone M1: precompiled stubs in share/mellow/stubs/")
 
@@ -87,6 +92,7 @@ def test_b02_stub_crc_mismatch():
 
 def test_b02_stub_zero_length_payload():
     """Boundary: Attached payload footer specifying 0 bytes length reports error."""
+    requires_windows()
     if not is_m1_stubs_available():
         raise unittest.SkipTest("Requires Milestone M1: precompiled stubs in share/mellow/stubs/")
 

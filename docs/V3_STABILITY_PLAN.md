@@ -1,6 +1,6 @@
 # Mellow v3.0.0 Stability Plan
 
-Status: planned
+Status: released
 
 Goal: make Mellow a credible language platform by freezing the stable surface,
 removing ambiguity from docs, and requiring tests for every stable behavior.
@@ -10,9 +10,9 @@ removing ambiguity from docs, and requiring tests for every stable behavior.
 Mellow v3.0.0 is ready when these gates are green:
 
 - `SPEC.md` points to the current normative language contract.
-- `docs/LANGUAGE_SPEC_2_9.md` remains the frozen 2.9 baseline until the v3 spec
-  is promoted.
-- `docs/LANGUAGE_SPEC_3_0.md` defines the draft v3 classification model.
+- `docs/LANGUAGE_SPEC_2_9.md` remains the frozen 2.9 baseline for historical
+  conformance.
+- `docs/LANGUAGE_SPEC_3_0.md` defines the normative v3 classification model.
 - `docs/RUNTIME_PARITY_3_0.md` reports Python VM and Native C VM parity.
 - `spec/mellow-3.0-stability.json` lists the v3 gate and release criteria.
 - `tests/core` passes.
@@ -59,6 +59,11 @@ Mellow v3.0.0 is ready when these gates are green:
 - `tests/native`: native runtime parity gates.
 - Extended regression tests may remain, but must not define the v3 release contract unless
   they are migrated into the gates above.
+- The `tests/e2e` suite is an extended regression, not a v3 gate. Its PE-execution,
+  Windows-DLL FFI, and ctypes host tiers build and run Windows images, so they are
+  skipped on POSIX via `requires_windows()`; POSIX FFI coverage lives in
+  `tests/native/test_native_ffi_posix.py`. On Linux the suite reports 165 passed /
+  73 skipped / 0 failed.
 - `mellow test` supports exact stdout golden files with `.mellow.out` siblings
   and can require native execution with `--engine=c --native-required`.
 

@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "language": "Mellow Programming Language",
+  "version": "3.0.0",
+  "profile": "core",
+  "status": "released",
+  "goal": "First Language Stability Release: freeze the stable surface, classify every feature as core/extended/experimental, and gate the release on tests, honest runtime parity, and native memory safety",
+  "baseline": {
+    "version": "3.0",
+    "manifest": "spec/mellow-3.0-stability.json",
+    "normative_document": "docs/LANGUAGE_SPEC_3_0.md"
+  },
+  "entrypoint": "SPEC.md",
+  "stable_core": "docs/STABLE_CORE.md",
+  "experimental_index": "docs/experimental/README.md",
+  "previous_patch": "spec/mellow-2.9.10-stability.json",
+  "v3_track": "spec/mellow-3.0-stability.json",
+  "required_gates": [
+    "tests/core",
+    "tests/language",
+    "tests/native",
+    "native-safety",
+    "native-fuzzer",
+    "package-registry-smoke",
+    "native-arm64-ci",
+    "release-gate",
+    "native-core-parity-or-documented-partial",
+    "native-memory-safety-and-fuzzing"
+  ],
+  "release_commands": [
+    "py -3.11 -m pytest -q tests/core tests/language -p no:cacheprovider",
+    "py -3.11 -m pytest -q tests/native -p no:cacheprovider",
+    "cmake -S native/standalone -B build/standalone-safety -DCMAKE_BUILD_TYPE=Debug -DMELLOW_ENABLE_SANITIZERS=ON -DMELLOW_BUILD_FUZZER=ON",
+    "ctest --test-dir build/standalone-safety --output-on-failure"
+  ],
+  "new_in_3_0_0": [
+    "v3.0.0 is promoted to the first Language Stability Release: docs/LANGUAGE_SPEC_3_0.md is normative and classifies every surface as core, extended, or experimental, and SPEC.md points to it as the current contract while docs/LANGUAGE_SPEC_2_9.md stays frozen for historical conformance",
+    "docs/RUNTIME_PARITY_3_0.md publishes an honest Python VM vs Native C VM parity matrix (pass/fallback/partial/unsupported) instead of claiming blanket parity",
+    "the native C compiler supports compound assignment (+=, -=, *=) and the native CLI accepts --allow-input, matching the Python VM",
+    "the encrypted save envelope runs on POSIX in the standalone runtime, and mellow export/build resolve POSIX paths and return correct exit codes",
+    "native dynamic FFI has POSIX .so fixture coverage in tests/native/test_native_ffi_posix.py, and Windows-only E2E tests are platform-gated with requires_windows so the extended suite reports 165 passed / 73 skipped / 0 failed on Linux",
+    "the native to_int/to_float conversions fix a use-after-free and match CPython float() semantics"
+  ],
+  "runtime_notes": [
+    "no opcode or bytecode layout changed in this release",
+    "Python remains required for function-callback list helpers, the interop module, MELV standalone CLI hooks, debugger/events/record/replay, LSP, and package tooling",
+    "native collections are value types while the Python VM mutates them in place; parity tests pin the difference instead of hiding it",
+    "the parity matrix marks debugger as partial and agents as unsupported in native C; these remain tooling/experimental surfaces, not core"
+  ],
+  "runtime_policy": [
+    "Native C is the release-authoritative runtime for v3.0.0 core work",
+    "default C execution must fail fast when native support is missing",
+    "release and CI validation include native-only execution plus sanitizer/fuzzer gates",
+    "a feature is stable only with a spec entry, an automated test, and user-facing documentation",
+    "runtime parity gaps are documented as partial/fallback/unsupported, never hidden"
+  ]
+}

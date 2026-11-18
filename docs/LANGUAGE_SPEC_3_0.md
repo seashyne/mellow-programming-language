@@ -1,9 +1,9 @@
 # Mellow Programming Language Specification 3.0
 
-Status: **Draft for the Mellow v3.0.0 Language Stability Release**
+Status: **Normative for the Mellow v3.0.0 Language Stability Release**
 
-This document is the candidate v3 specification. Until v3.0.0 is promoted, the
-frozen normative baseline remains `docs/LANGUAGE_SPEC_2_9.md`.
+This document is the normative v3 specification. The frozen v2.9 baseline
+remains available as `docs/LANGUAGE_SPEC_2_9.md` for historical conformance.
 
 ## 1. Stability Model
 
@@ -97,7 +97,7 @@ grammar.
 
 ## 7. Conformance
 
-The v3 draft gate is:
+The v3 release gate is:
 
 ```powershell
 py -3.11 -m pytest -q tests/core tests/language -p no:cacheprovider

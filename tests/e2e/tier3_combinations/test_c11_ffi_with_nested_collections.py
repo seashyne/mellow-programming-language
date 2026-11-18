@@ -7,7 +7,7 @@ from pathlib import Path
 
 from tests.e2e.common.assertions import assert_exit_code, assert_stdout_contains
 from tests.e2e.common.c_compiler import create_sample_c_dll
-from tests.e2e.common.env import MELLOW_EXE, is_m2_ffi_available, run_command, temporary_sandbox
+from tests.e2e.common.env import MELLOW_EXE, is_m2_ffi_available, run_command, temporary_sandbox, requires_windows
 from tests.e2e.common.models import Milestone
 
 FEATURE_ID = "C11"
@@ -16,6 +16,7 @@ MILESTONE = Milestone.M2
 
 def test_c11_ffi_data_into_nested_map():
     """Verify data obtained via FFI can be stored, updated, and retrieved from nested Mellow maps."""
+    requires_windows()
     if not is_m2_ffi_available():
         raise unittest.SkipTest("Requires Milestone M2: FFI dynamic library loading")
 

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from tests.e2e.common.assertions import assert_exit_code, assert_stdout_contains
 from tests.e2e.common.c_compiler import create_sample_c_dll
-from tests.e2e.common.env import MELLOW_EXE, is_m2_ffi_available, run_command, temporary_sandbox
+from tests.e2e.common.env import MELLOW_EXE, is_m2_ffi_available, run_command, temporary_sandbox, requires_windows
 from tests.e2e.common.models import Milestone
 
 FEATURE_ID = "C05"
@@ -16,6 +16,7 @@ MILESTONE = Milestone.M2
 
 def test_c05_ffi_float_precision_interop():
     """Verify IEEE-754 double precision floats preserve accuracy across Mellow and C FFI."""
+    requires_windows()
     if not is_m2_ffi_available():
         raise unittest.SkipTest("Requires Milestone M2: FFI dynamic library loading")
 

@@ -24,16 +24,16 @@ def test_top_level_spec_declares_current_baseline_and_v3_track() -> None:
     assert "A feature is not stable until it has a spec entry and an automated test." in text
 
 
-def test_v3_manifest_is_planned_stability_release() -> None:
+def test_v3_manifest_is_released_stability_release() -> None:
     manifest = json.loads(V3_MANIFEST.read_text(encoding="utf-8"))
     baseline = json.loads(BASELINE_MANIFEST.read_text(encoding="utf-8"))
     assert manifest["language"] == "Mellow Programming Language"
     assert manifest["target_version"] == "3.0"
-    assert manifest["status"] == "planned"
+    assert manifest["status"] == "released"
     assert manifest["goal"] == "Language Stability Release"
     assert manifest["baseline"]["version"] == baseline["version"]
     assert manifest["baseline"]["manifest"] == "spec/mellow-2.9-core.json"
-    assert manifest["draft_spec"] == "docs/LANGUAGE_SPEC_3_0.md"
+    assert manifest["normative_spec"] == "docs/LANGUAGE_SPEC_3_0.md"
     assert manifest["runtime_parity"] == "docs/RUNTIME_PARITY_3_0.md"
     assert manifest["compiler"]["documentation"] == "docs/COMPILER_V3.md"
     assert manifest["compiler"]["legacy_fallback"] is False

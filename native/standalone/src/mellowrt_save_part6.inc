@@ -7,7 +7,15 @@ static int sv_join(char *out, size_t cap, const char *a, const char *b) {
 
 static int sv_is_dir(const char *path) {
     struct stat st;
+#ifdef S_ISDIR
+    return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
+#elif defined(S_IFDIR)
     return stat(path, &st) == 0 && (st.st_mode & S_IFDIR) != 0;
+#elif defined(_S_IFDIR)
+    return stat(path, &st) == 0 && (st.st_mode & _S_IFDIR) != 0;
+#else
+    return 0;
+#endif
 }
 
 static int sv_mkdirs(const char *path) {

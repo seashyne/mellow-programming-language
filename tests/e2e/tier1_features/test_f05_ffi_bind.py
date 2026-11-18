@@ -11,6 +11,7 @@ from tests.e2e.common.assertions import (
 )
 from tests.e2e.common.c_compiler import create_sample_c_dll
 from tests.e2e.common.env import (
+    requires_windows,
     MELLOW_EXE,
     is_m2_ffi_available,
     run_command,
@@ -24,6 +25,7 @@ MILESTONE = Milestone.M2
 
 def test_f05_bind_integer_arithmetic():
     """Verify ffi.bind resolves exported function and performs 64-bit integer addition."""
+    requires_windows()
     if not is_m2_ffi_available():
         raise unittest.SkipTest("Requires Milestone M2: FFI dynamic library loading")
 
@@ -45,6 +47,7 @@ print(res)
 
 def test_f05_bind_float_arithmetic():
     """Verify ffi.bind handles floating point arguments and return values."""
+    requires_windows()
     if not is_m2_ffi_available():
         raise unittest.SkipTest("Requires Milestone M2: FFI dynamic library loading")
 
@@ -66,6 +69,7 @@ print(res)
 
 def test_f05_bind_boolean_function():
     """Verify ffi.bind correctly marshals boolean return types."""
+    requires_windows()
     if not is_m2_ffi_available():
         raise unittest.SkipTest("Requires Milestone M2: FFI dynamic library loading")
 
@@ -88,6 +92,7 @@ print(is_pos(-5))
 
 def test_f05_bind_string_parameter():
     """Verify ffi.bind marshals null-terminated C strings."""
+    requires_windows()
     if not is_m2_ffi_available():
         raise unittest.SkipTest("Requires Milestone M2: FFI dynamic library loading")
 
@@ -108,6 +113,7 @@ print(greet("MellowUser"))
 
 def test_f05_bind_pointer_roundtrip():
     """Verify ffi.bind passes opaque native pointers across boundaries."""
+    requires_windows()
     if not is_m2_ffi_available():
         raise unittest.SkipTest("Requires Milestone M2: FFI dynamic library loading")
 

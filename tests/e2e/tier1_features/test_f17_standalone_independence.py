@@ -11,6 +11,7 @@ from tests.e2e.common.assertions import (
     assert_stdout_exact,
 )
 from tests.e2e.common.env import (
+    requires_windows,
     MELLOW_EXE,
     is_m4_build_available,
     make_clean_env,
@@ -25,6 +26,7 @@ MILESTONE = Milestone.M4
 
 def test_f17_run_compiled_binary_clean_env():
     """Verify built binary runs in pristine environment without Python or compilers."""
+    requires_windows()
     if not is_m4_build_available():
         raise unittest.SkipTest("Requires Milestone M4: native AOT mellow build")
 
@@ -44,6 +46,7 @@ def test_f17_run_compiled_binary_clean_env():
 
 def test_f17_output_matches_direct_run():
     """Verify built binary output is bit-for-bit identical to mellow run output."""
+    requires_windows()
     if not is_m4_build_available():
         raise unittest.SkipTest("Requires Milestone M4: native AOT mellow build")
 
@@ -72,6 +75,7 @@ print("mellow string")
 
 def test_f17_exit_code_propagation():
     """Verify exit(code) inside source code is correctly propagated as the process exit code."""
+    requires_windows()
     if not is_m4_build_available():
         raise unittest.SkipTest("Requires Milestone M4: native AOT mellow build")
 
@@ -89,6 +93,7 @@ def test_f17_exit_code_propagation():
 
 def test_f17_cli_arguments_propagation():
     """Verify arguments passed on command line are accessible via args()."""
+    requires_windows()
     if not is_m4_build_available():
         raise unittest.SkipTest("Requires Milestone M4: native AOT mellow build")
 
@@ -113,6 +118,7 @@ for arg in a:
 
 def test_f17_standalone_cwd_handling():
     """Verify standalone executable respects current working directory for file operations."""
+    requires_windows()
     if not is_m4_build_available():
         raise unittest.SkipTest("Requires Milestone M4: native AOT mellow build")
 

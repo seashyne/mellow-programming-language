@@ -150,11 +150,22 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
     assign=find_assignment(text);
     if(assign>=0){
         char name[128];const char *expr;
+        char desugared[512];
+        char op = 0;
         size_t n=(size_t)assign;
         while(n&&isspace((unsigned char)text[n-1]))n--;
+        if(n && (text[n-1]=='+' || text[n-1]=='-' || text[n-1]=='*' || text[n-1]=='/' || text[n-1]=='%')) {
+            op = text[n-1];
+            n--;
+            while(n&&isspace((unsigned char)text[n-1]))n--;
+        }
         if(n==0||n>=sizeof(name)){set_error(c,"invalid assignment target");return 0;}
         snprintf(name,sizeof(name),"%.*s",(int)n,text);
         expr=trim(text+assign+1);
+        if(op){
+            snprintf(desugared,sizeof(desugared),"%s %c (%s)",name,op,expr);
+            expr=desugared;
+        }
         {
             int fast_assign = emit_fast_i64_add_assignment(c, name, expr);
             if (fast_assign < 0) return 0;

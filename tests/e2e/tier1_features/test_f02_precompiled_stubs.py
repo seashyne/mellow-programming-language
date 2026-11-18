@@ -10,6 +10,7 @@ from tests.e2e.common.assertions import (
     assert_pe_machine,
 )
 from tests.e2e.common.env import (
+    requires_windows,
     STUB_ARM64,
     STUB_X86_64,
     is_m1_stubs_available,
@@ -64,6 +65,7 @@ def test_f02_stub_subsystem():
 
 def test_f02_stub_execution_without_payload():
     """Verify running stub_x86_64.exe directly without payload produces clean usage error instead of crashing."""
+    requires_windows()
     if not is_m1_stubs_available():
         raise unittest.SkipTest("Requires Milestone M1: precompiled stubs in share/mellow/stubs/")
 

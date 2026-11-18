@@ -14,7 +14,9 @@ from tests.e2e.common.assertions import (
 from tests.e2e.common.c_compiler import compile_executable, compile_shared_library
 from tests.e2e.common.env import (
     ZIG_EXE,
+    is_bundled_zig,
     is_zig_available,
+    requires_windows,
     run_command,
     temporary_sandbox,
 )
@@ -27,8 +29,8 @@ MILESTONE = Milestone.M1
 
 def test_f03_zig_executable_version():
     """Verify bundled tools/zig toolchain reports version 0.16.0."""
-    if not is_zig_available():
-        raise unittest.SkipTest("Bundled Zig toolchain not found")
+    if not is_bundled_zig():
+        raise unittest.SkipTest("Bundled Zig toolchain not present (using a fallback compiler)")
 
     rc, stdout, stderr, _ = run_command([ZIG_EXE, "version"])
     assert_exit_code(rc, 0, f"Zig version failed: {stderr}")
@@ -37,6 +39,7 @@ def test_f03_zig_executable_version():
 
 def test_f03_compile_c_x86_64():
     """Verify bundled Zig compiles standalone C program targeting x86_64-windows."""
+    requires_windows()
     if not is_zig_available():
         raise unittest.SkipTest("Bundled Zig toolchain not found")
 

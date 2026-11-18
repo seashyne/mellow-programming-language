@@ -7,6 +7,7 @@ from pathlib import Path
 
 from tests.e2e.common.assertions import assert_exit_code, assert_stdout_contains
 from tests.e2e.common.env import (
+    requires_windows,
     MELLOW_EXE,
     is_m4_build_available,
     make_clean_env,
@@ -21,6 +22,7 @@ MILESTONE = Milestone.M4
 
 def test_b17_empty_system_path_execution():
     """Boundary: Executable runs in pristine environment with zero developer toolchains in PATH."""
+    requires_windows()
     if not is_m4_build_available():
         raise unittest.SkipTest("Requires Milestone M4: native AOT mellow build")
 
@@ -39,6 +41,7 @@ def test_b17_empty_system_path_execution():
 
 def test_b17_missing_mellow_sdk_directory():
     """Boundary: Standalone binary executed outside project tree (in isolated temp directory)."""
+    requires_windows()
     if not is_m4_build_available():
         raise unittest.SkipTest("Requires Milestone M4: native AOT mellow build")
 
@@ -62,6 +65,7 @@ def test_b17_missing_mellow_sdk_directory():
 
 def test_b17_exit_code_zero_vs_nonzero():
     """Boundary: Exit code propagation for 0, 1, 127, 255."""
+    requires_windows()
     if not is_m4_build_available():
         raise unittest.SkipTest("Requires Milestone M4: native AOT mellow build")
 
@@ -78,6 +82,7 @@ def test_b17_exit_code_zero_vs_nonzero():
 
 def test_b17_stdin_piped_input_in_standalone():
     """Boundary: Piping input via standard input into compiled standalone binary."""
+    requires_windows()
     if not is_m4_build_available():
         raise unittest.SkipTest("Requires Milestone M4: native AOT mellow build")
 
@@ -97,6 +102,7 @@ print("read: " + line)
 
 def test_b17_stdout_redirection_buffering():
     """Boundary: Emitting 500 lines of output to verify stream flushing and buffer completeness."""
+    requires_windows()
     if not is_m4_build_available():
         raise unittest.SkipTest("Requires Milestone M4: native AOT mellow build")
 

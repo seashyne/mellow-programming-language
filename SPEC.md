@@ -4,7 +4,23 @@ This is the top-level specification entry point for Mellow.
 
 ## Current Normative Baseline
 
-The frozen language baseline is:
+The current normative language contract is the Mellow v3.0.0 Language Stability
+Release:
+
+- Language line: `3.0`
+- Profile: `core`
+- Normative document: `docs/LANGUAGE_SPEC_3_0.md`
+- Machine-readable manifest: `spec/mellow-3.0-stability.json`
+- Stability plan: `docs/V3_STABILITY_PLAN.md`
+- Runtime parity matrix: `docs/RUNTIME_PARITY_3_0.md`
+- Release manifest: `spec/mellow-3.0.0-stability.json`
+
+When user-facing guides and the normative specification disagree, the
+normative specification wins.
+
+### Frozen 2.9 Baseline
+
+The frozen v2.9 core baseline is retained for historical conformance:
 
 - Language line: `2.9`
 - Profile: `core`
@@ -12,12 +28,9 @@ The frozen language baseline is:
 - Machine-readable manifest: `spec/mellow-2.9-core.json`
 - Conformance fixture: `tests/fixtures/full_native_core.mellow`
 
-When user-facing guides and the normative specification disagree, the
-normative specification wins.
-
 ## v3 Stability Track
 
-Mellow v3.0.0 is planned as the first Language Stability Release. Its purpose
+Mellow v3.0.0 is released as the first Language Stability Release. Its purpose
 is not to add as many features as possible; it is to make the language
 credible, testable, and safe to build on.
 
@@ -52,13 +65,7 @@ Mellow may have multiple runtimes, but the language contract is shared:
 
 ## Release Gate
 
-Stable **2.9.4** patch releases must pass:
-
-```powershell
-.\scripts\test-v294-stability.ps1
-```
-
-The v3 track baseline remains:
+The v3.0.0 release gate is:
 
 ```powershell
 py -3.11 -m pytest -q tests/core tests/language -p no:cacheprovider
@@ -70,9 +77,20 @@ Native-core releases must also pass:
 py -3.11 -m pytest -q tests/native -p no:cacheprovider
 ```
 
-## Patch Release 2.9.4
+The frozen 2.9 patch gate remains available for historical conformance:
+
+```powershell
+.\scripts\test-v294-stability.ps1
+```
+
+## Current Release 3.0.0
+
+- Release manifest: `spec/mellow-3.0.0-stability.json`
+- Core docs index: `docs/CORE_DOCS.md`
+- Experimental docs index: `docs/experimental/README.md`
+
+## Historical Patch Release 2.9.4
 
 - Manifest: `spec/mellow-2.9.4-stability.json`
 - Canonical runtime modules: `compiler/compiler.py`, `compiler/ir_lowering.py`,
   `compiler/bytecode_backend.py`, `host/runtime.py`, and `vm/python_vm.py`
-- Experimental docs index: `docs/experimental/README.md`
