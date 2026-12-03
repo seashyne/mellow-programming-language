@@ -21,6 +21,7 @@ from ...ast import (
     OnDef,
     PrecisionStmt,
     PutStmt,
+    RepeatUntil,
     ReturnStmt,
     SaveStmt,
     ShowStmt,
@@ -113,8 +114,9 @@ class StatementMixin:
             self.emit("JUMP", start, line=line, col=col)
             self.emit("LABEL", end, line=line, col=col)
         elif isinstance(stmt, LoopCount):
-            counter = self.new_temp("count")
+            counter = "count"
             start = self.new_label("count_start")
+            step = self.new_label("count_step")
             end = self.new_label("count_end")
             self.emit("PUSH", 0, line=line, col=col)
             self.emit("STORE", counter, line=line, col=col)
@@ -123,10 +125,11 @@ class StatementMixin:
             self._expr(stmt.limit)
             self.emit("COMPARE", "<", line=line, col=col)
             self.emit("JUMP_IF_FALSE", end, line=line, col=col)
-            self._loop_stack.append(_LoopCtx(break_label=end, continue_label=start))
+            self._loop_stack.append(_LoopCtx(break_label=end, continue_label=step))
             for s in stmt.body:
                 self._stmt(s)
             self._loop_stack.pop()
+            self.emit("LABEL", step, line=line, col=col)
             self.emit("LOAD", counter, line=line, col=col)
             self.emit("PUSH", 1, line=line, col=col)
             self.emit("ADD", line=line, col=col)
@@ -138,6 +141,7 @@ class StatementMixin:
             end_tmp = self.new_temp("range_end")
             step_tmp = self.new_temp("range_step")
             loop = self.new_label("for_range")
+            step_label = self.new_label("for_range_step")
             end = self.new_label("for_range_end")
             self._expr(stmt.start)
             self.emit("STORE", start_tmp, line=line, col=col)
@@ -155,10 +159,11 @@ class StatementMixin:
             self.emit("LOAD", end_tmp, line=line, col=col)
             self.emit("COMPARE", "<", line=line, col=col)
             self.emit("JUMP_IF_FALSE", end, line=line, col=col)
-            self._loop_stack.append(_LoopCtx(break_label=end, continue_label=loop))
+            self._loop_stack.append(_LoopCtx(break_label=end, continue_label=step_label))
             for s in stmt.body:
                 self._stmt(s)
             self._loop_stack.pop()
+            self.emit("LABEL", step_label, line=line, col=col)
             self.emit("LOAD", stmt.var_name, line=line, col=col)
             self.emit("LOAD", step_tmp, line=line, col=col)
             self.emit("ADD", line=line, col=col)
@@ -170,6 +175,7 @@ class StatementMixin:
             len_tmp = self.new_temp("foreach_len")
             idx_tmp = self.new_temp("foreach_idx")
             loop = self.new_label("foreach")
+            step_label = self.new_label("foreach_step")
             end = self.new_label("foreach_end")
             self._expr(stmt.iterable)
             self.emit("STORE", items_tmp, line=line, col=col)
@@ -190,10 +196,11 @@ class StatementMixin:
                 self.emit("STORE", stmt.var_names[0], line=line, col=col)
             else:
                 raise UnsupportedLoweringError("foreach unpacking is not yet supported in IR pipeline")
-            self._loop_stack.append(_LoopCtx(break_label=end, continue_label=loop))
+            self._loop_stack.append(_LoopCtx(break_label=end, continue_label=step_label))
             for s in stmt.body:
                 self._stmt(s)
             self._loop_stack.pop()
+            self.emit("LABEL", step_label, line=line, col=col)
             self.emit("LOAD", idx_tmp, line=line, col=col)
             self.emit("PUSH", 1, line=line, col=col)
             self.emit("ADD", line=line, col=col)
@@ -250,5 +257,16 @@ class StatementMixin:
                 self.emit("POP", line=line, col=col)
         elif isinstance(stmt, ImportStmt):
             self.emit("IMPORT", stmt.path, stmt.alias, line=line, col=col)
+        elif isinstance(stmt, RepeatUntil):
+            start = self.new_label("repeat")
+            end = self.new_label("repeat_end")
+            self.emit("LABEL", start, line=line, col=col)
+            self._loop_stack.append(_LoopCtx(break_label=end, continue_label=start))
+            for s in stmt.body:
+                self._stmt(s)
+            self._loop_stack.pop()
+            self._expr(stmt.cond)
+            self.emit("JUMP_IF_FALSE", start, line=line, col=col)
+            self.emit("LABEL", end, line=line, col=col)
         else:
             raise UnsupportedLoweringError(f"AST node not supported by IR pipeline: {type(stmt).__name__}")

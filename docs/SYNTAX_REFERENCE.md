@@ -571,8 +571,7 @@ repeat:
 until attempts >= 3
 ```
 
-`> Runtime: native ❌ · Python IR ❌` (parser สร้าง `RepeatUntil` แต่ IR pipeline
-ยังไม่รองรับ — ใช้ `while` แทนในโค้ดที่ต้องรันจริง)
+`> Runtime: native ✅ · Python IR ✅` (ทั้งสอง engine lower เป็น jump ตรง ๆ แล้ว)
 
 ### count loop
 
@@ -585,9 +584,8 @@ loop 3 times:
 
 รูปแบบเต็มคือ `loop count < N:` ซึ่งรับ expression แทนจำนวนครั้งก็ได้
 
-`> Runtime: native ❌ · Python IR ⚠` — Python lower เป็น loop ได้ แต่ตัวแปร
-`count` ยังไม่ถูกผูกเข้า scope ของ body (`undefined name: count`); ใช้
-`for count in range(N):` แทนถ้าต้องอ้างค่าตัวนับ
+`> Runtime: native ✅ · Python IR ✅` — ทั้ง `loop N times:` และ `loop count < N:`
+ผูกตัวแปร `count` ให้อัตโนมัติ
 
 ### older loop forms
 
@@ -1121,8 +1119,8 @@ mellowlang --engine=py` = Python IR pipeline)
 | `skill` / `fn` / `function` block alias | ❌ | ✅ |
 | `put ... into list` | ❌ | ✅ |
 | `loop <cond>:` / `loop x in list:` / `for i = a, b do` | ❌ | ✅ |
-| `loop N times:` / `loop count < N:` | ❌ | ⚠ (`count` ไม่ถูกผูก) |
-| `repeat ... until` | ❌ | ❌ |
+| `loop N times:` / `loop count < N:` | ✅ | ✅ |
+| `repeat ... until` | ✅ | ✅ |
 | `try` / `catch` / `finally` | ❌ | ❌ |
 | slice `a[1:4]` | ❌ | ❌ |
 | spread `[1, *xs]` | ❌ | ❌ |

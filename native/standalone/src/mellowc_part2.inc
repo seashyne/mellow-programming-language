@@ -103,6 +103,80 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
         c->loop_depth--;
         return 1;
     }
+    if (strcmp(text,"repeat:")==0) {
+        int loop, depth;
+        char *uline;
+        depth=c->loop_depth++;
+        c->loop_break_count[depth]=0;
+        c->loop_continue_count[depth]=0;
+        loop=(int)c->code_len;
+        (*position)++;
+        if(!compile_block(c,position,end,indent+4))return 0;
+        for(int j=0;j<c->loop_continue_count[depth];++j)
+            c->code[c->loop_continues[depth][j]].a=(int32_t)c->code_len;
+        if(*position>=end){set_error(c,"expected 'until <condition>' after repeat body");return 0;}
+        uline=(char*)trim(c->lines[*position].text);
+        strip_inline_comment(uline);
+        uline=(char*)trim(uline);
+        if(c->lines[*position].indent!=indent||!starts(uline,"until ")){
+            set_error(c,"expected 'until <condition>' after repeat body");return 0;
+        }
+        c->current_line=c->lines[*position].number;
+        if(!compile_expr(c,trim(uline+6)))return 0;
+        emit(c,MOP_JUMP_IF_FALSE,loop,0,0);
+        (*position)++;
+        for(int j=0;j<c->loop_break_count[depth];++j)
+            c->code[c->loop_breaks[depth][j]].a=(int32_t)c->code_len;
+        c->loop_depth--;
+        return 1;
+    }
+    if (starts(text,"loop ") && text[strlen(text)-1]==':') {
+        char *rest, *limit=NULL;
+        int slot, loop, jf, depth;
+        rest=(char*)trim(text+5);
+        rest[strlen(rest)-1]='\0';
+        rest=(char*)trim(rest);
+        {
+            size_t n=strlen(rest);
+            if(n>6&&strcmp(rest+n-6," times")==0){
+                rest[n-6]='\0';
+                limit=(char*)trim(rest);
+            } else if(starts(rest,"count <")){
+                limit=(char*)trim(rest+7);
+            } else if(starts(rest,"count<")){
+                limit=(char*)trim(rest+6);
+            }
+        }
+        if(!limit||!*limit){
+            set_error(c,"unsupported loop form: use 'loop N times:', 'loop count < N:', while or for");
+            return 0;
+        }
+        slot=scope_slot(c->scope,"count",5,1);
+        if(slot<0){set_error(c,"too many variables in scope");return 0;}
+        {int zero=add_const(c,mval_i64(0));emit(c,MOP_PUSH_CONST,zero,0,0);}
+        emit(c,MOP_STORE_LOCAL,slot,0,0);
+        depth=c->loop_depth++;
+        c->loop_break_count[depth]=0;
+        c->loop_continue_count[depth]=0;
+        loop=(int)c->code_len;
+        emit(c,MOP_LOAD_LOCAL,slot,0,0);
+        if(!compile_expr(c,limit))return 0;
+        emit(c,MOP_COMPARE,MCMP_LT,0,0);
+        jf=emit(c,MOP_JUMP_IF_FALSE,0,0,0);
+        (*position)++;
+        if(!compile_block(c,position,end,indent+4))return 0;
+        for(int j=0;j<c->loop_continue_count[depth];++j)
+            c->code[c->loop_continues[depth][j]].a=(int32_t)c->code_len;
+        emit(c,MOP_LOAD_LOCAL,slot,0,0);
+        {int one=add_const(c,mval_i64(1));emit(c,MOP_PUSH_CONST,one,0,0);}
+        emit(c,MOP_ADD,0,0,0);emit(c,MOP_STORE_LOCAL,slot,0,0);
+        emit(c,MOP_JUMP,loop,0,0);
+        c->code[jf].a=(int32_t)c->code_len;
+        for(int j=0;j<c->loop_break_count[depth];++j)
+            c->code[c->loop_breaks[depth][j]].a=(int32_t)c->code_len;
+        c->loop_depth--;
+        return 1;
+    }
     if (starts(text,"for ") && text[strlen(text)-1]==':')
         return compile_for_statement(c, position, end, indent, text);
     if (starts(text,"break")) {

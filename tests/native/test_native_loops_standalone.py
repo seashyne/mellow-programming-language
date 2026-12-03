@@ -109,6 +109,31 @@ PARITY_CASES = {
         print("back\\\\slash")
     """,
     "tab_indentation": "def f():\n\tlet a = 1\n\treturn a\nprint(f())\n",
+    "repeat_until": """
+        let attempts = 0
+        repeat:
+            attempts = attempts + 1
+        until attempts >= 3
+        print(attempts)
+    """,
+    "count_loop_times": """
+        loop 3 times:
+            print(count)
+    """,
+    "count_loop_continue_break": """
+        loop 5 times:
+            if count == 2:
+                continue
+            if count == 4:
+                break
+            print(count)
+    """,
+    "range_continue": """
+        for i in range(5):
+            if i == 2:
+                continue
+            print(i)
+    """,
 }
 
 
