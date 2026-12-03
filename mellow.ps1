@@ -5,5 +5,5 @@ if (Test-Path -LiteralPath $mellowExe) {
     exit $LASTEXITCODE
 }
 Write-Error "Mellow native executable not found: $mellowExe"
-Write-Error "Build it with: cmake --build build\standalone-bench-release --config Release"
+Write-Error "Build it with: scripts/build-native.sh --out bin/mellow"
 exit 1
