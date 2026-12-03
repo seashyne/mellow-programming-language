@@ -11,18 +11,20 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
         if (import_result < 0) return 0;
         if (import_result > 0) { (*position)++; return 1; }
     }
-    if (starts(text,"def ") || starts(text,"export def ")) {
+    if (starts(text,"def ") || starts(text,"export def ") || starts(text,"skill ") ||
+        starts(text,"fn ") || starts(text,"function ")) {
         Function *fn=NULL; int i;
         for(i=0;i<c->func_count;++i)if(c->funcs[i].line_start==*position){fn=&c->funcs[i];break;}
         *position=fn?fn->line_end:*position+1;
         return 1;
     }
-    if (starts(text,"if ") && text[strlen(text)-1]==':') {
+    if ((starts(text,"if ")||starts(text,"check ")) && text[strlen(text)-1]==':') {
         int jump_false;
         int end_jumps[32];
         int end_count=0;
+        int check_form=starts(text,"check ");
         text[strlen(text)-1]='\0';
-        if(!compile_expr(c,text+3))return 0;
+        if(!compile_expr(c,text+(check_form?6:3)))return 0;
         jump_false=emit(c,MOP_JUMP_IF_FALSE,0,0,0);
         (*position)++;
         if(!compile_block(c,position,end,indent+4))return 0;
@@ -30,7 +32,7 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
             char *next=(char*)trim(c->lines[*position].text);
             strip_inline_comment(next);
             next=(char*)trim(next);
-            if(starts(next,"elif ") && next[strlen(next)-1]==':'){
+            if((starts(next,"elif ")||starts(next,"also ")) && next[strlen(next)-1]==':'){
                 if(end_count<32)end_jumps[end_count++]=emit(c,MOP_JUMP,0,0,0);
                 c->code[jump_false].a=(int32_t)c->code_len;
                 next[strlen(next)-1]='\0';
@@ -62,6 +64,43 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
         if(!compile_expr(c,trim(text+5)))return 0;
         emit(c,MOP_SYSCALL,1,1,0);
         (*position)++;return 1;
+    }
+    if (starts(text,"put ")) {
+        const char *p=text+4;
+        const char *into=NULL;
+        int quote=0, depth=0;
+        for(;*p;++p){
+            if(quote){
+                if(*p=='\\'&&p[1]){p++;continue;}
+                if(*p==quote)quote=0;
+                continue;
+            }
+            if(*p=='"'||*p=='\''){quote=*p;continue;}
+            if(*p=='('||*p=='['||*p=='{'){depth++;continue;}
+            if(*p==')'||*p==']'||*p=='}'){if(depth>0)depth--;continue;}
+            if(depth==0&&strncmp(p," into ",6)==0){into=p;break;}
+        }
+        if(into){
+            char expr[512];
+            char name[128];
+            const char *ns=into+6;
+            size_t elen=(size_t)(into-(text+4)), nlen=strlen(ns);
+            int slot;
+            while(elen&&isspace((unsigned char)text[4+elen-1]))elen--;
+            while(nlen&&isspace((unsigned char)ns[nlen-1]))nlen--;
+            if(!elen||elen>=sizeof(expr)){set_error(c,"put requires a value before 'into'");return 0;}
+            if(!nlen||nlen>=sizeof(name)){set_error(c,"put requires a list name after 'into'");return 0;}
+            memcpy(expr,text+4,elen);expr[elen]='\0';
+            memcpy(name,ns,nlen);name[nlen]='\0';
+            slot=scope_find(c->scope,name,nlen);
+            if(slot<0)slot=scope_find(&c->globals,name,nlen);
+            if(slot<0){set_error(c,"unknown list in put");return 0;}
+            emit(c,MOP_LOAD_LOCAL,slot,0,0);
+            if(!compile_expr(c,expr))return 0;
+            emit(c,MOP_SYSCALL,220,2,1);
+            emit(c,MOP_STORE_LOCAL,slot,0,0);
+            (*position)++;return 1;
+        }
     }
     if (starts(text,"while ") && text[strlen(text)-1]==':') {
         int loop, jf, depth, fast_loop;

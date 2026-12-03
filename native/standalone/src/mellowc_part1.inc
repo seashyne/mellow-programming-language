@@ -249,7 +249,8 @@ static int split_lines_add(Compiler *c, char *line, int indent, int number) {
     char *s = line + indent;
     char *body = NULL;
     char *col = NULL;
-    if (starts(s, "def ") || starts(s, "export def ")) {
+    if (starts(s, "def ") || starts(s, "export def ") || starts(s, "skill ") ||
+        starts(s, "fn ") || starts(s, "function ")) {
         char *rp = strrchr(s, ')');
         if (rp) {
             char *c1 = strchr(rp, ':');

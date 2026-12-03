@@ -110,8 +110,14 @@ static int scan_functions(Compiler *c) {
     for(i=0;i<c->line_count;++i){
         char *text=(char*)trim(c->lines[i].text);
         int is_exp=starts(text,"export def ");
-        if(c->lines[i].indent==0&&(starts(text,"def ")||is_exp)){
-            char *def_start=is_exp?text+11:text+4;
+        int kwlen=0;
+        if(is_exp)kwlen=11;
+        else if(starts(text,"def "))kwlen=4;
+        else if(starts(text,"skill "))kwlen=6;
+        else if(starts(text,"fn "))kwlen=3;
+        else if(starts(text,"function "))kwlen=9;
+        if(c->lines[i].indent==0&&kwlen){
+            char *def_start=text+kwlen;
             Function *fn;
             char *lp=strchr(def_start,'('),*rp=strrchr(def_start,')'),*cursor;
             int j=i+1;

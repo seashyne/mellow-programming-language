@@ -511,6 +511,8 @@ else:
 ค่าที่ใช้เป็น condition จะถูกประเมินตาม truthiness ของ runtime ควรใช้ boolean
 expression โดยตรงเพื่อให้โค้ดชัดเจน
 
+`> Runtime: native ✅ · Python IR ✅` (`check`/`also` เป็น alias ของ `if`/`elif`)
+
 ## 11. Loop
 
 ### for-in
@@ -684,7 +686,7 @@ skill add(a, b):
 
 `skill`, `fn` และ `function` เป็น alias ของ `def` เมื่อใช้ประกาศ function แบบ block
 
-`> Runtime: native ❌ · Python IR ✅`
+`> Runtime: native ✅ · Python IR ✅`
 
 ## 13. List ขั้นสูง
 
@@ -740,7 +742,7 @@ print(values)
 `put value into list_name` เป็น statement แบบเก่าสำหรับเพิ่มสมาชิก
 โค้ดใหม่สามารถใช้ `list_push(values, 3)` ได้
 
-`> Runtime: native ❌ · Python IR ✅`
+`> Runtime: native ✅ · Python IR ✅` (native compile เป็น `list.push` syscall 220)
 
 ## 14. Error handling
 
@@ -1115,9 +1117,9 @@ mellowlang --engine=py` = Python IR pipeline)
 | `while`, `for ... in range(...)`, `break`, `continue` | ✅ | ✅ |
 | list/map literal, index, `f-string` | ✅ | ✅ |
 | parallel assign `let x, y = 1, 2` | ❌ | ✅ |
-| `check` / `also` alias | ❌ | ✅ |
-| `skill` / `fn` / `function` block alias | ❌ | ✅ |
-| `put ... into list` | ❌ | ✅ |
+| `check` / `also` alias | ✅ | ✅ |
+| `skill` / `fn` / `function` block alias | ✅ | ✅ |
+| `put ... into list` | ✅ | ✅ |
 | `loop <cond>:` / `loop x in list:` / `for i = a, b do` | ❌ | ✅ |
 | `loop N times:` / `loop count < N:` | ✅ | ✅ |
 | `repeat ... until` | ✅ | ✅ |
