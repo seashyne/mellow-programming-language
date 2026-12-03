@@ -161,6 +161,12 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
         }
         if(n==0||n>=sizeof(name)){set_error(c,"invalid assignment target");return 0;}
         snprintf(name,sizeof(name),"%.*s",(int)n,text);
+        if(!op){
+            int indexed=0;
+            if(!try_compile_indexed_assign(c,name,trim(text+assign+1),&indexed))return 0;
+            if(indexed){(*position)++;return 1;}
+        }
+        if(!strip_var_type_hint(c,name))return 0;
         expr=trim(text+assign+1);
         if(op){
             snprintf(desugared,sizeof(desugared),"%s %c (%s)",name,op,expr);

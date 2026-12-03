@@ -144,8 +144,19 @@ static int scan_functions(Compiler *c) {
                 }
                 cursor=comma&&comma<rp?comma+1:rp;
             }
-            char *ret_colon=strchr(rp,':');
-            if(ret_colon){
+            char *arrow = strstr(rp, "->");
+            char *ret_colon = strchr(rp, ':');
+            if(arrow && (!ret_colon || arrow < ret_colon)){
+                char *rstart = arrow + 2;
+                while(*rstart && isspace((unsigned char)*rstart)) rstart++;
+                char *rend = ret_colon ? ret_colon : rstart + strlen(rstart);
+                while(rend > rstart && isspace((unsigned char)rend[-1])) rend--;
+                if(rend > rstart){
+                    snprintf(fn->ret_type, sizeof(fn->ret_type), "%.*s", (int)(rend - rstart), rstart);
+                }else{
+                    strcpy(fn->ret_type, "void");
+                }
+            }else if(ret_colon){
                 char *rstart=ret_colon+1;
                 while(*rstart&&isspace((unsigned char)*rstart))rstart++;
                 char *rend=strchr(rstart,':');

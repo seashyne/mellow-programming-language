@@ -83,9 +83,10 @@ The frozen 2.9 patch gate remains available for historical conformance:
 .\scripts\test-v294-stability.ps1
 ```
 
-## Current Release 3.0.0
+## Current Release 3.1.0
 
-- Release manifest: `spec/mellow-3.0.0-stability.json`
+- Release manifest: `spec/mellow-3.1.0-stability.json`
+- Previous stability manifest: `spec/mellow-3.0.0-stability.json`
 - Core docs index: `docs/CORE_DOCS.md`
 - Experimental docs index: `docs/experimental/README.md`
 

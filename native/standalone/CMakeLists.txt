@@ -7,6 +7,7 @@ set(CMAKE_C_EXTENSIONS OFF)
 
 option(MELLOW_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(MELLOW_BUILD_FUZZER "Build the libFuzzer compiler/runtime target" OFF)
+option(MELLOW_ENABLE_CRANELIFT "Link Cranelift native JIT/AOT backend (native/cranelift)" OFF)
 
 if(MELLOW_ENABLE_SANITIZERS)
   if(MSVC)
@@ -50,6 +51,7 @@ add_library(mellowrt_core STATIC
   src/mellow_runtime.c
   src/mellow_aot.c
   src/mellow_export.c
+  src/mellow_cl_rt.c
   src/mellowc.c
   src/mellowc_lexer.c
   src/mellowc_modules.c
@@ -76,6 +78,16 @@ elseif(NOT CMAKE_CROSSCOMPILING)
   if(CURL_FOUND)
     target_compile_definitions(mellowrt_core PRIVATE MELLOW_HAVE_LIBCURL=1)
     target_link_libraries(mellowrt_core PUBLIC CURL::libcurl)
+  endif()
+endif()
+
+if(MELLOW_ENABLE_CRANELIFT)
+  set(MELLOW_CRANELIFT_LIB "${CMAKE_CURRENT_SOURCE_DIR}/../cranelift/target/release/libmellow_cranelift.a")
+  if(EXISTS "${MELLOW_CRANELIFT_LIB}")
+    target_compile_definitions(mellowrt_core PUBLIC MELLOW_HAVE_CRANELIFT=1)
+    target_link_libraries(mellowrt_core PUBLIC "${MELLOW_CRANELIFT_LIB}" pthread dl)
+  else()
+    message(FATAL_ERROR "MELLOW_ENABLE_CRANELIFT=ON but ${MELLOW_CRANELIFT_LIB} not found. Run cargo build --release --manifest-path native/cranelift/Cargo.toml")
   endif()
 endif()
 

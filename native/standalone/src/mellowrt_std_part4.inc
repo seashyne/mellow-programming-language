@@ -269,6 +269,7 @@ static int std_list_syscall(MellowRuntimeContext *ctx, int id, const MValue *arg
     case 224: return std_list_remove_syscall(args, argc, out);
     case 225: return std_list_has_syscall(args, argc, out);
     case 226: return std_list_sort_syscall(args, argc, out, 0);
+    case 227: return std_list_set_syscall(args, argc, out);
     case 229: return std_list_find_syscall(args, argc, out);
     case 230: return std_list_slice_syscall(args, argc, out);
     case 231: return std_list_reverse_syscall(args, argc, out);

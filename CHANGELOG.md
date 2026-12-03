@@ -1,5 +1,29 @@
 # Changelog
 
+## 3.1.0 - 2026-12-03
+
+### Added
+- Modular **Cranelift (`0.138`) Native Machine-Code Backend** under `native/cranelift/`
+  (`ffi.rs`, `types.rs`, `decode.rs`, `infer.rs`, `codegen/{mod,runtime,ops,lists,syscalls}.rs`, `lib.rs`):
+  - **In-memory native JIT** (`mellow run --jit <file>`, `mellow jit <file>`, `--jit-strict`)
+    that compiles Mellow bytecode directly to native x86_64 machine code with seamless VM fallback.
+  - **Zero-C-compiler Native AOT** (`mellow build <file> -o <out>`, `--aot-strict`, `--vm`)
+    that emits native ELF object files directly from Cranelift and links via `/usr/bin/ld` + `mellow_cl_rt.o`
+    into ~17 KB standalone Linux executables.
+  - **Whole-program fixed-point static type inference** (`i64`, `f64`, `bool`, `str`, unboxed `I64List`/`F64List`)
+    with `CallConv::Fast` native function calls and inline bounds-checked list indexing/mutation.
+- Optional Python/Rust-style type annotations (`let x: int = 0`, `def fib(n: int) -> int:`)
+  and indexed list mutation (`arr[i] = val` / `list.set` syscall `227`) in both the C VM and Cranelift backend.
+- One-command Linux Cranelift build & install script: `scripts/build-cranelift-linux.sh`.
+- Head-to-head benchmark suite vs `rustc --edition 2021 -O` under `benchmarks/cranelift_vs_rust/`
+  (1M prime sieve: 9.8 ms vs Rust 9.9 ms [0.98x], Mandelbrot 800x800: 34.1 ms vs 28.1 ms [1.21x],
+  100M serialized modulo chain: 445.2 ms vs 336.0 ms [1.32x], 16.7 KB AOT ELF vs 4,388 KB Rust binary).
+- Native Cranelift parity and fallback regression tests in `tests/native/test_cranelift_native.py`.
+
+### Fixed
+- `mellow build` on Linux/POSIX now resolves native ELF runner stubs (`stub_x86_64`, `mellow-stub-runner`, `stub_runner`)
+  and omits the `.exe` default output suffix instead of bundling Windows PE stubs.
+
 ## 3.0.0 - 2026-11-15
 
 ### Added

@@ -154,7 +154,7 @@ static void free_run_result(MRunResult *result)
 /* ── entry point ─────────────────────────────────────────────────────────── */
 static void usage(const char *argv0){
     printf(
-        "Mellow Programming Language 3.0.0 (Full Native C)\n"
+        "Mellow Programming Language 3.1.0 (Full Native C)\n"
         "\n"
         "Common:\n"
         "  %s run <file>             Run a .mellow script\n"
@@ -181,7 +181,7 @@ static void usage(const char *argv0){
 
 static void native_doctor(const char *argv0){
     MRuntimePlatform platform=mellow_runtime_platform();
-    printf("MellowLang 3.0.0 (Full Native C)\n\n");
+    printf("MellowLang 3.1.0 (Full Native C)\n\n");
     printf("Environment\n");
     printf("  Executable    : %s\n",argv0);
     printf("  Runtime       : mellow-c standalone\n");
@@ -194,6 +194,10 @@ static void native_doctor(const char *argv0){
     printf("  [OK] native_cli: standalone C launcher is running\n");
     printf("  [OK] native_compiler: .mellow source compiler is built in\n");
     printf("  [OK] native_runtime: bytecode VM and native built-ins are built in\n");
+#ifdef MELLOW_HAVE_CRANELIFT
+    printf("  [OK] cranelift_jit: in-memory native machine-code JIT is built in (--jit)\n");
+    printf("  [OK] cranelift_aot: native machine-code AOT compiler is built in (mellow build)\n");
+#endif
     printf("  [OK] python_free: this command did not require Python\n");
 }
 

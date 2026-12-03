@@ -9,6 +9,9 @@
 #include "mellowrt_server.h"
 #include "mellow_aot.h"
 #include "mellow_export.h"
+#ifdef MELLOW_HAVE_CRANELIFT
+#include "mellow_cranelift.h"
+#endif
 
 #include <stdio.h>
 #include <stdlib.h>

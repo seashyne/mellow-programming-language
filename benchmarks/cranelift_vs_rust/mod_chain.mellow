@@ -1,0 +1,5 @@
+# Serialized modulo chain (100M iterations, loop-carried dependency)
+let total: int = 0
+for i in range(0, 100000000):
+    total = (total + i) % 1000000007
+print(total)

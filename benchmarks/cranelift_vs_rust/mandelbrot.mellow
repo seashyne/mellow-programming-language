@@ -1,0 +1,20 @@
+# Mandelbrot set (800x800, 64 iterations) — floating-point compute
+def mandelbrot(w: int, h: int, max_iter: int) -> int:
+    let inside: int = 0
+    for py in range(0, h):
+        let y0: float = (py / h) * 2.0 - 1.0
+        for px in range(0, w):
+            let x0: float = (px / w) * 3.5 - 2.5
+            let x: float = 0.0
+            let y: float = 0.0
+            let it: int = 0
+            while x * x + y * y <= 4.0 and it < max_iter:
+                let xt: float = x * x - y * y + x0
+                y = 2.0 * x * y + y0
+                x = xt
+                it = it + 1
+            if it == max_iter:
+                inside = inside + 1
+    return inside
+
+print(mandelbrot(800, 800, 64))

@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "language": "Mellow Programming Language",
+  "version": "3.1.0",
+  "profile": "core",
+  "status": "released",
+  "goal": "Cranelift native machine-code JIT and AOT backend with whole-program type inference, optional type annotations, indexed list mutation, and Linux ELF native builds without requiring a C compiler",
+  "baseline": {
+    "version": "3.0",
+    "manifest": "spec/mellow-3.0-stability.json",
+    "normative_document": "docs/LANGUAGE_SPEC_3_0.md"
+  },
+  "entrypoint": "SPEC.md",
+  "stable_core": "docs/STABLE_CORE.md",
+  "experimental_index": "docs/experimental/README.md",
+  "previous_patch": "spec/mellow-3.0.0-stability.json",
+  "v3_track": "spec/mellow-3.0-stability.json",
+  "required_gates": [
+    "tests/core",
+    "tests/language",
+    "tests/native",
+    "native-safety",
+    "native-fuzzer",
+    "package-registry-smoke",
+    "native-arm64-ci",
+    "release-gate",
+    "native-core-parity-or-documented-partial",
+    "native-memory-safety-and-fuzzing"
+  ],
+  "new_in_3_1_0": [
+    "Modular Cranelift (0.138) native machine-code JIT (`mellow run --jit` / `mellow jit`) and AOT (`mellow build`) backend under `native/cranelift/` with zero C compiler required at runtime or build time",
+    "Whole-program fixed-point type inference (`i64`, `f64`, `bool`, `str`, unboxed `I64List`/`F64List`) so untyped Mellow scripts compile to native registers and direct `CallConv::Fast` calls",
+    "Optional Python/Rust-style type annotations (`let x: int = 0`, `def fib(n: int) -> int:`) and indexed list assignment (`arr[i] = val` / `list.set` syscall 227) in both the C VM and Cranelift backend",
+    "Fixed Linux ELF `mellow build` output naming and stub discovery (`stub_x86_64` / `mellow-stub-runner`), with direct `/usr/bin/ld` linking producing ~17 KB native ELF executables and graceful VM-stub fallback for dynamic scripts",
+    "Verified head-to-head benchmarks against `rustc --edition 2021 -O` in `benchmarks/cranelift_vs_rust/` (0.98x on 1M prime sieve, 1.21x on Mandelbrot, 1.32x on 100M serialized modulo chain)"
+  ]
+}

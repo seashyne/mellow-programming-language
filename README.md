@@ -2,7 +2,7 @@
   <img src="docs/assets/mellow-logo.png" alt="Mellow logo" width="96">
 </p>
 
-# Mellow Programming Language 3.0.0
+# Mellow Programming Language 3.1.0
 
 Mellow Programming Language, also known as MellowLang, is a sandbox scripting language focused on games, tools, and AI behavior experiments.
 
@@ -303,13 +303,13 @@ or the native pytest gate in native-only mode.
 
 ## Release Process
 
-Mellow 3.0.0 uses a native-first release pipeline. Pushing a tag named `v*`
+Mellow 3.1.0 uses a native-first release pipeline. Pushing a tag named `v*`
 starts `.github/workflows/release.yml`, builds standalone C CLI artifacts for
 Windows, Linux, and macOS, and packages the editor/npm delivery artifacts.
 
 ```bash
-git tag v3.0.0
-git push origin v3.0.0
+git tag v3.1.0
+git push origin v3.1.0
 ```
 
 Expected release assets:
@@ -324,6 +324,7 @@ Expected release assets:
 - Stable core definition: `docs/STABLE_CORE.md`
 - Core docs index: `docs/CORE_DOCS.md`
 - Experimental docs: `docs/experimental/README.md`
+- 3.1.0 stability manifest: `spec/mellow-3.1.0-stability.json`
 - 3.0.0 stability manifest: `spec/mellow-3.0.0-stability.json`
 - 2.9.x stability gates: `scripts/test-v294-stability.ps1`
 - Release checklist: `docs/RELEASE_CHECKLIST.md`

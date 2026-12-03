@@ -226,15 +226,30 @@ int mellow_serialize_mlvi(const MNativeProgram *prog, uint8_t **out_buf, size_t 
 }
 
 /* ── Find Runner Stub ────────────────────────────────────────────────────── */
+#include "mellow_aot_link.inc"
+
 static int find_stub_path(const char *target, char *out_path, size_t cap) {
-    const char *stub_name = (!strcmp(target, "arm64") || !strcmp(target, "aarch64"))
-        ? "stub_arm64.exe" : "stub_x86_64.exe";
+#ifdef _WIN32
+    const char *stub_names[] = {
+        (!strcmp(target, "arm64") || !strcmp(target, "aarch64")) ? "stub_arm64.exe" : "stub_x86_64.exe",
+        NULL
+    };
+#else
+    const char *stub_names[] = {
+        (!strcmp(target, "arm64") || !strcmp(target, "aarch64")) ? "stub_arm64" : "stub_x86_64",
+        "mellow-stub-runner",
+        "stub_runner",
+        NULL
+    };
+#endif
 
     const char *env_stubs = getenv("MELLOW_STUBS_DIR");
     if (env_stubs && env_stubs[0]) {
-        snprintf(out_path, cap, "%s/%s", env_stubs, stub_name);
-        FILE *f = fopen(out_path, "rb");
-        if (f) { fclose(f); return 1; }
+        for (int n = 0; stub_names[n]; ++n) {
+            snprintf(out_path, cap, "%s/%s", env_stubs, stub_names[n]);
+            FILE *f = fopen(out_path, "rb");
+            if (f) { fclose(f); return 1; }
+        }
     }
 
     char exe_dir[1024] = {0};
@@ -242,6 +257,7 @@ static int find_stub_path(const char *target, char *out_path, size_t cap) {
 
     if (exe_dir[0]) {
         const char *rel_paths[] = {
+            ".",
             "../share/mellow/stubs",
             "share/mellow/stubs",
             "../../share/mellow/stubs",
@@ -249,15 +265,22 @@ static int find_stub_path(const char *target, char *out_path, size_t cap) {
             NULL
         };
         for (int i = 0; rel_paths[i]; ++i) {
-            snprintf(out_path, cap, "%s/%s/%s", exe_dir, rel_paths[i], stub_name);
+            for (int n = 0; stub_names[n]; ++n) {
+                snprintf(out_path, cap, "%s/%s/%s", exe_dir, rel_paths[i], stub_names[n]);
+                FILE *f = fopen(out_path, "rb");
+                if (f) { fclose(f); return 1; }
+            }
+        }
+    }
+
+    const char *local_dirs[] = { "share/mellow/stubs", "bin", NULL };
+    for (int i = 0; local_dirs[i]; ++i) {
+        for (int n = 0; stub_names[n]; ++n) {
+            snprintf(out_path, cap, "%s/%s", local_dirs[i], stub_names[n]);
             FILE *f = fopen(out_path, "rb");
             if (f) { fclose(f); return 1; }
         }
     }
-
-    snprintf(out_path, cap, "share/mellow/stubs/%s", stub_name);
-    FILE *f = fopen(out_path, "rb");
-    if (f) { fclose(f); return 1; }
 
     return 0;
 }
@@ -268,6 +291,8 @@ int mellow_build_cli(int argc, char **argv) {
     char out_path_buf[1024] = {0};
     const char *out_path = NULL;
     const char *target = "x86_64";
+    int force_vm = 0;
+    int aot_strict = 0;
 
     for (int i = 2; i < argc; ++i) {
         if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h")) {
@@ -275,10 +300,16 @@ int mellow_build_cli(int argc, char **argv) {
                    "Usage:\n"
                    "  mellow build <source.mellow> [options]\n\n"
                    "Options:\n"
-                   "  -o <path>          Output executable path (default: <name>.exe)\n"
+                   "  -o <path>          Output executable path\n"
                    "  --target <arch>    Target architecture: x86_64 (default), arm64\n"
+                   "  --vm               Bundle bytecode with VM stub instead of Cranelift native AOT\n"
+                   "  --aot-strict       Fail if Cranelift native AOT cannot compile the script\n"
                    "  -h, --help         Show this help\n");
             return 0;
+        } else if (!strcmp(argv[i], "--vm")) {
+            force_vm = 1;
+        } else if (!strcmp(argv[i], "--aot-strict")) {
+            aot_strict = 1;
         } else if (!strcmp(argv[i], "-o") && i + 1 < argc) {
             out_path = argv[++i];
         } else if (!strncmp(argv[i], "-o=", 3)) {
@@ -316,11 +347,19 @@ int mellow_build_cli(int argc, char **argv) {
     if (!out_path) {
         strncpy(out_path_buf, input_path, sizeof(out_path_buf) - 5);
         char *dot = strrchr(out_path_buf, '.');
+#ifdef _WIN32
         if (dot && (!strcmp(dot, ".mellow") || !strcmp(dot, ".mel"))) {
             strcpy(dot, ".exe");
         } else {
             strcat(out_path_buf, ".exe");
         }
+#else
+        if (dot && (!strcmp(dot, ".mellow") || !strcmp(dot, ".mel"))) {
+            *dot = '\0';
+        } else {
+            strcat(out_path_buf, ".out");
+        }
+#endif
         out_path = out_path_buf;
     }
 
@@ -339,6 +378,23 @@ int mellow_build_cli(int argc, char **argv) {
         fprintf(stderr, "%s\n", compile_err[0] ? compile_err : "<unknown>:1:1: compile error");
         return 1;
     }
+
+#ifdef MELLOW_HAVE_CRANELIFT
+    if (!force_vm) {
+        char aot_reason[512] = {0};
+        int aot_rc = try_cranelift_aot_build(&prog, out_path, aot_strict, aot_reason, sizeof(aot_reason));
+        if (aot_rc > 0) {
+            mellow_native_program_free(&prog);
+            return 0;
+        }
+        if (aot_rc < 0) {
+            mellow_native_program_free(&prog);
+            fprintf(stderr, "error: native Cranelift AOT build failed: %s\n",
+                    aot_reason[0] ? aot_reason : "unknown error");
+            return 1;
+        }
+    }
+#endif
 
     /* Serialize MLVI bytecode */
     uint8_t *mlvi_data = NULL;

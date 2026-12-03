@@ -1,5 +1,7 @@
 int main(int argc, char **argv){
     int check_only=0;
+    int use_jit=0;
+    int jit_strict=0;
     int path_index=1;
     MellowRuntimeContext ctx;
     memset(&ctx,0,sizeof(ctx));
@@ -11,6 +13,15 @@ int main(int argc, char **argv){
     {
         int i, out=1;
         for(i=1;i<argc;++i){
+            if(!strcmp(argv[i],"--jit")){
+                use_jit=1;
+                continue;
+            }
+            if(!strcmp(argv[i],"--jit-strict")){
+                use_jit=1;
+                jit_strict=1;
+                continue;
+            }
             if(!strcmp(argv[i],"--seed")&&i+1<argc){
                 ctx.rng_seed=(int64_t)strtoll(argv[++i],NULL,10);
                 ctx.rng_seed_set=1;
@@ -83,7 +94,7 @@ int main(int argc, char **argv){
         return 0;
     }
     if(!strcmp(argv[1],"--version")||!strcmp(argv[1],"-V")||!strcmp(argv[1],"version")){
-        puts("Mellow Programming Language 3.0.0 (Full Native C)");
+        puts("Mellow Programming Language 3.1.0 (Full Native C)");
         return 0;
     }
     if(!strcmp(argv[1],"build")){
@@ -127,6 +138,10 @@ int main(int argc, char **argv){
     } else if(!strcmp(argv[1],"run")||!strcmp(argv[1],"r")){
         if(argc<3){usage(argv[0]);return 1;}
         path_index=2;
+    } else if(!strcmp(argv[1],"jit")){
+        if(argc<3){usage(argv[0]);return 1;}
+        use_jit=1;
+        path_index=2;
     }
     {
         const char *path=argv[path_index];
@@ -148,6 +163,21 @@ int main(int argc, char **argv){
                 mellow_native_program_free(&native);
                 return 0;
             }
+#ifdef MELLOW_HAVE_CRANELIFT
+            if(use_jit){
+                char jit_err[512]={0};
+                int jrc=mellow_cranelift_jit_run(&native,jit_err,sizeof(jit_err));
+                if(jrc>0){
+                    mellow_native_program_free(&native);
+                    return 0;
+                }
+                if(jrc<0 || jit_strict){
+                    fprintf(stderr,"%s: cranelift jit error: %s\n",path,jit_err[0]?jit_err:"unsupported");
+                    mellow_native_program_free(&native);
+                    return 1;
+                }
+            }
+#endif
             prog=(MProgram){native.code,native.code_len,native.consts,native.const_len,native.spans,native.span_len,native.source_name};
             mvm_init(&vm);ctx.vm=&vm;vm.syscall.fn=mellowrt_default_syscall;vm.syscall.user=&ctx;memset(&rr,0,sizeof(rr));
             if(!mvm_run(&vm,&prog,&rr)||rr.failed){

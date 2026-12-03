@@ -1,0 +1,22 @@
+# Sieve of Eratosthenes up to 1,000,000
+def count_primes(limit: int) -> int:
+    let flags = []
+    for i in range(0, limit + 1):
+        flags = list.push(flags, 1)
+    flags[0] = 0
+    flags[1] = 0
+    let p: int = 2
+    while p * p <= limit:
+        if flags[p] == 1:
+            let m: int = p * p
+            while m <= limit:
+                flags[m] = 0
+                m = m + p
+        p = p + 1
+    let count: int = 0
+    for i in range(2, limit + 1):
+        if flags[i] == 1:
+            count = count + 1
+    return count
+
+print(count_primes(1000000))

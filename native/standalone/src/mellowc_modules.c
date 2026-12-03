@@ -103,7 +103,7 @@ static int builtin_id(const char *name, size_t len) {
         {"string.tostr",217},
         {"list.push",220},{"list.pop",221},{"list.len",222},
         {"list.insert",223},{"list.remove",224},{"list.has",225},
-        {"list.sort",226},{"list.find",229},{"list.slice",230},
+        {"list.sort",226},{"list.set",227},{"list.find",229},{"list.slice",230},
         {"list.reverse",231},{"list.count",233},{"list.enumerate",234},
         {"list.zip",235},{"list.sorted",236},{"list.reversed",237},
         {"list.any",238},{"list.all",239},

@@ -67,3 +67,5 @@ benchmarks/reports/standard/
 .agents/
 mellow_fixture_saves/
 *.pdb
+native/cranelift/target/
+share/mellow/mellow_cl_rt.o

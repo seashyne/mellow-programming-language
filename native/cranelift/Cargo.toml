@@ -1,0 +1,22 @@
+[package]
+name = "mellow_cranelift"
+version = "3.1.0"
+edition = "2021"
+description = "Cranelift native machine-code JIT and AOT backend for MellowLang"
+
+[lib]
+name = "mellow_cranelift"
+crate-type = ["staticlib"]
+
+[dependencies]
+cranelift-codegen = "0.138.0"
+cranelift-frontend = "0.138.0"
+cranelift-module = "0.138.0"
+cranelift-object = "0.138.0"
+cranelift-jit = "0.138.0"
+cranelift-native = "0.138.0"
+target-lexicon = "0.13.6"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
