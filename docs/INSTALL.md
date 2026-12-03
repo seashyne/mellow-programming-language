@@ -1,34 +1,117 @@
 # Installing MellowLang 3.1.0
 
-Mellow 3.1.0 ships one runtime: the standalone native `mellow` executable. It
-runs, checks, builds, packages and debugs `.mellow` files with no Python on the
-machine at all.
+Mellow 3.1.0 ships one runtime: the standalone native `mellow` executable. A
+fresh clone or a `git archive` export builds it with a single C compiler — no
+CMake, no Python, no package manager.
 
-Build it with `scripts/build-native.sh`, or run `./install.sh`, which installs
-to `<prefix>/bin/mellow`.
+Everything below is verified from a clean export of the repository:
 
-## What gets installed
-
-The native install is intentionally small:
-
-```text
-mellow.exe / mellow      native C CLI
-mellowrt.exe / mellowrt  native runtime alias
+```bash
+git archive HEAD | tar -x -C mellow-src
+cd mellow-src
+scripts/build-native.sh --release --out bin/mellow
+./bin/mellow doctor
+./bin/mellow run examples/hello.mellow
 ```
 
-Supported native commands in 2.9.6:
+## Requirements
+
+| Requirement | Needed for |
+| --- | --- |
+| `cc`, `gcc` or `clang` (MSVC on Windows, or MinGW-w64) | building the CLI |
+| `git` | cloning, or `git archive` |
+| CMake 3.16+ | **optional** — only for the CMake build and the sanitizer/fuzzer targets |
+| Python 3.10+ | **optional** — only to run the pytest test harness |
+
+The compiler is the only hard requirement. `scripts/build-native.sh` compiles
+the same source list as `native/standalone/CMakeLists.txt`, so a machine with
+`gcc` and nothing else can produce a working `mellow`.
+
+## Build from a clean checkout or archive
+
+### Linux / macOS / Windows with a POSIX shell
+
+```bash
+scripts/build-native.sh --release --out bin/mellow
+```
+
+Options:
 
 ```text
-mellow help
-mellow run <file.mellow>
-mellow check <file.mellow>
-mellow doctor
-mellow status
-mellow --runtime-info
+--out PATH     output path (default build/native/mellow; .exe is added on Windows)
+--release      -O2 (default)
+--debug        -g -O0
+--sanitize     AddressSanitizer + UndefinedBehaviorSanitizer
+```
+
+On Windows run this from Git Bash (MinGW-w64 `gcc` on `PATH`). The script adds
+`-lws2_32` and names the output `mellow.exe` for you.
+
+### Windows with MSVC and CMake
+
+```powershell
+cmake -S native\standalone -B build\standalone-release -DCMAKE_BUILD_TYPE=Release
+cmake --build build\standalone-release --config Release
+New-Item -ItemType Directory -Force -Path bin | Out-Null
+Copy-Item build\standalone-release\Release\mellow.exe bin\mellow.exe -Force
+```
+
+## Install the binary on PATH
+
+### One command (Linux / macOS)
+
+`install.sh` copies `bin/mellow` when it exists and otherwise builds it, then
+installs to `<prefix>/bin/mellow` (default `~/.local/bin`):
+
+```bash
+./install.sh              # use bin/mellow, or build it
+./install.sh --build      # always build from source first
+./install.sh --prefix /opt/mellow
+./install.sh --uninstall
+```
+
+It only writes `<prefix>/bin/mellow` and, if you agree, one PATH line in your
+shell rc file.
+
+### Windows
+
+```powershell
+.\scripts\install-native.ps1
+```
+
+This builds with CMake, installs to `%LOCALAPPDATA%\MellowLang\bin\mellow.exe`,
+and puts that directory at the front of your user PATH. Use `-Prefix` for a
+custom directory, `-NoBuild` to install an existing build, `-Uninstall` to
+remove it.
+
+If you built with `scripts/build-native.sh` in Git Bash instead, the binary is
+already at `bin/mellow.exe` — add `bin\` to PATH yourself, or run it directly.
+
+### Portable use without PATH
+
+```bash
+./bin/mellow doctor
+./bin/mellow run examples/hello.mellow
+```
+
+The root wrappers `mellow.cmd` and `mellow.ps1` forward to `bin\mellow.exe`
+when it exists.
+
+### System-wide (Linux / macOS)
+
+```bash
+sudo install -m 0755 bin/mellow /usr/local/bin/mellow
+```
+
+## Verify
+
+```bash
 mellow --version
+mellow doctor
+mellow run examples/hello.mellow
 ```
 
-Expected native doctor output includes:
+`mellow doctor` must report:
 
 ```text
 Runtime       : mellow-c standalone
@@ -36,515 +119,131 @@ Python        : not required
 [OK] python_free: this command did not require Python
 ```
 
-## Windows
-
-### Fresh install from Git
-
-```powershell
-git clone https://github.com/seashyne/mellow-programming-language.git
-cd mellow-programming-language
-.\scripts\install-native.ps1
-mellow doctor
-mellow run examples\hello.mellow
-```
-
-If you downloaded a ZIP instead of using Git, extract it, open PowerShell inside
-the extracted folder, then run:
-
-```powershell
-.\scripts\install-native.ps1
-```
-
-### Recommended: one-command native install
-
-From the repository root:
-
-```powershell
-.\scripts\install-native.ps1
-```
-
-This builds the native C runtime, installs it to:
+## What the CLI does
 
 ```text
-%LOCALAPPDATA%\MellowLang\bin\mellow.exe
+mellow run <file>              run a .mellow script
+mellow build <file>            compile to a standalone executable
+mellow export <file>           export a C ABI shared library (needs zig)
+mellow check <file>            syntax/compile check without running
+mellow doctor | status         runtime status
+mellow pkg <cmd>               package manager (init/publish/install/list/...)
+mellow install <name>          install a package from the local registry
+mellow server serve <file>     run a native HTTP server from Mellow source
+mellow sm pack|inspect|unpack  SM3 asset tooling
+mellow --runtime-info          machine-readable runtime description
+mellow --version
+mellow help
 ```
 
-and moves that directory to the front of your user PATH.
+There is no `--engine` flag: `bin/mellow` is the only engine. The Python CLI
+subcommands (`lsp`, `debug`, `record`/`replay`, `fmt`, `test`, `web`, `bench`,
+`agents`, `playground`, `marketplace`, …) were removed in 3.1.0 — see
+[`LSP.md`](LSP.md) and the 3.1.0 `Removed` section in `CHANGELOG.md`.
 
-Open a new terminal and verify:
+## Use from another program
 
-```powershell
-where mellow
-mellow doctor
-```
-
-Uninstall the native CLI:
-
-```powershell
-.\scripts\install-native.ps1 -Uninstall
-```
-
-Install to a custom directory:
-
-```powershell
-.\scripts\install-native.ps1 -Prefix E:\tools\mellow\bin
-```
-
-### Manual native install from source
-
-Requirements:
-
-- Windows 10 or newer
-- CMake 3.16+
-- Visual Studio Build Tools, MSVC, clang-cl, or another C compiler supported by CMake
-
-From the repository root:
-
-```powershell
-cmake -S native\standalone -B build\standalone-release -DCMAKE_BUILD_TYPE=Release
-cmake --build build\standalone-release --config Release
-New-Item -ItemType Directory -Force -Path bin | Out-Null
-Copy-Item build\standalone-release\Release\mellow.exe bin\mellow.exe -Force
-Copy-Item build\standalone-release\Release\mellowrt.exe bin\mellowrt.exe -Force
-```
-
-Add the `bin` directory to the front of your user PATH:
-
-```powershell
-$nativeBin = "E:\software\MellowLang\bin"
-$userPath = [Environment]::GetEnvironmentVariable("Path", "User")
-$parts = @()
-if ($userPath) { $parts = $userPath -split ";" | Where-Object { $_ -and $_ -ne $nativeBin } }
-[Environment]::SetEnvironmentVariable("Path", ($nativeBin + ";" + ($parts -join ";")).TrimEnd(";"), "User")
-```
-
-Open a new terminal and verify:
-
-```powershell
-where mellow
-mellow doctor
-mellow run E:\software\MellowLang\examples\hello.mellow
-```
-
-`where mellow` should show the native executable before any Python launcher:
-
-```text
-E:\software\MellowLang\bin\mellow.exe
-```
-
-### Portable usage without PATH
-
-You can run directly from the repository:
-
-```powershell
-E:\software\MellowLang\bin\mellow.exe doctor
-E:\software\MellowLang\bin\mellow.exe run E:\software\MellowLang\examples\hello.mellow
-```
-
-The root wrappers also use the native binary when `bin\mellow.exe` exists:
-
-```powershell
-.\mellow.cmd doctor
-.\mellow.ps1 run examples\hello.mellow
-```
-
-### Remove the old Python launcher
-
-If an older Python install shadows the native CLI:
-
-```powershell
-where mellow
-python -m pip uninstall mellowlang -y
-```
-
-Then open a new terminal and run:
-
-```powershell
-where mellow
-mellow doctor
-```
-
-## Linux
-
-### Fresh install from Git
-
-```bash
-git clone https://github.com/seashyne/mellow-programming-language.git
-cd mellow-programming-language
-sh scripts/install-native.sh --add-path
-export PATH="$HOME/.local/bin:$PATH"
-mellow doctor
-mellow run examples/hello.mellow
-```
-
-If you downloaded a ZIP instead of using Git, extract it, open a shell inside
-the extracted folder, then run:
-
-```bash
-sh scripts/install-native.sh --add-path
-```
-
-### Recommended: one-command native install
-
-From the repository root:
-
-```bash
-sh scripts/install-native.sh --add-path
-```
-
-This builds the native C runtime and installs it to:
-
-```text
-~/.local/bin/mellow
-```
-
-Open a new shell or run `export PATH="$HOME/.local/bin:$PATH"`, then verify:
-
-```bash
-which mellow
-mellow doctor
-```
-
-Uninstall:
-
-```bash
-sh scripts/install-native.sh --uninstall
-```
-
-Install to a custom prefix:
-
-```bash
-sh scripts/install-native.sh --prefix /opt/mellow --add-path
-```
-
-### Manual native build from source
-
-Requirements:
-
-- glibc-based Linux distribution, Ubuntu 20.04+ recommended
-- `cmake`
-- `gcc` or `clang`
-
-Install build tools on Ubuntu/Debian:
-
-```bash
-sudo apt update
-sudo apt install -y build-essential cmake
-```
-
-Build and install to `~/.local/bin`:
-
-```bash
-cmake -S native/standalone -B build/standalone-release -DCMAKE_BUILD_TYPE=Release
-cmake --build build/standalone-release --parallel
-mkdir -p ~/.local/bin
-cp build/standalone-release/mellow ~/.local/bin/mellow
-cp build/standalone-release/mellowrt ~/.local/bin/mellowrt
-chmod +x ~/.local/bin/mellow ~/.local/bin/mellowrt
-```
-
-Make sure `~/.local/bin` is on PATH:
-
-```bash
-case ":$PATH:" in
-  *":$HOME/.local/bin:"*) ;;
-  *) echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc ;;
-esac
-```
-
-Open a new shell or run:
-
-```bash
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-Verify:
-
-```bash
-which mellow
-mellow doctor
-mellow run examples/hello.mellow
-```
-
-### System-wide Linux install
-
-For machines where you control `/usr/local/bin`:
-
-```bash
-sudo install -m 0755 build/standalone-release/mellow /usr/local/bin/mellow
-sudo install -m 0755 build/standalone-release/mellowrt /usr/local/bin/mellowrt
-mellow doctor
-```
-
-Use this for CI images, containers, and shared development boxes where the
-native CLI should be available to every user.
-
-## macOS
-
-### Fresh install from Git
-
-```bash
-git clone https://github.com/seashyne/mellow-programming-language.git
-cd mellow-programming-language
-sh scripts/install-native.sh --add-path
-export PATH="$HOME/.local/bin:$PATH"
-mellow doctor
-mellow run examples/hello.mellow
-```
-
-If you downloaded a ZIP instead of using Git, extract it, open Terminal inside
-the extracted folder, then run:
-
-```bash
-sh scripts/install-native.sh --add-path
-```
-
-### Recommended: one-command native install
-
-From the repository root:
-
-```bash
-sh scripts/install-native.sh --add-path
-```
-
-This builds the native C runtime and installs it to:
-
-```text
-~/.local/bin/mellow
-```
-
-Open a new terminal or run `export PATH="$HOME/.local/bin:$PATH"`, then verify:
-
-```bash
-which mellow
-mellow doctor
-```
-
-Uninstall:
-
-```bash
-sh scripts/install-native.sh --uninstall
-```
-
-Install to a custom prefix:
-
-```bash
-sh scripts/install-native.sh --prefix /opt/mellow --add-path
-```
-
-### Manual native build from source
-
-Requirements:
-
-- macOS 12+
-- Xcode Command Line Tools
-- CMake
-
-Install tools:
-
-```bash
-xcode-select --install
-brew install cmake
-```
-
-Build and install to `~/.local/bin`:
-
-```bash
-cmake -S native/standalone -B build/standalone-release -DCMAKE_BUILD_TYPE=Release
-cmake --build build/standalone-release --parallel
-mkdir -p ~/.local/bin
-cp build/standalone-release/mellow ~/.local/bin/mellow
-cp build/standalone-release/mellowrt ~/.local/bin/mellowrt
-chmod +x ~/.local/bin/mellow ~/.local/bin/mellowrt
-```
-
-Add the path for zsh:
-
-```bash
-case ":$PATH:" in
-  *":$HOME/.local/bin:"*) ;;
-  *) echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc ;;
-esac
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-Verify:
-
-```bash
-which mellow
-mellow doctor
-mellow run examples/hello.mellow
-```
-
-### System-wide macOS install
-
-```bash
-sudo install -m 0755 build/standalone-release/mellow /usr/local/bin/mellow
-sudo install -m 0755 build/standalone-release/mellowrt /usr/local/bin/mellowrt
-mellow doctor
-```
-
-## Recommended usage
-
-### Run scripts
-
-```bash
-mellow run hello.mellow
-```
-
-Direct invocation also works in the native CLI:
-
-```bash
-mellow hello.mellow
-```
-
-Prefer `mellow run` in docs and tutorials because it is clearer for beginners.
-
-### Check scripts in editors or CI
-
-```bash
-mellow check src/main.mellow
-```
-
-The native checker compiles the source and reports syntax/compiler errors without
-running the program.
-
-### Use from another app
-
-The simplest embedding path today is process-based:
+The stable surface is the process:
 
 ```bash
 mellow run path/to/script.mellow
 ```
 
-For host applications that want an in-process API, 2.9.6 includes the
-experimental C embedding header:
+For in-process embedding, `native/standalone/include/mellow_runtime.h` is still
+experimental — keep the `mellow` process path for production.
 
-```text
-native/standalone/include/mellow_runtime.h
-```
-
-This ABI is intentionally marked experimental. Use it for prototypes and host
-runtime experiments, but keep the standalone `mellow` process path as the stable
-deployment surface for now.
-
-### Use in CI
-
-Minimal native gate:
+## Use in CI
 
 ```bash
-mellow doctor
-mellow check tests/fixtures/full_native_core.mellow
-mellow run tests/fixtures/full_native_core.mellow
+scripts/build-native.sh --release --out bin/mellow
+bin/mellow doctor
+bin/mellow check tests/fixtures/full_native_core.mellow
+bin/mellow run tests/fixtures/full_native_core.mellow | diff - tests/fixtures/full_native_core.expected
 ```
 
-This gate does not require Python.
+No Python is involved in any of these steps.
 
-## npm install
+## Tests (optional)
 
-Mellow also provides an npm package wrapper for developers who prefer:
-
-```bash
-npm install -g mellowlang
-```
-
-The npm package is still native-first. Node.js is only used as an
-installer/wrapper; the command it runs is the standalone C `mellow` executable.
-
-From a source checkout today:
-
-```bash
-npm install -g ./packages/npm/mellowlang
-mellow doctor
-mellow run examples/hello.mellow
-```
-
-Expected output still includes:
-
-```text
-Python        : not required
-```
-
-If the npm wrapper cannot find a native executable, install CMake and a C
-compiler, then reinstall the package. You can also force a native executable
-path:
-
-```bash
-MELLOW_NATIVE_EXE=/path/to/mellow mellow doctor
-```
-
-## Tests
-
-The test harness is Python (pytest) but only drives the binary as a
-subprocess:
+The harness is pytest, but it only drives the compiled binary as a subprocess:
 
 ```bash
 python -m pip install pytest
 scripts/build-native.sh --release --out bin/mellow
 python -m pytest -q tests/native
+python -m pytest -q tests/e2e          # needs zig for the FFI/stub tiers
 ```
 
-## VS Code extension
+`tests/native/golden/` holds recorded expectations; see
+`tests/native/_golden.py` for how they were produced.
 
-The VS Code extension lives in:
+## npm wrapper (optional)
 
-```text
-vscode-extension/
+```bash
+npm install -g mellowlang
 ```
 
-Install the local VSIX:
+The npm package ships a prebuilt Windows x64 binary in `vendor/` and otherwise
+builds the runtime with CMake during `postinstall`, so CMake and a C compiler
+must be available. Point it at an existing binary if you already have one:
+
+```bash
+MELLOW_NATIVE_EXE=/path/to/mellow mellow doctor
+```
+
+## VS Code extension (optional)
 
 ```powershell
-code --install-extension E:\software\MellowLang\vscode-extension\mellowlang-2.9.6.vsix --force
+.\packaging\windows\build_vsix.bat
+code --install-extension dist\mellowlang-3.1.0.vsix --force
 ```
 
-Set `MellowLang: Executable Path` to the native CLI if auto-detection does not
-find it:
-
-```text
-E:\software\MellowLang\bin\mellow.exe
-```
+Set `MellowLang: Executable Path` to `bin\mellow.exe` if auto-detection fails.
+The extension provides syntax highlighting only; the language server was
+removed with the Python tooling (see [`LSP.md`](LSP.md)).
 
 ## Troubleshooting
 
-### `mellow doctor` still shows Python
-
-Your PATH is still finding a Python launcher first.
-
-Windows:
-
-```powershell
-where mellow
-python -m pip uninstall mellowlang -y
-```
-
-Linux/macOS:
+### `scripts/build-native.sh: Permission denied`
 
 ```bash
-which -a mellow
+chmod +x scripts/build-native.sh install.sh
+```
+
+### `error: no C compiler found`
+
+Install one and re-run:
+
+```bash
+# Debian/Ubuntu
+sudo apt install -y build-essential
+# Fedora
+sudo dnf install -y gcc
+# macOS
+xcode-select --install
+```
+
+### `mellow` still resolves to an old pip install
+
+A Python launcher left over from a pre-3.1.0 install can shadow the native
+binary:
+
+```bash
+which -a mellow            # Linux/macOS
+where mellow               # Windows
 python -m pip uninstall mellowlang -y
 ```
 
-Then move the native install directory to the front of PATH and open a new
-terminal.
+Then put the native install directory first on PATH and open a new terminal.
 
-### `mellow` is not found after editing PATH
+### Link errors about `dlopen`, `pthread` or `ws2_32`
 
-Open a new terminal. On Windows, environment variable changes are not always
-visible to already-open shells.
+Use `scripts/build-native.sh` (it links `-ldl -lpthread` on Linux/macOS and
+`-lws2_32` on MinGW) rather than calling `cc` by hand.
 
-### `--help` or old commands behave differently
+### `mellow export` fails with `sh: zig: not found`
 
-The native 2.9.6 CLI intentionally exposes the stable native surface first:
-`help`, `run`, `check`, `doctor`, `status`, `--runtime-info`, and `--version`.
-Extended commands remain Python tooling until they are migrated to C.
-
-## System requirements
-
-| Requirement | Windows | Linux | macOS |
-| --- | --- | --- | --- |
-| OS | Windows 10+ | Ubuntu 20.04+ or equivalent | macOS 12+ |
-| Build tool | Visual Studio Build Tools / MSVC / clang-cl | gcc or clang | Xcode Command Line Tools |
-| Build system | CMake 3.16+ | CMake 3.16+ | CMake 3.16+ |
-| Python | Optional tooling only | Optional tooling only | Optional tooling only |
-| Disk | about 2 MB for native binaries | about 2 MB for native binaries | about 2 MB for native binaries |
+`mellow build` needs no external toolchain: a same-architecture build on Linux
+links with `/usr/bin/ld` and produces a ~17 KB ELF. `mellow export` (C ABI
+shared library) and cross-target builds do call `zig`; install Zig and put it on
+`PATH`, or keep to `build`/`run`.
