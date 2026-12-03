@@ -22,10 +22,17 @@ scripts/build-native.sh --release --out bin/mellow
 | `git` | cloning, or `git archive` |
 | CMake 3.16+ | **optional** — only for the CMake build and the sanitizer/fuzzer targets |
 | Python 3.10+ | **optional** — only to run the pytest test harness |
+| libcurl headers | **optional** — HTTPS registry access on Linux/macOS |
 
 The compiler is the only hard requirement. `scripts/build-native.sh` compiles
 the same source list as `native/standalone/CMakeLists.txt`, so a machine with
 `gcc` and nothing else can produce a working `mellow`.
+
+Without libcurl the binary still builds and runs; only `mellow pkg install`
+against a remote HTTPS registry fails, with
+`https is unavailable in this build`. Both build paths enable it automatically
+when `curl-config` or `pkg-config libcurl` is present (Windows uses WinHTTP and
+needs nothing extra).
 
 ## Build from a clean checkout or archive
 

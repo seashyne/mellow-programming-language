@@ -40,7 +40,7 @@ The v3 track is governed by:
 - `docs/LANGUAGE_SPEC_3_0.md`
 - `docs/RUNTIME_PARITY_3_0.md`
 - `spec/mellow-3.0-stability.json`
-- `tests/language/`
+- `tests/native/`
 - `docs/COMPILER_V3.md`
 
 ## Compatibility Rules
@@ -55,33 +55,25 @@ The v3 track is governed by:
 
 ## Implementation Targets
 
-Mellow may have multiple runtimes, but the language contract is shared:
+Mellow ships one runtime; the language contract is shared:
 
-- Python VM: reference and tooling-friendly implementation.
-- Native C VM: default runtime direction for stable-core execution.
+- Native C runtime (`bin/mellow`): the only implementation. The Python VM was
+  removed in 3.1.0.
 - Host modules: capability-gated standard and integration APIs.
 - Package ecosystem: versioned packages with registry, lockfile, checksum, and
   install/update workflows.
 
 ## Release Gate
 
-The v3.0.0 release gate is:
+The release gate is:
 
-```powershell
-py -3.11 -m pytest -q tests/core tests/language -p no:cacheprovider
+```bash
+python3 -m pytest -q tests/native
 ```
 
-Native-core releases must also pass:
-
-```powershell
-py -3.11 -m pytest -q tests/native -p no:cacheprovider
-```
-
-The frozen 2.9 patch gate remains available for historical conformance:
-
-```powershell
-.\scripts\test-v294-stability.ps1
-```
+The suite drives the compiled binary, so build it first
+(`scripts/build-native.sh --out bin/mellow`). `tests/e2e` is extended coverage,
+not part of the gate.
 
 ## Current Release 3.1.0
 

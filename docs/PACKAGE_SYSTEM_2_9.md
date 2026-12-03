@@ -212,9 +212,9 @@ When neither has the package, the native client asks the configured registry for
 its version list, picks the version the spec allows, reads the archive digest
 from `/versions/<version>`, reuses `~/.mellow/cache/packages/<name>/<version>.mpkg`
 when that digest matches, and otherwise downloads and caches the archive. The
-cache path, the digest check, and the unpacked layout match the Python client, so
-`mellow pkg install <name>` and `python -m mellowlang pkg install <name>` leave the
-same `current/package/`, `current/package.mpkg`, `current/manifest.json` and the
+cache path, the digest check, and the unpacked layout are shared by every
+client, so `mellow pkg install <name>` leaves
+the same `current/package/`, `current/package.mpkg`, `current/manifest.json` and the
 same `sha256` in `mellow.lock`. The `.mpkg` reader is the C DEFLATE inflate in
 `mellowrt_pkg_zip*.inc`: it validates every central-directory name before writing
 any file (so `../` and absolute entries fail with `unsafe archive entry`, exactly
@@ -248,8 +248,8 @@ nothing in the archive depends on the local clock and every reader — Python's
 `/api/v1/auth/whoami` before the upload, and the token comes from the config file
 `pkg login` writes.
 Password login needs a registry that
-implements `/api/v1/auth/login`: the reference server in
-`src/mellowlang/registry/` does, the public Cloudflare Worker does not, so
+implements `/api/v1/auth/login`: the reference server under
+`tests/native/registry_stub/` does, the public Cloudflare Worker does not, so
 `pkg login --token` is the path that works against the deployed registry.
 
 ## Publishing an update
@@ -284,4 +284,4 @@ or major version instead.
 - Package signing is optional rather than mandatory.
 - `core-sm` needs a complete starter manifest and package-level tests before
   joining the starter package set. The underlying `.sm` codec is implemented in
-  native C under `native/sm/` with a CLI wrapper in `src/mellowlang/sm_codec.py`.
+  native C under `native/sm/` and is driven by `mellow sm pack|inspect|unpack`.

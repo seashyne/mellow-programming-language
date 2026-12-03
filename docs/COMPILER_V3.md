@@ -34,8 +34,9 @@ pipeline; it is not a fallback.
 
 ## Required Gates
 
-```powershell
-py -3.11 -m pytest -q tests/core tests/language tests/native -p no:cacheprovider
+```bash
+scripts/build-native.sh --out bin/mellow
+python3 -m pytest -q tests/native
 ```
 
 Standalone compilation must additionally prove that the Core conformance

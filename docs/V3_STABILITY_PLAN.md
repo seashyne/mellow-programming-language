@@ -13,13 +13,13 @@ Mellow v3.0.0 is ready when these gates are green:
 - `docs/LANGUAGE_SPEC_2_9.md` remains the frozen 2.9 baseline for historical
   conformance.
 - `docs/LANGUAGE_SPEC_3_0.md` defines the normative v3 classification model.
-- `docs/RUNTIME_PARITY_3_0.md` reports Python VM and Native C VM parity.
+- `docs/RUNTIME_PARITY_3_0.md` records the parity work done while two engines
+  existed; since 3.1.0 the native runtime is the only implementation.
 - `spec/mellow-3.0-stability.json` lists the v3 gate and release criteria.
-- `tests/core` passes.
-- `tests/language` passes.
+- `tests/native` passes.
 - package/registry smoke tests pass.
-- native C core parity is either green or documented as partial with a precise
-  parity matrix.
+- every remaining gap is documented as `unsupported` with a precise parity
+  matrix.
 - `mellow doctor` reports actionable status.
 - README, docs, and `pyproject.toml` agree on the released version.
 
@@ -44,28 +44,26 @@ Mellow v3.0.0 is ready when these gates are green:
 - Treat user guides as secondary to the normative spec.
 - Require a test for every syntax or semantic rule marked stable.
 
-### 2. Runtime Parity
+### 2. Runtime
 
-- Python VM remains the reference implementation.
-- Native C VM is the default runtime direction.
-- Any feature missing from native must be marked `partial`, `fallback`, or
-  `unsupported`.
-- Stable-core programs must produce the same output on both engines.
+- `bin/mellow` (native C) is the only runtime; the Python VM was removed in 3.1.0.
+- Any feature that the native runtime does not implement must be documented as
+  `unsupported` rather than silently degraded.
+- Stable-core programs must match the recorded golden outputs under
+  `tests/native/golden/`.
 
 ### 3. Tests
 
-- `tests/core`: stable core and host module gates.
-- `tests/language`: spec and language-contract gates.
-- `tests/native`: native runtime parity gates.
+- `tests/native`: the release gate — CLI surface, stdlib, packages, and golden
+  language behaviour, all driven against the compiled binary.
 - Extended regression tests may remain, but must not define the v3 release contract unless
-  they are migrated into the gates above.
+  they are migrated into the gate above.
 - The `tests/e2e` suite is an extended regression, not a v3 gate. Its PE-execution,
   Windows-DLL FFI, and ctypes host tiers build and run Windows images, so they are
   skipped on POSIX via `requires_windows()`; POSIX FFI coverage lives in
-  `tests/native/test_native_ffi_posix.py`. On Linux the suite reports 165 passed /
-  73 skipped / 0 failed.
-- `mellow test` supports exact stdout golden files with `.mellow.out` siblings
-  and can require native execution with `--engine=c --native-required`.
+  `tests/native/test_native_ffi_posix.py`.
+- Golden expectations are recorded with `MELLOW_RECORD_GOLDEN=1` and read back as
+  plain files; there is no second engine to compare against at test time.
 
 ### 4. Tooling
 

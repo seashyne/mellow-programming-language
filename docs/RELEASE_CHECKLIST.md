@@ -4,26 +4,24 @@ For Mellow 2.9 and later, grammar or semantic changes must also:
 
 - update the normative language specification
 - update `spec/mellow-<version>-core.json`
-- add Python and Full Native C conformance coverage
+- add golden conformance coverage under `tests/native`
 - bump the language minor version unless the change is a semantics-preserving bug fix
 
 Use this checklist before tagging a stable Mellow Programming Language release.
 
 ## Version
 
-- [ ] `pyproject.toml` version is updated.
-- [ ] `src/mellowlang/__init__.py` version is updated.
+- [ ] `native/standalone/src/mellowrt_main_part1.inc` version string is updated
+      (`--version` and `--help` read it).
 - [ ] `README.md` title/version is updated.
 - [ ] `CHANGELOG.md` has a dated entry.
 
 ## Quality Gate
 
-- [ ] Stable core tests pass:
+- [ ] Native test suite passes:
 
-  ```powershell
-  $env:PYTHONPATH = "src"
-  $env:PYTHONDONTWRITEBYTECODE = "1"
-  python -m pytest -q tests\core -p no:cacheprovider
+  ```bash
+  python3 -m pytest tests/native -q
   ```
 
 - [ ] Native doctor runs without Python:
@@ -55,7 +53,8 @@ Use this checklist before tagging a stable Mellow Programming Language release.
   .\build\standalone-release\Release\mellow.exe run examples\hello.mellow
   ```
 
-- [ ] GitHub Actions `core-tests` passes, including `native-safety`.
+- [ ] GitHub Actions `native-build` passes, along with `native-x64`, `native-arm64`,
+      `native-safety`, and `package-gate`.
 
 ## Native-first release pipeline
 

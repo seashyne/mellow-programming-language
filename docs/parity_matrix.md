@@ -1,5 +1,8 @@
 # Parity Matrix (Python VM vs C VM)
 
+> Historical. The Python VM column records the engine removed in 3.1.0; the C VM
+> column is the shipped runtime. Kept for reference while reading older issues.
+
 This document tracks feature parity between engines.
 
 Legend:

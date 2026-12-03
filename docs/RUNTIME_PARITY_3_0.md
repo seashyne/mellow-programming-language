@@ -2,6 +2,10 @@
 
 Status: released
 
+> The `Python VM` column records the engine that was removed in 3.1.0. The table
+> is kept as the 3.0 parity record; `bin/mellow` is now the only runtime, and
+> rows marked `fallback` are no longer reachable.
+
 Native C has complete parity for the frozen Mellow 2.9 Core Profile. This does
 not promote host or tooling surfaces to Core and does not imply debugger,
 record/replay, or event parity.
@@ -9,7 +13,7 @@ record/replay, or event parity.
 Legend:
 
 - `pass`: expected to work in the runtime.
-- `fallback`: routes through the Python VM or host bridge when needed.
+- `fallback`: routed through the Python VM (removed in 3.1.0).
 - `partial`: implemented but not complete enough to claim stable parity.
 - `unsupported`: not available in that runtime.
 

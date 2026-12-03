@@ -896,10 +896,10 @@ money_gt(a, b)
 
 money คนละสกุลเงินไม่สามารถบวก ลบ หรือเปรียบเทียบกันโดยตรง
 
-สำหรับ rule script ที่ต้องการ sandbox เข้ม:
+สำหรับ rule script ที่ต้องการจำกัดการเข้าถึง network/ไฟล์ ให้ใช้ runtime flags:
 
 ```powershell
-mellow run rules.mellow --sandbox=finance
+mellow run rules.mellow --net-http-allow https://api.example.com/
 ```
 
 ## 18. Data processing
@@ -953,13 +953,13 @@ let rows = data_sqlite_query(
 รันแบบอ่านข้อมูล:
 
 ```powershell
-mellow run report.mellow --sandbox=data
+mellow run report.mellow
 ```
 
 การเขียน SQLite ต้องเปิดอย่างชัดเจน:
 
 ```powershell
-mellow run import.mellow --sandbox=data --data-write
+mellow run import.mellow --data-write
 ```
 
 ## 19. Immutable ledger

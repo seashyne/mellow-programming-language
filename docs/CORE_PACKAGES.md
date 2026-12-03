@@ -44,9 +44,8 @@ These are the default starter set for `mellow new`.
 - `core-melv` — dependency-free MELV2 video container declarations
 
 `core-sm` has a local-registry package for the `.sm` Smallless codec. The native
-codec lives in `native/sm/`; the CLI wrapper lives in
-`src/mellowlang/sm_codec.py` and is exposed through `mellow sm pack`,
-`mellow sm inspect`, and `mellow sm unpack`. It is not included by `seed-core`
+codec lives in `native/sm/` and is driven by `mellow sm pack`, `mellow sm
+inspect`, and `mellow sm unpack`. It is not included by `seed-core`
 until its starter manifest is complete.
 
 ## Local source

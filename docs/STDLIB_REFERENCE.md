@@ -3,7 +3,12 @@
 This is a pragmatic reference for the stable 3.1 line plus the v3.1.0
 native C I/O, system, builtin-module, and GC/concurrency foundation additions.
 
-> Note: Host modules are **allowlisted**. Use `mellow modules` to see what is available.
+> Note: Host modules are **allowlisted**. `mellow --runtime-info` and `mellow doctor`
+> report what the current build exposes; there is no `mellow modules` command in 3.1.0.
+
+> Wording: sentences that compare a result with "the Python VM" describe the
+> reference engine that was removed in 3.1.0. They are kept as behaviour notes
+> (the native runtime matches that output), not as a claim that two engines ship.
 
 ---
 
@@ -66,8 +71,7 @@ print(thread.scheduler_mode())
 - `vec_len(v)`
 
 The vector family resolves through `std.math.*` host services and runs on the
-Python VM, the `--engine=c` extension, and the standalone `mellow` executable,
-which implements the whole family in native C.
+standalone `mellow` executable, which implements the whole family in native C.
 
 ### Standalone host coverage
 
@@ -231,8 +235,7 @@ JavaScript, Go, Rust, Java, C++, C#, TypeScript, COBOL, and other runtimes.
 - `random()` returns a float in `[0, 1)`; `random(n)` returns an int in `[0, n]`.
 
 `std.random.range` is seeded from `RunConfig(seed=...)` per run, so the same seed
-gives the same sequence on the Python VM and on `--engine=c`. Record/replay
-capture is Python-VM only.
+gives the same sequence on every run.
 
 The standalone `mellow` executable implements the same generator in native C:
 CPython's MT19937 with `random()`, `random(n)` (an inclusive `[0, n]` integer)
@@ -445,13 +448,11 @@ reference engine.
 
 ## CLI tooling
 
-- `mellow run <file|projectdir>`
-- `mellow run <file> --sandbox=finance`
-- `mellow run <file> --sandbox=data`
-- `mellow check <file|dir>`
-- `mellow fmt <file|dir> [--write|--check]`
-- `mellow test`
-- `mellow replay <log.jsonl>`
-- `mellow diff <a.jsonl> <b.jsonl>`
+- `mellow run <file>`
+- `mellow check <file>`
+- `mellow build <file>`
+- `mellow export <file>`
+- `mellow pkg install|list|search|info|update|remove`
+- `mellow sm pack|inspect|unpack`
+- `mellow server serve <file>`
 - `mellow doctor`
-- `mellow explain <ERROR_ID>`

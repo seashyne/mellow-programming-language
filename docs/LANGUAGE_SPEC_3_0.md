@@ -81,9 +81,10 @@ The following areas are experimental until promoted:
 
 ## 5. Runtime Contract
 
-Python VM is the reference implementation. Native C is the default runtime
-direction. Any behavior difference must be listed in
-`docs/RUNTIME_PARITY_3_0.md`.
+`bin/mellow` (native C) is the only implementation of this specification as of
+3.1.0; the Python VM described in earlier revisions of this document was
+removed. Any surface that the native runtime does not implement must be listed
+as `unsupported` in `docs/RUNTIME_PARITY_3_0.md` rather than silently degraded.
 
 ## 6. Package And Interop Contract
 
@@ -97,14 +98,16 @@ grammar.
 
 ## 7. Conformance
 
-The v3 release gate is:
+The release gate is:
 
-```powershell
-py -3.11 -m pytest -q tests/core tests/language -p no:cacheprovider
+```bash
+scripts/build-native.sh --out bin/mellow
+python3 -m pytest -q tests/native
 ```
 
 Package ecosystem smoke:
 
-```powershell
-.\scripts\test-v3-stability.ps1
+```bash
+mellow pkg list
+mellow pkg install core-json --project-dir <dir>
 ```

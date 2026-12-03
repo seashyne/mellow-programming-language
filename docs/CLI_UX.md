@@ -4,34 +4,36 @@ Mellow CLI should be easy first, complete second.
 
 ## Rules
 
-- Use workflow verbs for common tasks: `run`, `check`, `record`, `replay`, `test`, `release-gate`.
+- Use workflow verbs for common tasks: `run`, `check`, `build`, `export`.
 - Use long options for modifiers, not primary workflows.
-- Keep `mellow -h` short enough to scan in one terminal screen.
-- Put detailed argparse output behind `mellow help --full`.
-- Keep old flags working when replacing them with clearer commands.
-- Provide examples in `mellow guide <topic>`.
-- Keep `mellow ask ...` offline by default. It should suggest commands, not execute them.
+- Keep `mellow help` short enough to scan in one terminal screen.
+- A bare script path is accepted as `mellow run <file>`.
+- Runtime flags (`--seed`, `--allow-net`, `--data-*`, `--net-*`) may appear
+  anywhere on the command line; they are stripped before the script sees its
+  arguments.
+- Exit codes stay stable: `0` success, `1` compile or runtime failure,
+  `2` bad usage.
 
 ## Preferred Forms
 
-```powershell
-mellow record app.mellow replay.jsonl
-mellow replay app.mellow replay.jsonl
-mellow security audit
-mellow release-gate
-mellow config list
+```bash
+mellow run app.mellow
+mellow check app.mellow
+mellow build app.mellow
+mellow doctor
 ```
 
-## Compatibility Forms
+## Package Work
 
-These remain supported for scripts and older documentation:
-
-```powershell
-mellow run app.mellow --record replay.jsonl
-mellow run app.mellow --replay replay.jsonl
-mellow replay app.mellow --input replay.jsonl
+```bash
+mellow pkg init .
+mellow pkg install core-json
+mellow pkg publish . --online
 ```
 
-## AI Helper Scope
+## Removed
 
-`mellow ask` is a command helper. It is good at mapping plain-language intent to CLI commands and guide topics. It should not claim to understand project code deeply. For code-level help, use `mellow assistant <file>`.
+`record`, `replay`, `test`, `fmt`, `modules`, `lsp`, `security audit`,
+`release-gate`, `config`, `ask`, `assistant`, and `guide` belonged to the Python
+CLI removed in 3.1.0. Use `mellow check` in CI instead of `mellow test`, and
+`python3 -m pytest tests/native` for the release gate.

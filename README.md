@@ -14,9 +14,9 @@ This release treats the language core as the stable surface:
 - `range(...)`
 - list and map literals
 - string/math/list/map/json/money/data/ledger helpers
-- `mellow run`, `mellow build`, `mellow export`, `mellow check`, `mellow fmt`, `mellow modules`, and `mellow doctor`
+- `mellow run`, `mellow build`, `mellow export`, `mellow check`, `mellow pkg`, `mellow sm`, `mellow server`, and `mellow doctor`
 
-Larger systems such as agents, MMG, desktop bundles, package registries, and MELV video tools are available, but are documented as **experimental** under [`docs/experimental/README.md`](docs/experimental/README.md). In v3.0.0 the standalone `mellow` executable includes a C lexer, compiler, bytecode runtime, native terminal/system built-ins, builtin module aliases, real cooperative green-thread task switching, channel yield semantics, and stronger GC ownership stats. Debugger, events, record/replay, package tooling, LSP, and extended services remain optional Python tooling.
+Larger systems such as agents, MMG, desktop bundles, package registries, and MELV video tools are available, but are documented as **experimental** under [`docs/experimental/README.md`](docs/experimental/README.md). In 3.1.0 the standalone `mellow` executable includes a C lexer, compiler, bytecode runtime, native terminal/system built-ins, builtin module aliases, real cooperative green-thread task switching, channel yield semantics, and stronger GC ownership stats. Debugger, events, record/replay, and the language server were removed with the Python engine in 3.1.0.
 
 ## Quick Start
 
@@ -68,9 +68,9 @@ npm install -g ./packages/npm/mellowlang
 mellow doctor
 ```
 
-Native C is the default execution engine. The native `mellow` executable runs
-without Python and reports `Python: not required` in `mellow doctor`. New runtime
-work should land in `native/standalone` first.
+The native C binary is the only execution engine. It runs without Python and
+reports `Python: not required` in `mellow doctor`. Runtime work lands in
+`native/standalone`.
 
 The native runtime is also starting to expose an experimental embeddable C API.
 For now, standalone C remains the main supported path; `mellow_runtime.h` is a
@@ -100,7 +100,7 @@ Full install guide: [`docs/INSTALL.md`](docs/INSTALL.md)
 
 ข้อกำหนดภาษา 2.9 ที่ล็อกแล้ว: [`docs/LANGUAGE_SPEC_2_9.md`](docs/LANGUAGE_SPEC_2_9.md)
 
-คู่มือติดตั้ง editor และ LSP: [`docs/LSP.md`](docs/LSP.md)
+คู่มือ editor integration (syntax highlighting + `mellow check`): [`docs/LSP.md`](docs/LSP.md)
 
 ตัวอย่างรวมที่รันได้:
 
@@ -208,17 +208,16 @@ Ledger Core is intended for deterministic business rules and audit-friendly prot
 ```bash
 mellow help
 mellow run <file>
-mellow check <file-or-dir>
+mellow check <file>
 mellow doctor
 mellow status
 mellow --runtime-info
 mellow --version
 ```
 
-Direct script invocation has been removed. Use explicit commands such as
-`mellow run <file>` and `mellow check <file-or-dir>`.
+A script path on its own (`mellow examples/hello.mellow`) is the same as
+`mellow run`.
 
-Commands such as formatting, package/module registry helpers, LSP, media
 The CLI is the native C binary. The Python reference engine (`src/mellowlang`)
 was removed in 3.1.0; `bin/mellow` is the only runtime and it never shells out
 to Python.
@@ -254,21 +253,19 @@ and [`RESULTS_2026-11-05_HEAP-INDEX.md`](benchmarks/native_vs_zig/RESULTS_2026-1
 
 ## Testing
 
-Core language gate:
+Build the binary, then run the native gate:
 
-```powershell
-$env:PYTHONPATH = "src"
-$env:PYTHONDONTWRITEBYTECODE = "1"
-python -m pytest -q tests\core -p no:cacheprovider
-python -m pytest -q tests\native -p no:cacheprovider
+```bash
+scripts/build-native.sh --out bin/mellow
+python3 -m pytest -q tests/native
 ```
 
-Native core parity gate:
+With CMake, the same suite runs as CTest:
 
 ```powershell
 cmake -S native\standalone -B build\standalone-release -DCMAKE_BUILD_TYPE=Release
 cmake --build build\standalone-release --config Release
-python -m pytest -q tests\core\test_core_language.py -p no:cacheprovider
+ctest --test-dir build\standalone-release -C Release --output-on-failure
 ```
 
 Full suite:
@@ -277,12 +274,11 @@ Full suite:
 python -m pytest -q tests
 ```
 
-The full suite includes extended and experimental coverage. Use `tests/core`
-plus `tests/native` as the release gate for stable language core and native C
-parity.
+`tests/native` is the release gate: it drives the compiled binary for CLI
+surface, stdlib, packages, and the golden language expectations. `tests/e2e`
+is extended coverage and is not part of the gate.
 
-For C-first release confidence, always include the standalone native binary gate
-or the native pytest gate in native-only mode.
+`scripts/verify-changed.ps1` picks the jobs that match your diff.
 
 ## Release Process
 
@@ -309,7 +305,7 @@ Expected release assets:
 - Experimental docs: `docs/experimental/README.md`
 - 3.1.0 stability manifest: `spec/mellow-3.1.0-stability.json`
 - 3.0.0 stability manifest: `spec/mellow-3.0.0-stability.json`
-- 2.9.x stability gates: `scripts/test-v294-stability.ps1`
+- 2.9.x stability manifests: `spec/mellow-2.9.*-stability.json`
 - Release checklist: `docs/RELEASE_CHECKLIST.md`
 - Changelog: `CHANGELOG.md`
 - Native install guide: `docs/INSTALL.md`

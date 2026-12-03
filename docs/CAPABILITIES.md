@@ -16,13 +16,12 @@
 
 ## Sandbox
 - Allowlisted modules via `get("math")` / `import "math" as m`
-- `input()` gated by `--allow-ask`
-- `wait()` can be disabled by `--no-wait`
+- `input()` gated by `--allow-ask` / `--allow-input`
 
 ## Tooling
-- CLI subcommands
-- VS Code extension (syntax highlighting + basic LSP)
-- Formatter: `mellow fmt`
+- CLI subcommands (see [`CLI.md`](CLI.md))
+- VS Code extension (syntax highlighting)
+- No formatter: `mellow fmt` was removed in 3.1.0 with the Python tooling layer
 
 
 ## Storage & Files (v1.0.7)

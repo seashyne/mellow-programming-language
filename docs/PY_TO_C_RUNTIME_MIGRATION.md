@@ -1,5 +1,9 @@
 # Python to C / Mellow Runtime Migration
 
+> Historical. This document records the migration plan as written before 3.1.0.
+> The Python runtime and the CPython extension it mentions were removed in
+> 3.1.0; `bin/mellow` is now the only runtime.
+
 This document tracks the path for moving old Python-backed systems into the
 native C runtime and exposing them through Mellow runtime APIs.
 

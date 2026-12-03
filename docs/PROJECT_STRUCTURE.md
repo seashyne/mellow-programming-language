@@ -70,3 +70,7 @@ playground, marketplace, control plane, metrics/queues, and video/GPU bridges)
 was deleted, along with `main.py`, `setup.py`, the PyInstaller packaging and the
 Python-only test suites. `git log --all -- src/mellowlang` still has the history
 if a piece needs to be ported.
+
+Two documents that only described the removed Python extension were deleted with
+it: `docs/C_HYBRID.md` (the optional C-accelerated VM and its fallback) and
+`docs/NATIVE_VM.md` (`mellow native status|build`).

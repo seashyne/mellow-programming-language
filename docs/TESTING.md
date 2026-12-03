@@ -27,7 +27,7 @@ python -m pytest -vv
 ## Run a single test file
 
 ```bash
-python -m pytest -q tests/test_cli.py
+python -m pytest -q tests/native/test_native_try_catch.py
 ```
 
 ## Run a single test by name
@@ -44,19 +44,23 @@ mellow check path/to/file.mellow
 
 `mellow fmt` was part of the removed Python tooling layer.
 
-## Mellow script tests
+## Golden output
 
-There is no `mellow test` subcommand any more (it belonged to the removed Python
-CLI). Language-level tests live in `tests/native` and `tests/e2e` and run
-through pytest; individual scripts run with `mellow run`.
+Language behaviour is pinned by `tests/native/_golden.py`: each case declares a
+module and source, and the expected stdout lives in
+`tests/native/golden/<module>.json`, keyed by a hash of the source.
 
-If a test file has a sibling golden output file, stdout must match exactly:
+The expectations were recorded from the old Python engine before it was deleted,
+so re-recording needs that engine back:
 
-- `example.mellow`
-- `example.mellow.out`
+```bash
+git archive <old-commit> src/mellowlang | tar -x -C /tmp/pyref
+MELLOW_RECORD_GOLDEN=1 PYTHONPATH=/tmp/pyref python -m pytest -q tests/native
+```
 
-Without a golden output file, the test passes when the script runs without a
-runtime error.
+Without the old engine, update the affected JSON entry by hand from the output
+the failing test prints. Read the diff before committing: recording accepts
+whatever the reference printed.
 
 ## Golden tests for error messages
 

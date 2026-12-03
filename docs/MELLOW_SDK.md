@@ -75,11 +75,26 @@ let response = openai.ChatCompletions_create(client, "deepseek-chat", messages, 
 
 ## Setup
 
-```powershell
-python -m pip install -e ".[sdk]"
-$env:DEEPSEEK_API_KEY = "sk-..."
-mellow run main.mellow --engine=py
+Install the package from the local registry (the repo ships it under
+`starter_packages/mellow-sdk`):
+
+```bash
+./bin/mellow install mellow-sdk
 ```
+
+Then run the script with the native CLI:
+
+```bash
+./bin/mellow run main.mellow
+```
+
+`mellow install` reads `mellow_packages/registry` and needs no network. Pulling
+the package from a public registry instead (`mellow pkg install <name>
+--registry https://...`) requires a binary built with libcurl; the CMake build
+detects libcurl, `scripts/build-native.sh` links it when the headers exist.
+
+HTTPS calls from the script need the `net` permission and an API key in the
+environment:
 
 ```json
 {

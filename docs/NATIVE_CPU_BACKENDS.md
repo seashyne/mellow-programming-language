@@ -15,9 +15,11 @@ CPU features, but does not claim an optimized backend until tuned kernels exist:
 The CLI exposes this through:
 
 ```text
-mellow native status
-mellow native status --json
+mellow --runtime-info
 ```
+
+It prints one JSON object: `runtime`, `architecture`, `backend`, `pointer_bits`,
+`little_endian`, `arm_neon_available`, `optimized_kernels`.
 
 ## ARM64 Goal
 
@@ -36,7 +38,7 @@ Future hot host APIs should use this model:
 
 ## Build Metadata
 
-`setup.py` defines architecture macros for native extensions:
+`native/standalone/CMakeLists.txt` defines architecture macros for the build:
 
 - `MELLOW_BACKEND_GENERIC_C`
 - `MELLOW_ARCH_X86_64`
