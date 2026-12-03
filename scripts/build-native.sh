@@ -80,8 +80,16 @@ if [ "$SANITIZE" -eq 1 ]; then
   LDFLAGS="$LDFLAGS -fsanitize=address,undefined"
 fi
 
-case "$(uname -s)" in
+HOST_OS="$(uname -s)"
+case "$HOST_OS" in
   Darwin|Linux) LDFLAGS="$LDFLAGS -ldl -lpthread" ;;
+  MINGW*|MSYS*|CYGWIN*)
+    LDFLAGS="$LDFLAGS -lws2_32"
+    case "$OUT" in
+      *.exe) ;;
+      *) OUT="$OUT.exe" ;;
+    esac
+    ;;
 esac
 
 mkdir -p "$(dirname -- "$OUT")"

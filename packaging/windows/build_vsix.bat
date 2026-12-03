@@ -1,6 +1,6 @@
 @echo off
 rem ============================================================
-rem  MellowLang v2.3.4 — VS Code Extension Build
+rem  MellowLang VS Code Extension Build
 rem  Requirements: Node.js + vsce  (npm install -g @vscode/vsce)
 rem ============================================================
 set "THIS_DIR=%~dp0"
@@ -23,11 +23,11 @@ echo [1/2] Installing extension dependencies...
 npm install --quiet
 
 echo [2/2] Packaging extension...
-vsce package --out "%ROOT%\dist\mellowlang-2.3.4.vsix"
+vsce package --out "%ROOT%\dist\mellowlang-3.1.0.vsix"
 if errorlevel 1 ( echo [ERROR] vsce failed. & popd >nul & pause & exit /b 1 )
 
 popd >nul
 echo.
-echo [OK] VS Code extension: dist\mellowlang-2.3.4.vsix
-echo      Install: code --install-extension dist\mellowlang-2.3.4.vsix
+echo [OK] VS Code extension: dist\mellowlang-3.1.0.vsix
+echo      Install: code --install-extension dist\mellowlang-3.1.0.vsix
 pause
