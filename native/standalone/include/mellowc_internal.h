@@ -83,6 +83,8 @@ typedef struct {
     int loop_break_count[32];
     int loop_continues[32][64];
     int loop_continue_count[32];
+    int try_body_depth;
+    int loop_try_depth[32];
     Scope globals;
     Scope *scope;
     int current_line;

@@ -11,6 +11,71 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
         if (import_result < 0) return 0;
         if (import_result > 0) { (*position)++; return 1; }
     }
+    if (strcmp(text,"try:")==0) {
+        int try_idx, try_end, catch_label=0, finally_label=0, end_label;
+        int err_slot=-1, has_catch=0, has_finally=0;
+        try_idx=emit(c,MOP_TRY_BEGIN,0,0,-1);
+        if(try_idx<0)return 0;
+        (*position)++;
+        c->try_body_depth++;
+        if(!compile_block(c,position,end,indent+4))return 0;
+        c->try_body_depth--;
+        try_end=emit(c,MOP_TRY_END,0,0,0);
+        if(try_end<0)return 0;
+        while(*position<end && c->lines[*position].indent==indent){
+            char *nx=(char*)trim(c->lines[*position].text);
+            strip_inline_comment(nx);
+            nx=(char*)trim(nx);
+            if(starts(nx,"catch")){
+                char *colon=strrchr(nx,':');
+                const char *ns;
+                size_t nlen;
+                char name[128];
+                int slot;
+                if(!colon||colon[1]!='\0'){set_error(c,"catch must end with ':'");return 0;}
+                if(has_catch){set_error(c,"duplicate catch block");return 0;}
+                has_catch=1;
+                catch_label=(int)c->code_len;
+                ns=nx+5;
+                while(*ns==' ')ns++;
+                nlen=(size_t)(colon-ns);
+                while(nlen&&isspace((unsigned char)ns[nlen-1]))nlen--;
+                if(nlen>=sizeof(name)){set_error(c,"catch variable name too long");return 0;}
+                memcpy(name,ns,nlen);name[nlen]='\0';
+                if(nlen){
+                    slot=scope_slot(c->scope,name,nlen,1);
+                    if(slot<0){set_error(c,"too many variables in scope");return 0;}
+                    err_slot=slot;
+                    emit(c,MOP_STORE_LOCAL,slot,0,0);
+                }else{
+                    emit(c,MOP_POP,0,0,0);
+                }
+                c->current_line=c->lines[*position].number;
+                (*position)++;
+                if(!compile_block(c,position,end,indent+4))return 0;
+                continue;
+            }
+            if(starts(nx,"finally")){
+                if(strcmp(nx,"finally:")!=0){set_error(c,"finally must end with ':'");return 0;}
+                if(has_finally){set_error(c,"duplicate finally block");return 0;}
+                has_finally=1;
+                finally_label=(int)c->code_len;
+                c->current_line=c->lines[*position].number;
+                (*position)++;
+                if(!compile_block(c,position,end,indent+4))return 0;
+                continue;
+            }
+            break;
+        }
+        if(!has_catch&&!has_finally){set_error(c,"try requires catch or finally");return 0;}
+        if(has_finally){emit(c,MOP_RETHROW,0,0,0);}
+        end_label=(int)c->code_len;
+        c->code[try_idx].a=catch_label;
+        c->code[try_idx].b=finally_label;
+        c->code[try_idx].c=err_slot;
+        c->code[try_end].a=end_label;
+        return 1;
+    }
     if (starts(text,"def ") || starts(text,"export def ") || starts(text,"skill ") ||
         starts(text,"fn ") || starts(text,"function ")) {
         Function *fn=NULL; int i;
@@ -122,6 +187,7 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
         if (fast_loop) return 1;
         loop=(int)c->code_len;
         depth=c->loop_depth++;
+        c->loop_try_depth[depth]=c->try_body_depth;
         c->loop_break_count[depth]=0;
         c->loop_continue_count[depth]=0;
         {
@@ -146,6 +212,7 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
         int loop, depth;
         char *uline;
         depth=c->loop_depth++;
+        c->loop_try_depth[depth]=c->try_body_depth;
         c->loop_break_count[depth]=0;
         c->loop_continue_count[depth]=0;
         loop=(int)c->code_len;
@@ -195,6 +262,7 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
         {int zero=add_const(c,mval_i64(0));emit(c,MOP_PUSH_CONST,zero,0,0);}
         emit(c,MOP_STORE_LOCAL,slot,0,0);
         depth=c->loop_depth++;
+        c->loop_try_depth[depth]=c->try_body_depth;
         c->loop_break_count[depth]=0;
         c->loop_continue_count[depth]=0;
         loop=(int)c->code_len;
@@ -222,6 +290,9 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
         int depth=c->loop_depth-1;
         int jump;
         if(depth<0){set_error(c,"break outside loop");return 0;}
+        if(c->try_body_depth>c->loop_try_depth[depth]){
+            set_error(c,"break inside try is not supported by the native runtime yet");return 0;
+        }
         jump=emit(c,MOP_JUMP,0,0,0);
         if(c->loop_break_count[depth]<64)c->loop_breaks[depth][c->loop_break_count[depth]++]=jump;
         (*position)++;return 1;
@@ -230,6 +301,9 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
         int depth=c->loop_depth-1;
         int jump;
         if(depth<0){set_error(c,"continue outside loop");return 0;}
+        if(c->try_body_depth>c->loop_try_depth[depth]){
+            set_error(c,"continue inside try is not supported by the native runtime yet");return 0;
+        }
         jump=emit(c,MOP_JUMP,0,0,0);
         if(c->loop_continue_count[depth]<64)c->loop_continues[depth][c->loop_continue_count[depth]++]=jump;
         (*position)++;return 1;

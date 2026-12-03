@@ -103,7 +103,11 @@ typedef enum {
     MOP_I64_BRANCH_MOD2_ACCUM_STEP1 = 34,
     MOP_I64_LIST_MOD_ACCUM_STEP1 = 35,
     MOP_I64_ADD_FUNC_ACCUM_STEP1 = 36,
-    MOP_STR_APPEND_REPEAT_STEP1 = 37
+    MOP_STR_APPEND_REPEAT_STEP1 = 37,
+    /* v3.2 exception handling */
+    MOP_TRY_BEGIN = 38,
+    MOP_TRY_END = 39,
+    MOP_RETHROW = 40
 } MOpcode;
 
 typedef enum {
@@ -269,6 +273,7 @@ typedef struct {
 
 void mvm_init(MVM *vm);
 void mvm_free(MVM *vm);
+const char *mellow_runtime_error_text(const char *code);
 int mvm_reserve_stack(MVM *vm, size_t cap);
 int mvm_reserve_frames(MVM *vm, size_t cap);
 int mvm_reserve_locals(MVM *vm, size_t cap);

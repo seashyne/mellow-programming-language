@@ -118,18 +118,7 @@ fail:
 
 static const char *friendly_runtime_error(const char *code)
 {
-    if(!code) return "unknown runtime error";
-    if(!strcmp(code,"division_by_zero")) return "division by zero";
-    if(!strcmp(code,"modulo_by_zero")) return "modulo by zero";
-    if(!strcmp(code,"getitem_index_out_of_range")) return "index out of range";
-    if(!strcmp(code,"getitem_key_not_found")) return "missing map key";
-    if(!strcmp(code,"getitem_unsupported_type")) return "value is not indexable";
-    if(!strcmp(code,"numeric_op_requires_numbers")) return "arithmetic requires numbers";
-    if(!strcmp(code,"len_unsupported_type")) return "len() requires a string, list, or map";
-    if(!strcmp(code,"call_non_function")||!strcmp(code,"call_val_non_function")) return "value is not callable";
-    if(!strcmp(code,"syscall_failed")) return "built-in call failed (check argument count and types)";
-    if(!strcmp(code,"unsupported_opcode")) return "unsupported native opcode";
-    return code;
+    return mellow_runtime_error_text(code);
 }
 
 static void print_runtime_error(const char *source_name, const MRunResult *result)

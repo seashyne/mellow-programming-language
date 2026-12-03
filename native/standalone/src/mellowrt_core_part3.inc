@@ -139,6 +139,64 @@
             break;
         }
 
+        /* exceptions */
+        case MOP_TRY_BEGIN: {
+            MTryHandler *h;
+            if (g_try_depth >= MTRY_MAX) { set_error(out,"try_nesting_too_deep"); return 0; }
+            g_try_vm = vm;
+            h = &g_try[g_try_depth];
+            h->catch_pc=(uint32_t)insn->a;
+            h->finally_pc=(uint32_t)insn->b;
+            h->err_slot=insn->c;
+            h->stack_len=vm->stack_len;
+            h->frame_len=vm->frame_len;
+            h->locals_len=vm->locals_len;
+            h->message[0]='\0';
+            if (setjmp(h->env)==0) {
+                g_try_depth++;
+                pc++;
+            } else {
+                MTryHandler *used=&g_try[g_try_depth];
+                MValue err=mval_owned_str(vm, used->message, strlen(used->message));
+                out->failed=0;
+                out->error_message=NULL;
+                if (!push(vm,err)) { set_error(out,"catch_push_failed"); return 0; }
+                if (used->catch_pc) {
+                    g_pending_rethrow=0;
+                    pc=used->catch_pc;
+                } else {
+                    g_pending_rethrow=1;
+                    snprintf(g_pending_msg,sizeof(g_pending_msg),"%s",used->message);
+                    pc=used->finally_pc;
+                }
+            }
+            break;
+        }
+        case MOP_TRY_END: {
+            MTryHandler *h;
+            if (g_try_depth<=0) { set_error(out,"try_end_without_try"); return 0; }
+            h=&g_try[g_try_depth-1];
+            g_try_depth--;
+            pc = h->finally_pc ? h->finally_pc : (uint32_t)insn->a;
+            break;
+        }
+        case MOP_RETHROW:
+            if (g_pending_return_valid) {
+                MValue ret=g_pending_return_value;
+                g_pending_return_valid=0;
+                g_pending_return_value=mval_none();
+                if(!push(vm,ret)){set_error(out,"return_push_failed");return 0;}
+                pc=g_pending_return_pc;
+                break;
+            }
+            if (g_pending_rethrow) {
+                g_pending_rethrow=0;
+                set_error(out,g_pending_msg);
+                return 0;
+            }
+            pc++;
+            break;
+
         /* functions */
         case MOP_CALL: {
             /* standalone lowering emits: PUSH arg0..argN-1, PUSH func_ref, CALL N
@@ -185,6 +243,16 @@
 
         case MOP_RETURN: {
             MValue ret=vm->stack_len?pop(vm):mval_none();
+            if (g_try_depth>0 && g_try[g_try_depth-1].frame_len>=vm->frame_len && g_try[g_try_depth-1].finally_pc) {
+                g_pending_return_value=ret;
+                g_pending_return_valid=1;
+                g_pending_return_pc=pc;
+                pc=g_try[g_try_depth-1].finally_pc;
+                g_try_depth--;
+                break;
+            }
+            while (g_try_depth>0 && g_try[g_try_depth-1].frame_len>=vm->frame_len) g_try_depth--;
+            g_pending_return_valid=0;
             if (vm->frame_len<=1){
                 if (vm->current_task == 0) out->result = ret;
                 else vm->tasks[vm->current_task].result = ret;

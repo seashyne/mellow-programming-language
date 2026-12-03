@@ -89,7 +89,61 @@ static int map_get(const MMap *m, const MValue *key, MValue *out) {
     for (size_t i=0;i<m->len;++i) if (generic_compare(m->keys[i],*key,MCMP_EQ)){*out=m->values[i];return 1;}
     return 0;
 }
-static void set_error(MRunResult *out, const char *msg) { out->failed=1; out->error_message=msg; }
+/* ── exception handlers ─────────────────────────────────────────────────── */
+#define MTRY_MAX 32
+typedef struct {
+    jmp_buf env;
+    uint32_t catch_pc;
+    uint32_t finally_pc;
+    int32_t err_slot;
+    size_t stack_len;
+    size_t frame_len;
+    size_t locals_len;
+    char message[256];
+} MTryHandler;
+
+static MTryHandler g_try[MTRY_MAX];
+static int g_try_depth = 0;
+static MVM *g_try_vm = NULL;
+static int g_pending_rethrow = 0;
+static char g_pending_msg[256];
+static int g_pending_return_valid = 0;
+static uint32_t g_pending_return_pc = 0;
+static MValue g_pending_return_value;
+
+const char *mellow_runtime_error_text(const char *code) {
+    if(!code) return "unknown runtime error";
+    if(!strcmp(code,"division_by_zero")) return "division by zero";
+    if(!strcmp(code,"modulo_by_zero")) return "modulo by zero";
+    if(!strcmp(code,"getitem_index_out_of_range")) return "index out of range";
+    if(!strcmp(code,"getitem_key_not_found")) return "missing map key";
+    if(!strcmp(code,"getitem_unsupported_type")) return "value is not indexable";
+    if(!strcmp(code,"numeric_op_requires_numbers")) return "arithmetic requires numbers";
+    if(!strcmp(code,"len_unsupported_type")) return "len() requires a string, list, or map";
+    if(!strcmp(code,"call_non_function")||!strcmp(code,"call_val_non_function")) return "value is not callable";
+    if(!strcmp(code,"syscall_failed")) return "built-in call failed (check argument count and types)";
+    if(!strcmp(code,"unsupported_opcode")) return "unsupported native opcode";
+    return code;
+}
+
+static void set_error(MRunResult *out, const char *msg) {
+    out->failed=1; out->error_message=msg;
+    while (g_try_depth > 0 && g_try_vm) {
+        MTryHandler *cand=&g_try[g_try_depth-1];
+        if (cand->frame_len <= g_try_vm->frame_len && cand->stack_len <= g_try_vm->stack_len) break;
+        g_try_depth--;
+    }
+    if (g_try_depth > 0 && g_try_vm) {
+        MTryHandler *h=&g_try[g_try_depth-1];
+        MVM *vm=g_try_vm;
+        g_try_depth--;
+        while (vm->stack_len > h->stack_len) mvalue_release_temp(&vm->stack[--vm->stack_len]);
+        while (vm->locals_len > h->locals_len) mvalue_release_temp(&vm->locals[--vm->locals_len]);
+        vm->frame_len=h->frame_len;
+        snprintf(h->message, sizeof(h->message), "%s", mellow_runtime_error_text(msg));
+        longjmp(h->env, 1);
+    }
+}
 
 /* ── string-concat helper (used by ADD) ─────────────────────────────────── */
 static int coerce_str(MValue v, char *buf, size_t bufsz, const char **out_ptr, size_t *out_len) {
@@ -117,6 +171,10 @@ int mvm_run_at(MVM *vm, const MProgram *program, uint32_t start_pc, MRunResult *
     size_t next_task;
     if (!vm||!program||!out) return 0;
     memset(out,0,sizeof(*out));
+    g_try_depth=0;
+    g_try_vm=vm;
+    g_pending_return_valid=0;
+    g_pending_return_value=mval_none();
     uint32_t pc=start_pc;
     out->result=mval_none();
     if (!ensure_frames(vm,1)){set_error(out,"frame_alloc_failed");return 0;}

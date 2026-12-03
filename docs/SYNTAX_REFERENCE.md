@@ -769,8 +769,23 @@ catch:
 รองรับ `try + catch`, `try + finally` หรือทั้งสามส่วน ไม่มี syntax `raise` ใน
 stable core v3.1.0 ข้อผิดพลาดมาจาก runtime หรือ built-in
 
-`> Runtime: native ❌ · Python IR ❌` (parser สร้าง `TryStmt` แต่ IR pipeline
-ยังไม่รองรับ — ตรวจค่าที่อาจ error ก่อนเรียกใช้แทน)
+`> Runtime: native ✅ · Python IR ❌` (native ใช้ handler stack แบบ
+setjmp/longjmp — `MOP_TRY_BEGIN`/`MOP_TRY_END`/`MOP_RETHROW` — และคืนข้อความ
+ที่อ่านได้ เช่น `division by zero` ไม่ใช่รหัสภายใน `division_by_zero`)
+
+พฤติกรรมที่รับประกันโดย native runtime (มี test คุมอยู่ใน
+`tests/native/test_native_try_catch.py`):
+
+- `finally` รันทั้งตอนจบปกติ, ตอนเกิด error และตอน `return` ออกจาก `try`
+- error ที่เกิดในฟังก์ชันที่ถูกเรียกจาก `try` ถูกจับที่ caller ได้
+- `finally` ของทุก frame ที่ถูก unwind ผ่านจะรันตามลำดับชั้นใน → นอก
+- error ที่เกิดใน `catch` หรือ `finally` จะไปถึง `try` ชั้นนอก
+- handler ของ frame ที่ return ไปแล้วจะไม่จับ error ของ frame อื่น
+
+ข้อจำกัดที่ยังเหลือ: `break`/`continue` ที่กระโดดข้าม `finally` ถูกปฏิเสธตั้งแต่
+compile time (`break inside try is not supported by the native runtime yet`)
+เพราะ native ยังไม่รันโค้ด cleanup ตอนกระโดดออกจาก loop — ให้ย้าย
+`break`/`continue` ออกนอก `try` หรือใช้ flag แล้วตรวจหลังบล็อก
 
 ## 15. Module และ import
 
@@ -1125,7 +1140,8 @@ mellowlang --engine=py` = Python IR pipeline)
 | `loop <cond>:` / `loop x in list:` / `for i = a, b do` | ❌ | ✅ |
 | `loop N times:` / `loop count < N:` | ✅ | ✅ |
 | `repeat ... until` | ✅ | ✅ |
-| `try` / `catch` / `finally` | ❌ | ❌ |
+| `try` / `catch` / `finally` | ✅ | ❌ |
+| `break` / `continue` ข้าม `finally` | ❌ (compile error) | ❌ |
 | slice `a[1:4]` (list) | ✅ | ✅ |
 | slice บน string | ❌ | ❌ |
 | spread `[1, *xs]` | ✅ | ✅ |

@@ -65,6 +65,7 @@ static int compile_for_statement(Compiler *c, int *position, int end, int indent
     size_t name_len, iter_len, k;
     int slot, loop, jf;
     int depth=c->loop_depth++;
+    c->loop_try_depth[depth]=c->try_body_depth;
     c->loop_break_count[depth]=0;
     c->loop_continue_count[depth]=0;
     text[strlen(text)-1]='\0';

@@ -184,6 +184,25 @@ while count < 3:
     count = count + 1
 ```
 
+### 4.4 จัดการข้อผิดพลาด (try / catch / finally)
+```mellow
+try:
+    let value = 10 / 0
+catch err:
+    print("เกิดข้อผิดพลาด:", err)
+finally:
+    print("ทำความสะอาดเสร็จ")
+```
+
+- `catch err:` รับข้อความที่อ่านได้ เช่น `division by zero`
+- `catch:` แบบไม่ตั้งชื่อก็ได้ (ใช้ชื่อ `err` ให้อัตโนมัติ)
+- ใช้ `try + finally` โดยไม่มี `catch` เพื่อให้ cleanup รันแล้วส่ง error ต่อ
+- `finally` รันทั้งตอนจบปกติ ตอน error และตอน `return` ออกจาก `try`
+- ใน native runtime ยังห้าม `break`/`continue` กระโดดข้าม `finally`
+  (compile error) — ให้ย้ายออกนอก `try` หรือใช้ flag แล้วตรวจทีหลัง
+
+> ใช้ได้กับ `bin/mellow` (native) เท่านั้น — Python IR engine ยังไม่รองรับ
+
 ---
 
 ## 5. ฟังก์ชัน (Functions)
