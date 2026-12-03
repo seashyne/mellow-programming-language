@@ -1,0 +1,28 @@
+# Normalize text to LF in the repository so the working tree, CI (Linux) and
+# the committed blobs agree. Windows scripts stay CRLF for native shells.
+* text=auto eol=lf
+
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary artifacts: never apply text conversion.
+*.exe binary
+*.dll binary
+*.so binary
+*.dylib binary
+*.o binary
+*.a binary
+*.lib binary
+*.obj binary
+*.pdb binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.zip binary
+*.mpkg binary
+*.mvi binary
+*.vsix binary
+*.sqlite binary

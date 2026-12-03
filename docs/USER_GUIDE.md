@@ -1,6 +1,6 @@
 # คู่มือการใช้งานภาษา Mellow (MellowLang User Guide)
 
-เวอร์ชัน: **2.9.10**  
+เวอร์ชัน: **3.1.0**  
 สถาปัตยกรรมหลัก: **Full Native C Standalone Engine**
 
 Mellow เป็นภาษา Sandbox Scripting ที่ออกแบบมาสำหรับการพัฒนาเกม, เครื่องมือ (tools), ระบบกฎธุรกิจ/การเงินที่ต้องการความแน่นอน (deterministic business rules) และการทดลองพฤติกรรม AI
@@ -20,7 +20,7 @@ Mellow เป็นภาษา Sandbox Scripting ที่ออกแบบม
 9. [การประมวลผลข้อมูล (Data Processing & SQLite)](#9-การประมวลผลข้อมูล-data-processing--sqlite)
 10. [ระบบ Concurrency (Tasks & Channels)](#10-ระบบ-concurrency-tasks--channels)
 11. [ระบบจัดการแพ็กเกจ (Package Management)](#11-ระบบจัดการแพ็กเกจ-package-management)
-12. [Mellow Native (AOT Build, FFI, Export)](#12-mellow-native-build-ffi-export)
+12. [Mellow Native (AOT/JIT Build, FFI, Export)](#12-mellow-native-build-ffi-export)
 13. [ตัวอย่างโปรแกรมสมบูรณ์ (Complete Tour)](#13-ตัวอย่างโปรแกรมสมบูรณ์-complete-tour)
 
 ---
@@ -105,6 +105,17 @@ score = score + 10
 # กำหนดค่าหลายตัวแปรพร้อมกัน
 let x, y = 10, 20
 ```
+
+ตั้งแต่ v3.1.0 เขียน type annotation แบบ optional ได้ (native engine เท่านั้น):
+
+```mellow
+let name: str = "Mellow"
+let score: int = 0
+let ratio: float = 0.75
+```
+
+ถ้าไม่ใส่ type ภาษายังเป็น dynamic เหมือนเดิม — annotation เป็นเอกสารประกอบ
+และช่วยให้ Cranelift backend infer ชนิดได้แม่นขึ้น
 
 ### 3.4 ชนิดข้อมูลพื้นฐาน (Data Types)
 * **Number:** จำนวนเต็ม (`int64`) และทศนิยม (`float64`) เช่น `42`, `-7`, `3.14`
@@ -221,6 +232,10 @@ print(len(items))  # 3
 # เพิ่มข้อมูลด้วย list.push()
 items = list.push(items, 40)
 print(items)  # [10, 20, 30, 40]
+
+# เขียนทับสมาชิกด้วย index (v3.1.0, native engine)
+items[0] = 99
+print(items)  # [99, 20, 30, 40]
 
 # วนลูปอ่านข้อมูลใน List
 let count = len(items)
@@ -398,44 +413,50 @@ mellow pkg list
 ระบบ **Mellow Native Toolchain** ขยายขีดความสามารถของ Mellow สู่ระดับ Systems Programming ทำให้ Mellow สามารถทำงานแบบ Standalone โดยไม่ต้องติดตั้ง Python หรือ C Compiler ใดๆ บนเครื่องปลายทาง:
 
 ### 12.1 การคอมไพล์เป็นไฟล์ไบนารีอิสระ (`mellow build`)
-คุณสามารถแปลงไฟล์ซอร์สโค้ด `.mellow` ให้กลายเป็นไฟล์ปฏิบัติการ `.exe` (PE executable) แบบพกพาได้ทันที:
+แปลงไฟล์ `.mellow` เป็น executable แบบพกพาได้ทันที:
 
 ```powershell
-# คอมไพล์สำหรับเครื่องปัจจุบัน (ค่าเริ่มต้น x86_64)
+# Windows: PE executable (x86_64)
 mellow build app.mellow -o dist/app.exe
 
 # Cross-compile สำหรับ ARM64 Windows
 mellow build app.mellow --target arm64 -o dist/app_arm64.exe
 
+# Linux: ELF executable (ไม่ต้องมี C compiler, link ผ่าน /usr/bin/ld)
+mellow build app.mellow -o dist/app
+
 # รันไฟล์ผลลัพธ์ได้ทันทีโดยไม่ต้องมี mellow runtime ติดตั้งอยู่
-.\dist\app.exe
+./dist/app
 ```
 
 ### 12.2 การเรียกฟังก์ชันภาษา C ภายนอก (Universal C ABI FFI)
 Mellow รองรับการโหลด Shared Library (`.dll` บน Windows, `.so` บน Linux/macOS) และผูกฟังก์ชันแบบ dynamic:
 
 ```mellow
-# โหลด C runtime library
+# โหลด C runtime library (Windows)
 let libc = ffi.load("msvcrt.dll")
 
-# ผูกฟังก์ชัน abs(n: i64) -> i64
-let c_abs = ffi.bind(libc, "abs", "(i64)i64")
+# ผูกฟังก์ชัน: ffi.bind(lib, symbol, return_type, [arg_types])
+let c_abs = ffi.bind(libc, "abs", "i64", ["i64"])
 
-# เรียกใช้งานฟังก์ชัน
-let val = ffi.call(c_abs, -42)
+# เรียกใช้งาน: ffi.call(fn, [args])
+let val = ffi.call(c_abs, [-42])
 print("Abs result:", val) # 42
 
 # คืนทรัพยากรเมื่อเสร็จสิ้น
 ffi.close(libc)
 ```
 
+บน Linux/macOS ใช้ `ffi.load("libc.so.6")` หรือ path ของ `.so` ที่ต้องการ
+
 Type Descriptors ที่รองรับ:
-- `v`: void
-- `i`: 32-bit integer (`i32`)
-- `l` หรือ `i64`: 64-bit integer (`i64`)
-- `f`: 32-bit float (`f32`)
-- `d` หรือ `f64`: 64-bit double (`f64`)
-- `p` หรือ `str`: Pointer หรือ C String (`char*`)
+- `void`
+- `i8` / `i16` / `i32` / `i64`
+- `u8` / `u16` / `u32` / `u64`
+- `f32` / `f64`
+- `bool`
+- `str` / `string` (null-terminated `char*`)
+- `ptr` (`void*`)
 
 ### 12.3 การส่งออกโค้ด Mellow เป็น C Shared Library (`mellow export`)
 คุณสามารถเขียนโมดูลคำนวณใน Mellow แล้ว export เป็น `.dll` พร้อม C Header `.h` อัตโนมัติ:
@@ -464,6 +485,37 @@ int main(void) {
     return 0;
 }
 ```
+
+### 12.4 Cranelift JIT / AOT (v3.1.0)
+v3.1.0 เพิ่ม backend ที่ compile bytecode เป็น machine code จริงด้วย Cranelift
+0.138 โดยไม่ต้องพึ่ง C compiler:
+
+```powershell
+# JIT: compile เป็น native code แล้วรันทันทีใน memory
+mellow run app.mellow --jit
+mellow jit app.mellow
+
+# strict mode: fail ถ้า compile เป็น native ไม่ได้ (ไม่ fallback ไป VM)
+mellow run app.mellow --jit --jit-strict
+
+# AOT: สร้าง native executable (~17 KB บน Linux)
+mellow build app.mellow -o dist/app
+mellow build app.mellow --aot-strict
+
+# บังคับใช้ VM stub แทน native code
+mellow build app.mellow --vm
+```
+
+- type inference เป็น whole-program fixed point: `i64`, `f64`, `bool`, `str`,
+  `I64List`, `F64List` — โค้ดที่ไม่ใส่ annotation จึงยัง compile เป็น native
+  register ได้
+- function call ภายในใช้ `CallConv::Fast`, list indexing/mutation ถูก inline
+  พร้อม bounds check
+- benchmark เทียบ `rustc --edition 2021 -O` อยู่ที่
+  `benchmarks/cranelift_vs_rust/` (1M prime sieve ≈ 0.98x, Mandelbrot ≈ 1.21x,
+  modulo chain ≈ 1.32x)
+
+ดู [`NATIVE_CPU_BACKENDS.md`](NATIVE_CPU_BACKENDS.md) สำหรับรายละเอียด backend
 
 ---
 

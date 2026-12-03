@@ -7,7 +7,7 @@ The goal is to compete with Python/Lua in the *scripting* space by being:
 - **More deterministic** (seed + record/replay)
 - **Better developer UX** (clear errors + stable CLI + good tooling)
 
-> Current release: **2.9.10**. The v1.x entries below are historical notes kept
+> Current release: **3.1.0**. The v1.x entries below are historical notes kept
 > for context; the live stability contract is `docs/STABLE_CORE.md` plus the
 > v3 plan in `docs/V3_STABILITY_PLAN.md`.
 

@@ -69,3 +69,12 @@ mellow_fixture_saves/
 *.pdb
 native/cranelift/target/
 share/mellow/mellow_cl_rt.o
+
+# In-place CPython extension builds (setup.py build_ext --inplace).
+src/mellowlang/*.so
+src/mellowlang/*.dll
+src/mellowlang/*.pyd
+
+# libFuzzer writes hash-named inputs next to the tracked seed corpus.
+native/standalone/fuzz/corpus/*
+!native/standalone/fuzz/corpus/*.mellow
