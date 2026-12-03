@@ -25,8 +25,8 @@ from pathlib import Path
 
 import pytest
 
-from mellowlang.registry.server_groups.handler import Handler
-from mellowlang.registry.server_groups.store import RegistryStore
+from registry_stub.server_groups.handler import Handler
+from registry_stub.server_groups.store import RegistryStore
 
 
 def _run(
@@ -629,40 +629,6 @@ def test_publish_uploads_an_archive_the_registry_stores_verbatim(
     assert meta["filename"] == "package.mpkg"
 
 
-def test_the_python_client_installs_what_the_native_client_published(
-    native_binary: Path, tmp_path: Path, archive_registry: tuple[str, RegistryStore]
-) -> None:
-    registry, store = archive_registry
-    src = _source_package(tmp_path / "interop-demo", "interop-demo", "1.0.0")
-    env = _env(tmp_path)
-    published = _run(native_binary, tmp_path, env, "pkg", "publish", str(src), "--online",
-                     "--registry", registry, "--token", _token_of(store))
-    assert published.returncode == 0, published.stderr
-
-    native_work = tmp_path / "native-proj"
-    native_work.mkdir()
-    installed = _run(native_binary, native_work, _env(tmp_path, registry=registry),
-                     "pkg", "install", "interop-demo", "--project-dir", str(native_work))
-    assert installed.returncode == 0, installed.stderr
-    assert "package installed: interop-demo@1.0.0" in installed.stdout
-
-    python_work = tmp_path / "python-proj"
-    python_work.mkdir()
-    py_env = os.environ.copy()
-    py_env["MELLOW_CONFIG_DIR"] = str(tmp_path / "python-config")
-    for key in ("MELLOW_REGISTRY_URL", "MELLOW_PUBLISH_TOKEN", "MELLOW_REGISTRY_TOKEN"):
-        py_env.pop(key, None)
-    result = subprocess.run(
-        [sys.executable, "-m", "mellowlang", "pkg", "install", "interop-demo", "--online",
-         "--registry", registry, "--project-dir", str(python_work)],
-        capture_output=True, text=True, cwd=python_work, env=py_env, check=False,
-    )
-    assert result.returncode == 0, f"{result.stdout}\n{result.stderr}"
-    package = _installed_current(python_work, "interop-demo") / "package"
-    assert (package / "src" / "main.mellow").read_text(encoding="utf-8") == 'print("interop-demo 1.0.0")\n'
-    assert (package / "mellow.toml").read_text(encoding="utf-8").startswith('name = "interop-demo"')
-
-
 def test_publish_carries_the_documents_into_the_manifest_the_server_keeps(
     native_binary: Path, tmp_path: Path, archive_registry: tuple[str, RegistryStore]
 ) -> None:
@@ -835,46 +801,3 @@ def test_update_with_nothing_to_do_still_reports_the_lockfile(
     )
 
 
-def _python_env(tmp_path: Path) -> dict[str, str]:
-    env = os.environ.copy()
-    for key in ("MELLOW_REGISTRY_URL", "MELLOW_PUBLISH_TOKEN", "MELLOW_REGISTRY_TOKEN"):
-        env.pop(key, None)
-    env["MELLOW_CONFIG_DIR"] = str(tmp_path / "python-config")
-    return env
-
-
-def test_the_python_planner_and_the_native_planner_read_each_others_trees(
-    native_binary: Path, tmp_path: Path, archive_registry: tuple[str, RegistryStore]
-) -> None:
-    registry, _store = archive_registry
-
-    # A tree the native client installed: Python sees the same pending update.
-    native_tree = tmp_path / "native-tree"
-    native_tree.mkdir()
-    _install_pinned(native_binary, tmp_path, native_tree, registry, "remote-demo", "1.2.3")
-    python_check = subprocess.run(
-        [sys.executable, "-m", "mellowlang", "pkg", "update", "--check",
-         "--registry", registry, "--project-dir", str(native_tree)],
-        capture_output=True, text=True, cwd=native_tree, env=_python_env(tmp_path), check=False,
-    )
-    assert python_check.returncode == 0, f"{python_check.stdout}\n{python_check.stderr}"
-    assert "[OK] update check: 1 update(s) available" in python_check.stdout
-    assert "- [UPDATE] remote-demo 1.2.3 -> 1.3.0" in python_check.stdout
-
-    # A tree the Python client installed: the native update replaces it in place.
-    python_tree = tmp_path / "python-tree"
-    python_tree.mkdir()
-    installed = subprocess.run(
-        [sys.executable, "-m", "mellowlang", "pkg", "install", "remote-demo@1.2.3", "--online",
-         "--registry", registry, "--project-dir", str(python_tree)],
-        capture_output=True, text=True, cwd=python_tree, env=_python_env(tmp_path), check=False,
-    )
-    assert installed.returncode == 0, f"{installed.stdout}\n{installed.stderr}"
-
-    applied = _run(native_binary, python_tree, _env(tmp_path, registry=registry),
-                   "pkg", "update", "--project-dir", str(python_tree))
-    assert applied.returncode == 0, applied.stderr
-    assert "- remote-demo@1.3.0" in applied.stdout
-    package = _installed_current(python_tree, "remote-demo") / "package"
-    assert (package / "src" / "main.mellow").read_text(encoding="utf-8") == 'print("remote-demo 1.3.0")\n'
-    assert _lock(python_tree)["packages"]["remote-demo"]["version"] == "1.3.0"

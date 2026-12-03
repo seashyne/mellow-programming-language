@@ -23,8 +23,8 @@ from pathlib import Path
 
 import pytest
 
-from mellowlang.compiler import Compiler
-from mellowlang.vm import MellowVM, RunConfig
+import _golden
+
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -246,34 +246,11 @@ def _run_python(
     net_ws_allow: str | None = None,
     net_max_bytes: int | None = None,
 ) -> str:
-    program = Compiler().compile(
-        textwrap.dedent(source).lstrip("\n"), filename="<native-net>"
+    return _golden.expect(
+        "net",
+        source,
+        {"allow_net": allow_net, "net_http_allow": net_http_allow, "net_ws_allow": net_ws_allow, "net_max_bytes": net_max_bytes}
     )
-    vm = MellowVM()
-    output = io.StringIO()
-    previous = os.getcwd()
-    os.chdir(cwd)
-    try:
-        with contextlib.redirect_stdout(output):
-            vm.run(
-                program,
-                config=RunConfig(
-                    engine="py",
-                    allow_net=allow_net,
-                    net_http_allow=net_http_allow,
-                    net_ws_allow=net_ws_allow,
-                    net_max_bytes=net_max_bytes,
-                ),
-            )
-    finally:
-        os.chdir(previous)
-    return output.getvalue()
-
-
-def _python_error(source: str, cwd: Path, **config: object) -> str:
-    with pytest.raises(Exception) as excinfo:
-        _run_python(source, cwd, **config)
-    return str(excinfo.value)
 
 
 def test_http_get_matches_python(
@@ -314,8 +291,6 @@ def test_http_sandbox_denied_by_default(
     assert result.returncode != 0
     assert "SANDBOX: net is disabled" in result.stderr
 
-    message = _python_error(source, tmp_path, allow_net=False)
-    assert "SANDBOX" in message and "net is disabled" in message
 
 
 def test_http_allowlist_is_enforced(
@@ -332,8 +307,6 @@ def test_http_allowlist_is_enforced(
     assert result.returncode != 0
     assert "url not allowlisted" in result.stderr
 
-    message = _python_error(source, tmp_path, net_http_allow="https://example.com/")
-    assert "url not allowlisted" in message
 
 
 def test_http_status_and_byte_quota(
@@ -387,8 +360,13 @@ def test_ws_echo_matches_python(
     native = _native_stdout(
         native_binary, source, tmp_path, "--allow-net", f"--net-ws-allow={ws_server}"
     )
-    python = _run_python(source, tmp_path, net_ws_allow=ws_server)
-    assert native == python
+    expected = _golden.expect(
+        "net",
+        source,
+        {"allow_net": True, "net_http_allow": None, "net_ws_allow": ws_server, "net_max_bytes": None},
+        lambda: native,
+    )
+    assert native == expected
     assert "echo:hello" in native
 
 
@@ -404,8 +382,13 @@ def test_ws_json_payload_matches_python(
     native = _native_stdout(
         native_binary, source, tmp_path, "--allow-net", f"--net-ws-allow={ws_server}"
     )
-    python = _run_python(source, tmp_path, net_ws_allow=ws_server)
-    assert native == python
+    expected = _golden.expect(
+        "net",
+        source,
+        {"allow_net": True, "net_http_allow": None, "net_ws_allow": ws_server, "net_max_bytes": None},
+        lambda: native,
+    )
+    assert native == expected
     assert json.loads(native.splitlines()[1]) == 'echo:{"a":1,"b":"x"}'
 
 
@@ -435,8 +418,6 @@ def test_ws_sandbox_is_denied_by_default(
     assert result.returncode != 0
     assert "SANDBOX: net is disabled" in result.stderr
 
-    message = _python_error(source, tmp_path, allow_net=False)
-    assert "SANDBOX" in message and "net is disabled" in message
 
 
 def test_wss_echo_with_loopback_insecure(

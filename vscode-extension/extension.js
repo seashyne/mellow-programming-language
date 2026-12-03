@@ -83,8 +83,15 @@ function startClient(context) {
 
   client = new lc.LanguageClient('mellowlang', 'MellowLang Language Server', serverOptions, clientOptions);
   client.setTrace(traceLevel());
-  context.subscriptions.push(client.start());
-  output.appendLine('[MellowLang] Language server started');
+  const started = client.start();
+  context.subscriptions.push(started);
+  started.then(
+    () => output.appendLine('[MellowLang] Language server started'),
+    (err) => output.appendLine(
+      '[MellowLang] Language server unavailable: ' + err +
+      ' (the `mellow lsp` command was removed in 3.1.0; syntax highlighting still works)'
+    )
+  );
 }
 
 async function restartClient(context) {

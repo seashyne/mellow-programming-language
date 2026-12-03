@@ -20,8 +20,8 @@ from pathlib import Path
 
 import pytest
 
-from mellowlang.compiler import Compiler
-from mellowlang.vm import MellowVM, RunConfig
+import _golden
+
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -125,26 +125,11 @@ def _run_python(
     allow_data_write: bool = False,
     max_query_rows: int | None = None,
 ) -> str:
-    program = Compiler().compile(textwrap.dedent(source).lstrip("\n"), filename="<native-data>")
-    vm = MellowVM()
-    output = io.StringIO()
-    previous = os.getcwd()
-    os.chdir(cwd)
-    random.seed(seed)
-    try:
-        with contextlib.redirect_stdout(output):
-            vm.run(
-                program,
-                config=RunConfig(
-                    engine="py",
-                    seed=seed,
-                    allow_data_write=allow_data_write,
-                    data_max_query_rows=max_query_rows,
-                ),
-            )
-    finally:
-        os.chdir(previous)
-    return output.getvalue()
+    return _golden.expect(
+        "data",
+        source,
+        {"seed": seed, "allow_data_write": allow_data_write, "max_query_rows": max_query_rows}
+    )
 
 
 def _same_json(left, right) -> bool:

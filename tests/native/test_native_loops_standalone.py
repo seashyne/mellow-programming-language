@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pytest
 
+import _golden
+
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -38,28 +40,6 @@ def _run_native(binary: Path, source: str, cwd: Path) -> subprocess.CompletedPro
 
 def _native_stdout(binary: Path, source: str, cwd: Path) -> str:
     result = _run_native(binary, source, cwd)
-    assert result.returncode == 0, result.stderr or result.stdout
-    return result.stdout
-
-
-def _run_python(source: str, cwd: Path) -> subprocess.CompletedProcess[str]:
-    script = _write_script(source, cwd)
-    env = os.environ.copy()
-    env["PYTHONPATH"] = os.pathsep.join(
-        [str(ROOT / "src"), env.get("PYTHONPATH", "")]
-    ).rstrip(os.pathsep)
-    return subprocess.run(
-        [sys.executable, "-m", "mellowlang", "run", str(script)],
-        capture_output=True,
-        text=True,
-        cwd=cwd,
-        env=env,
-        check=False,
-    )
-
-
-def _python_stdout(source: str, cwd: Path) -> str:
-    result = _run_python(source, cwd)
     assert result.returncode == 0, result.stderr or result.stdout
     return result.stdout
 
@@ -142,7 +122,8 @@ def test_loop_and_expression_parity(
     native_binary: Path, tmp_path: Path, case: str
 ) -> None:
     source = PARITY_CASES[case]
-    assert _native_stdout(native_binary, source, tmp_path) == _python_stdout(source, tmp_path)
+    native = _native_stdout(native_binary, source, tmp_path)
+    assert native == _golden.expect("loops", source, {}, lambda: native)
 
 
 def test_zero_step_range_is_rejected(native_binary: Path, tmp_path: Path) -> None:
@@ -151,9 +132,6 @@ def test_zero_step_range_is_rejected(native_binary: Path, tmp_path: Path) -> Non
     assert native_result.returncode != 0
     assert "range: step cannot be 0" in native_result.stderr
 
-    python_result = _run_python(source, tmp_path)
-    assert python_result.returncode != 0
-    assert "range: step cannot be 0" in python_result.stderr
 
 
 def test_mismatched_tab_indentation_is_rejected(native_binary: Path, tmp_path: Path) -> None:
@@ -162,6 +140,3 @@ def test_mismatched_tab_indentation_is_rejected(native_binary: Path, tmp_path: P
     assert native_result.returncode != 0
     assert "unexpected indentation" in native_result.stderr
 
-    python_result = _run_python(source, tmp_path)
-    assert python_result.returncode != 0
-    assert "unexpected indentation" in python_result.stderr

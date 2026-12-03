@@ -26,22 +26,12 @@ mellow check hello.mellow
 mellow run hello.mellow
 ```
 
-เลือก engine:
+ตั้งแต่ v3.1.0 เหลือ engine เดียว: `bin/mellow` (native C) ที่ build จาก
+`scripts/build-native.sh` หรือ `./install.sh` ไม่มี Python runtime และไม่มี flag
+`--engine` อีกต่อไป
 
-```powershell
-mellow run hello.mellow --engine=c
-mellow run hello.mellow --engine=py
-mellow run hello.mellow --engine=c --native-required
-```
-
-`--engine` เป็น flag ของ CLI ที่เขียนด้วย Python (`python -m mellowlang`) ส่วน
-`bin/mellow` ที่ build จาก C เป็น native-only และไม่รับ flag นี้ `--engine=c`
-เป็นค่าเริ่มต้นและเป็น path หลักของ release; `--native-required` สั่งให้ fail
-แทนที่จะ fallback ไป Python
-
-**ข้อควรระวัง:** native C engine ไม่ fallback เมื่อเจอ syntax ที่ยังไม่รองรับ
-มันจะรายงาน syntax error ทันที ดังนั้น feature ที่คู่มือระบุว่า `⚠ parser-only`
-จะใช้ได้เฉพาะเส้นทาง Python และถึงอย่างนั้นก็ยังถูก IR pipeline ปฏิเสธ
+**ข้อควรระวัง:** engine ไม่ fallback เมื่อเจอ syntax ที่ยังไม่รองรับ มันจะ
+รายงาน syntax error ทันทีพร้อมบรรทัดและคอลัมน์
 
 ## 2. รูปแบบไฟล์และ block
 
@@ -194,8 +184,8 @@ def fib(n: int) -> int:
 | `str` | string |
 | `bool` | boolean |
 
-`> Runtime: native ✅ · Python IR ❌` — Python reference ยัง parse signature
-รูปแบบนี้ไม่ได้ (`Skill header must be like def name(a,b):`)
+`> Runtime: ✅` — ต้องประกาศให้ตรงรูปแบบ `def name(a, b):`
+ไม่อย่างนั้นจะได้ `Skill header must be like def name(a,b):`
 
 ### Indexed assignment (v3.1.0)
 
@@ -210,7 +200,7 @@ print(values)
 
 ภายใน native runtime นี้ compile เป็น `list.set` (syscall 227)
 
-`> Runtime: native ✅ · Python IR ❌` (`assignment target must be identifier`)
+`> Runtime: ✅` (`assignment target must be identifier`)
 
 ตัวอย่าง Python-style ที่รันได้ด้วย native C:
 
@@ -511,7 +501,7 @@ else:
 ค่าที่ใช้เป็น condition จะถูกประเมินตาม truthiness ของ runtime ควรใช้ boolean
 expression โดยตรงเพื่อให้โค้ดชัดเจน
 
-`> Runtime: native ✅ · Python IR ✅` (`check`/`also` เป็น alias ของ `if`/`elif`)
+`> Runtime: ✅` (`check`/`also` เป็น alias ของ `if`/`elif`)
 
 ## 11. Loop
 
@@ -540,7 +530,7 @@ for index, value in enumerate(["a", "b"]):
 
 ใช้ตัวแปรได้ 1 หรือ 2 ตัว
 
-`> Runtime: native ❌ · Python IR ❌` (foreach unpacking ยังไม่ถูก lower)
+`> Runtime: ❌` (foreach unpacking ยังไม่ถูก lower)
 
 ### while
 
@@ -573,7 +563,7 @@ repeat:
 until attempts >= 3
 ```
 
-`> Runtime: native ✅ · Python IR ✅` (ทั้งสอง engine lower เป็น jump ตรง ๆ แล้ว)
+`> Runtime: ✅` (lower เป็น jump ตรง ๆ)
 
 ### count loop
 
@@ -586,7 +576,7 @@ loop 3 times:
 
 รูปแบบเต็มคือ `loop count < N:` ซึ่งรับ expression แทนจำนวนครั้งก็ได้
 
-`> Runtime: native ✅ · Python IR ✅` — ทั้ง `loop N times:` และ `loop count < N:`
+`> Runtime: ✅` — ทั้ง `loop N times:` และ `loop count < N:`
 ผูกตัวแปร `count` ให้อัตโนมัติ
 
 ### older loop forms
@@ -606,8 +596,8 @@ end
 numeric `for` แบบ Lua รวมปลายทางและรองรับ `start, end, step` แต่โค้ดใหม่ควรใช้
 `for ... in range(...)`
 
-`> Runtime: native ❌ · Python IR ✅` สำหรับ `loop <cond>:` และ `loop <x> in <list>:`
-ส่วน numeric `for i = a, b do ... end` ใช้ได้เฉพาะ Python engine
+`> Runtime: ❌` สำหรับ `loop <cond>:` และ `loop <x> in <list>:`
+รวมถึง numeric `for i = a, b do ... end` — ยังไม่มี lowering ใน native
 
 ## 12. Function
 
@@ -633,7 +623,7 @@ print(greet("Mali"))
 print(greet("Mali", "Hi"))
 ```
 
-`> Runtime: native ✅ · Python IR ✅`
+`> Runtime: ✅`
 
 ### Named argument
 
@@ -644,7 +634,7 @@ file_write("notes.txt", "hello", mode="w")
 named arguments รองรับใน direct call รูปแบบ `name=value` การรองรับของแต่ละ built-in
 ขึ้นกับ API นั้น
 
-`> Runtime: native ❌ · Python IR ❌` (named arguments ยังไม่ถูก lower)
+`> Runtime: ❌` (named arguments ยังไม่ถูก lower)
 
 ### First-class function
 
@@ -659,7 +649,7 @@ let operations = [double]
 print(operations[0](6))
 ```
 
-`> Runtime: native ❌ · Python IR ❌` — เก็บ function ไว้ในตัวแปรได้ แต่เรียกผ่าน
+`> Runtime: ❌` — เก็บ function ไว้ในตัวแปรได้ แต่เรียกผ่าน
 ตัวแปร/สมาชิก list ยังไม่ถูก lower (`CallValExpr`); เรียกด้วยชื่อ function ตรง ๆ
 ได้ตามปกติ
 
@@ -675,7 +665,7 @@ print(square(5))
 lambda เป็น expression บรรทัดเดียว รูปแบบ `skill`, `fn`, `lambda`, `def` และ
 `function` ใช้ได้ แต่แนะนำ `skill(...)` เพื่อแยกจาก function declaration
 
-`> Runtime: native ❌ · Python IR ❌` (parser สร้าง `LambdaExpr` แต่ยังไม่ถูก lower)
+`> Runtime: ❌` (parser สร้าง `LambdaExpr` แต่ยังไม่ถูก lower)
 
 ### Compatibility function
 
@@ -686,7 +676,7 @@ skill add(a, b):
 
 `skill`, `fn` และ `function` เป็น alias ของ `def` เมื่อใช้ประกาศ function แบบ block
 
-`> Runtime: native ✅ · Python IR ✅`
+`> Runtime: ✅`
 
 ## 13. List ขั้นสูง
 
@@ -708,7 +698,7 @@ print("mellow"[0:3])
 หมายเหตุ: parser รับรูปแบบ `[start:stop:step]` แต่ compiler v2.9.0 ยังไม่ใช้ค่า
 `step` จึงยังไม่ควรพึ่งพารูปแบบนี้
 
-`> Runtime: native ✅ · Python IR ✅` — **เฉพาะ list** ทั้งสอง engine ยังไม่รองรับ
+`> Runtime: ✅` — **เฉพาะ list** ยังไม่รองรับ
 string slice (`"mellow"[0:3]` ยัง error) และ native จะปฏิเสธ `[start:stop:step]`
 ด้วยข้อความ `slice step is not supported`
 
@@ -719,7 +709,7 @@ let middle = [2, 3]
 let values = [1, *middle, 4]
 ```
 
-`> Runtime: native ✅ · Python IR ✅` (ทั้งสอง engine ใช้ `list.extend` ต่อท้ายทีละกลุ่ม)
+`> Runtime: ✅` (compile เป็น `list.extend` ต่อท้ายทีละกลุ่ม)
 
 ### List comprehension
 
@@ -730,7 +720,7 @@ let evens = [x for x in range(0, 7) if x % 2 == 0]
 
 comprehension รองรับ loop variable เดียวและ `if` ได้หนึ่งเงื่อนไข
 
-`> Runtime: native ❌ · Python IR ❌` (`ListCompExpr` ยังไม่ถูก lower — ใช้
+`> Runtime: ❌` (`ListCompExpr` ยังไม่ถูก lower — ใช้
 `for` แล้ว `list_push` แทน)
 
 ### List helper
@@ -744,7 +734,7 @@ print(values)
 `put value into list_name` เป็น statement แบบเก่าสำหรับเพิ่มสมาชิก
 โค้ดใหม่สามารถใช้ `list_push(values, 3)` ได้
 
-`> Runtime: native ✅ · Python IR ✅` (native compile เป็น `list.push` syscall 220)
+`> Runtime: ✅` (native compile เป็น `list.push` syscall 220)
 
 ## 14. Error handling
 
@@ -769,7 +759,7 @@ catch:
 รองรับ `try + catch`, `try + finally` หรือทั้งสามส่วน ไม่มี syntax `raise` ใน
 stable core v3.1.0 ข้อผิดพลาดมาจาก runtime หรือ built-in
 
-`> Runtime: native ✅ · Python IR ❌` (native ใช้ handler stack แบบ
+`> Runtime: ✅` (native ใช้ handler stack แบบ
 setjmp/longjmp — `MOP_TRY_BEGIN`/`MOP_TRY_END`/`MOP_RETHROW` — และคืนข้อความ
 ที่อ่านได้ เช่น `division by zero` ไม่ใช่รหัสภายใน `division_by_zero`)
 
@@ -1031,8 +1021,8 @@ print(file_exists("notes.txt"))
 
 filesystem ถูกจำกัดให้อยู่ใน sandbox root และบาง profile ปิด storage ทั้งหมด
 
-`> Runtime: save/load native ❌ · Python IR ✅` — ส่วน `file_*` API รันได้ทั้งสอง
-engine (native มี syscalls 390-397 สำหรับ MSAV envelope)
+`> Runtime: ✅` — ส่วน `file_*` API ใช้ syscalls 390-397
+สำหรับ MSAV envelope
 
 ## 21. Event
 
@@ -1051,7 +1041,7 @@ mellow game.mellow --emit spawn --emit-args '["p1", 100]'
 
 events ยังไม่อยู่ใน Full Native C Core Profile ของ v3.1.0
 
-`> Runtime: native ❌ · Python IR ❌` — ต้องรันผ่าน host ที่เปิด event loop
+`> Runtime: ❌` — ต้องรันผ่าน host ที่เปิด event loop
 (`mellow game.mellow --emit ...`) ไม่ใช่ `mellow run` ธรรมดา
 
 ## 22. Determinism และ sandbox
@@ -1097,10 +1087,10 @@ mellow doctor
 - ไม่มี class, object declaration, decorator
 - **มี** static type annotation แบบ optional (`let x: int = 0`,
   `def f(n: int) -> int:`) และ **มี** indexed assignment (`items[0] = value`)
-  ตั้งแต่ v3.1.0 — เฉพาะ native engine
+  ตั้งแต่ v3.1.0
 - ไม่มี `raise`, `async/await`, generator และ match expression; `yield()` เป็น
   native builtin call ไม่ใช่ generator keyword
-- slice ถูก parse แต่ยังไม่ถูก lower โดย compiler ทั้งสอง engine
+- slice ของ list ใช้ได้ (`a[1:4]`) แต่ slice ของ string ยังไม่ถูก lower
 - events, debugger และ record/replay ยังไม่อยู่ใน Full Native C Core Profile
 - framework, agents, MMG, desktop และ package platform เป็น extended surface ไม่ใช่
   grammar หลักของภาษา
@@ -1109,47 +1099,41 @@ mellow doctor
 
 ```powershell
 mellow check app.mellow
-mellow fmt --check app.mellow
-mellow fmt -w app.mellow
 mellow run tests\fixtures\full_native_core.mellow
 ```
 
-ตรวจว่าโค้ดจะรันบน native ได้จริง (ไม่ใช่แค่ parse ผ่าน):
-
-```powershell
-mellow check app.mellow          # native compiler เป็นผู้ตรวจ
-mellow run app.mellow --engine=c --native-required
-```
+`mellow check` ใช้ native compiler ตัวเดียวกับตอนรัน จึงตรวจได้ว่าโค้ดจะรันได้จริง
+ไม่ใช่แค่ parse ผ่าน
 
 ## 26. ตารางสรุป runtime support
 
-ตารางนี้สรุปผลการทดสอบจริงบน v3.1.0 (`bin/mellow` = native C, `python -m
-mellowlang --engine=py` = Python IR pipeline)
+ตารางนี้สรุปผลการทดสอบจริงบน v3.1.0 หลังถอด Python engine ออก เหลือคอลัมน์
+เดียวคือ `bin/mellow` (native C)
 
-| Feature | native C | Python IR |
-| --- | --- | --- |
-| `let` / `var` / `keep`, assignment, `+=` | ✅ | ✅ |
-| `def` + `return` + default parameter | ✅ | ✅ |
-| `if` / `elif` / `else` | ✅ | ✅ |
-| `while`, `for ... in range(...)`, `break`, `continue` | ✅ | ✅ |
-| list/map literal, index, `f-string` | ✅ | ✅ |
-| parallel assign `let x, y = 1, 2` | ❌ | ✅ |
-| `check` / `also` alias | ✅ | ✅ |
-| `skill` / `fn` / `function` block alias | ✅ | ✅ |
-| `put ... into list` | ✅ | ✅ |
-| `loop <cond>:` / `loop x in list:` / `for i = a, b do` | ❌ | ✅ |
-| `loop N times:` / `loop count < N:` | ✅ | ✅ |
-| `repeat ... until` | ✅ | ✅ |
-| `try` / `catch` / `finally` | ✅ | ❌ |
-| `break` / `continue` ข้าม `finally` | ❌ (compile error) | ❌ |
-| slice `a[1:4]` (list) | ✅ | ✅ |
-| slice บน string | ❌ | ❌ |
-| spread `[1, *xs]` | ✅ | ✅ |
-| list comprehension | ❌ | ❌ |
-| inline lambda `skill(x): ...` | ❌ | ❌ |
-| first-class call `f_var(1)` | ❌ | ❌ |
-| `for i, v in enumerate(...)` | ❌ | ❌ |
-| type annotation, `arr[i] = v` | ✅ | ❌ |
+| Feature | `bin/mellow` |
+| --- | --- |
+| `let` / `var` / `keep`, assignment, `+=` | ✅ |
+| `def` + `return` + default parameter | ✅ |
+| `if` / `elif` / `else` | ✅ |
+| `while`, `for ... in range(...)`, `break`, `continue` | ✅ |
+| list/map literal, index, `f-string` | ✅ |
+| parallel assign `let x, y = 1, 2` | ❌ |
+| `check` / `also` alias | ✅ |
+| `skill` / `fn` / `function` block alias | ✅ |
+| `put ... into list` | ✅ |
+| `loop <cond>:` / `loop x in list:` / `for i = a, b do` | ❌ |
+| `loop N times:` / `loop count < N:` | ✅ |
+| `repeat ... until` | ✅ |
+| `try` / `catch` / `finally` | ✅ |
+| `break` / `continue` ข้าม `finally` | ❌ (compile error) |
+| slice `a[1:4]` (list) | ✅ |
+| slice บน string | ❌ |
+| spread `[1, *xs]` | ✅ |
+| list comprehension | ❌ |
+| inline lambda `skill(x): ...` | ❌ |
+| first-class call `f_var(1)` | ❌ |
+| `for i, v in enumerate(...)` | ❌ |
+| type annotation, `arr[i] = v` | ✅ |
 
 ## 27. Native backend: JIT และ AOT (v3.1.0)
 

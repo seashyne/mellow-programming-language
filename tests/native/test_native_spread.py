@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pytest
 
+import _golden
+
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -38,24 +40,6 @@ def _run_native(binary: Path, source: str, cwd: Path) -> subprocess.CompletedPro
 
 def _native_stdout(binary: Path, source: str, cwd: Path) -> str:
     result = _run_native(binary, source, cwd)
-    assert result.returncode == 0, result.stderr or result.stdout
-    return result.stdout
-
-
-def _python_stdout(source: str, cwd: Path) -> str:
-    script = _write_script(source, cwd)
-    env = os.environ.copy()
-    env["PYTHONPATH"] = os.pathsep.join(
-        [str(ROOT / "src"), env.get("PYTHONPATH", "")]
-    ).rstrip(os.pathsep)
-    result = subprocess.run(
-        [sys.executable, "-m", "mellowlang", "run", str(script)],
-        capture_output=True,
-        text=True,
-        cwd=cwd,
-        env=env,
-        check=False,
-    )
     assert result.returncode == 0, result.stderr or result.stdout
     return result.stdout
 
@@ -97,6 +81,5 @@ CASES = {
 @pytest.mark.parametrize("case", sorted(CASES))
 def test_spread_parity(native_binary: Path, tmp_path: Path, case: str) -> None:
     source = CASES[case]
-    assert _native_stdout(native_binary, source, tmp_path) == _python_stdout(
-        source, tmp_path
-    )
+    native = _native_stdout(native_binary, source, tmp_path)
+    assert native == _golden.expect("spread", source, {}, lambda: native)

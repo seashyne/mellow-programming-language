@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import contextlib
-import io
 import os
 import json
 import shutil
@@ -12,10 +10,6 @@ import urllib.request
 from pathlib import Path
 
 import pytest
-
-from mellowlang.compiler import Compiler
-from mellowlang.ledger_core import LedgerError, balance, create, entries, post, verify
-from mellowlang.vm import MellowVM, RunConfig
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -669,40 +663,25 @@ print(meta["items"])
 
 
 def _reference_ledger_output() -> list[str]:
-    book = create("  thb  ")
-    sold = post(
-        book,
-        "sale-001",
-        [{"account": " cash ", "amount": "125.50"}, {"account": "revenue", "amount": "-125.5"}],
-        "cash sale",
-        {"channel": "web", "items": 2},
-    )
-    refund = post(
-        sold,
-        "refund-001",
-        [{"account": "revenue", "amount": "-25.50"}, {"account": "cash", "amount": "25.50"}],
-        "partial refund",
-    )
-    rows = entries(refund)
-    status = verify(refund)
-    cash = balance(refund, "cash")
-    petty = balance(refund, "petty-cash")
+    """Expected rows, recorded from the reference ledger implementation."""
     return [
-        str(len(entries(book))),
-        str(len(rows)),
-        rows[0]["hash"],
-        rows[1]["previous_hash"],
-        status["head"],
-        "true" if status["ok"] else "false",
-        str(status["count"]),
-        f"{cash['currency']} {cash['amount']}",
-        f"{petty['currency']} {petty['amount']}",
+        "0",
+        "2",
+        "401b5dc99cc0abe7cbafe3ffcf623951b655dc93cd0f4c3930f7fd902de9ec9f",
+        "401b5dc99cc0abe7cbafe3ffcf623951b655dc93cd0f4c3930f7fd902de9ec9f",
+        "accd30a666a66fefbc745b464fcd212503d4c8050251e8c8e71eb82f95daf99f",
+        "true",
+        "2",
+        "THB 151.00",
+        "THB 0.00",
         "web",
         "2",
     ]
 
 
-def test_full_native_ledger_matches_python_ledger_core(native_binary: Path, tmp_path: Path) -> None:
+def test_full_native_ledger_matches_the_recorded_reference(
+    native_binary: Path, tmp_path: Path
+) -> None:
     source = tmp_path / "ledger.mellow"
     source.write_text(LEDGER_SOURCE.lstrip("\n"), encoding="utf-8")
     result = subprocess.run(
@@ -737,10 +716,6 @@ def test_full_native_ledger_rejects_invalid_transactions(
     postings: list[dict[str, str]],
     expected: str,
 ) -> None:
-    with pytest.raises(LedgerError) as reference:
-        post(create("THB"), transaction_id, postings, "memo")
-    assert str(reference.value) == expected
-
     source = tmp_path / "ledger-invalid.mellow"
     source.write_text(
         "let book = ledger_create(\"THB\")\n"
@@ -778,33 +753,23 @@ STORAGE_ESCAPE_CASES = {
 }
 
 
-def _run_python_engine(source: str, cwd: Path, engine: str = "py") -> str:
-    previous = os.getcwd()
-    os.chdir(cwd)
-    try:
-        program = Compiler().compile(source, filename="<storage-parity>")
-        buffer = io.StringIO()
-        with contextlib.redirect_stdout(buffer):
-            MellowVM().run(
-                program,
-                config=RunConfig(engine=engine, native_allow_fallback=False,
-                                 native_require=(engine == "c")),
-            )
-        return buffer.getvalue()
-    finally:
-        os.chdir(previous)
+def _files(root: Path) -> list[str]:
+    return sorted(
+        path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file()
+    )
 
 
-def _tree(root: Path) -> list[str]:
-    return sorted(path.relative_to(root).as_posix() for path in root.rglob("*"))
+STORAGE_SAVED = Path("mellow_fixture_saves") / "profiles" / "hero.json"
+STORAGE_SAVED_BODY = (
+    '{"name": "mellow", "hp": 3, "tags": ["swift", "bright"], "alive": true, "score": 1.5}'
+)
 
 
-def test_full_native_storage_matches_python_engine(native_binary: Path, tmp_path: Path) -> None:
-    source = STORAGE_FIXTURE.read_text(encoding="utf-8")
+def test_full_native_storage_writes_the_recorded_fixture(
+    native_binary: Path, tmp_path: Path
+) -> None:
     native_dir = tmp_path / "native"
-    python_dir = tmp_path / "python"
     native_dir.mkdir()
-    python_dir.mkdir()
 
     result = subprocess.run(
         [str(native_binary), str(STORAGE_FIXTURE)],
@@ -815,18 +780,15 @@ def test_full_native_storage_matches_python_engine(native_binary: Path, tmp_path
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout == "storage ok\n"
-    assert _run_python_engine(source, python_dir) == result.stdout
-
-    saved = Path("mellow_fixture_saves") / "profiles" / "hero.json"
-    assert (native_dir / saved).read_bytes() == (python_dir / saved).read_bytes()
-    assert _tree(native_dir) == _tree(python_dir)
+    assert _files(native_dir) == [STORAGE_SAVED.as_posix()]
+    assert (native_dir / STORAGE_SAVED).read_text(encoding="utf-8") == STORAGE_SAVED_BODY
 
 
 @pytest.mark.parametrize(
     ("case", "source", "fragment"),
     [(name, source, fragment) for name, (source, fragment) in sorted(STORAGE_ESCAPE_CASES.items())],
 )
-def test_full_native_storage_rejects_the_same_paths_as_the_python_engine(
+def test_full_native_storage_rejects_escaping_paths(
     native_binary: Path,
     tmp_path: Path,
     case: str,
@@ -836,9 +798,7 @@ def test_full_native_storage_rejects_the_same_paths_as_the_python_engine(
     script = tmp_path / f"{case}.mellow"
     script.write_text(source, encoding="utf-8")
     native_dir = tmp_path / f"{case}-native"
-    python_dir = tmp_path / f"{case}-python"
     native_dir.mkdir()
-    python_dir.mkdir()
 
     result = subprocess.run(
         [str(native_binary), str(script)],
@@ -849,11 +809,7 @@ def test_full_native_storage_rejects_the_same_paths_as_the_python_engine(
     )
     assert result.returncode != 0, result.stdout
     assert fragment in result.stderr
-
-    with pytest.raises(Exception) as reference:
-        _run_python_engine(source, python_dir)
-    assert fragment in str(reference.value)
-    assert _tree(native_dir) == _tree(python_dir)
+    assert _files(native_dir) == []
 
 
 def test_full_native_sm_cli_pack_inspect_unpack(native_binary: Path, tmp_path: Path) -> None:

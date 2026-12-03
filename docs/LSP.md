@@ -1,80 +1,27 @@
-# Mellow Language Server
+# Editor support (LSP)
 
-Mellow LSP เพิ่ม diagnostics, completion, hover, document symbols และ
-go-to-definition ให้ไฟล์ `.mellow` และ `.mel`
+**Python LSP server ถูกถอดออกใน MellowLang 3.1.0** คำสั่ง `mellow lsp` ไม่มีอยู่แล้ว
+เพราะ CLI เหลือ binary C ตัวเดียวและไม่มี language server ติดไปด้วย
 
-## 1. ติดตั้ง LSP backend
+## สิ่งที่ยังใช้ได้
 
-จาก project checkout:
+- Syntax highlighting, bracket matching และ comment toggling สำหรับไฟล์ `.mellow`
+  ผ่าน VS Code extension ที่มากับ repo (`vscode-extension/`)
+- `mellow check <file>` เป็น syntax/semantic check ที่เร็วและเอาไปใช้ใน
+  pre-commit hook, CI หรือ editor build command ได้
+- `mellow run <file>` สำหรับ feedback ทันที
 
-```powershell
-python -m pip install -e ".[lsp]"
-mellow doctor
-```
+## สิ่งที่หายไป
 
-ผลของ `mellow doctor` ควรแสดง:
+- diagnostics จาก language server (hover, go-to-definition, completion,
+  rename, formatting)
+- `mellow fmt` ซึ่งอยู่ใน Python tooling layer เดียวกัน
 
-```text
-LSP ready     : True
-[OK] lsp_runtime: LSP backend ready
-```
+extension จะตรวจว่าไม่มี server แล้วเขียนข้อความลง output channel แทนการ retry
+ดังนั้นติดตั้งไว้ก็ยังปลอดภัย
 
-## 2. ใช้กับ VS Code
+## ถ้าจะทำ language server ใหม่
 
-ติดตั้ง dependency และสร้าง VSIX:
-
-```powershell
-cd vscode-extension
-npm install
-npx @vscode/vsce package
-```
-
-จากนั้นใน VS Code:
-
-1. เปิด Extensions
-2. กดเมนู `...`
-3. เลือก `Install from VSIX...`
-4. เลือกไฟล์ `.vsix` ใน `vscode-extension`
-5. เปิดไฟล์ `.mellow`
-
-extension จะเรียก `mellow lsp` ให้อัตโนมัติ ไม่ต้องเปิดคำสั่งนี้แยกใน terminal
-
-หาก `mellow` ไม่อยู่ใน PATH ให้เปิด Settings แล้วกำหนด
-`MellowLang: Executable Path` เป็น path เต็มของ `mellow.exe` หรือ `mellow.cmd`
-
-## 3. ตรวจสถานะใน VS Code
-
-- เปิด `View > Output`
-- เลือก channel `MellowLang`
-- ใช้ Command Palette: `MellowLang: Run Doctor`
-- ใช้ Command Palette: `MellowLang: Restart Language Server`
-
-## 4. เปิดจาก terminal
-
-```powershell
-mellow lsp
-```
-
-คำสั่งนี้ใช้ stdio และจะรอ editor เชื่อมต่อ จึงไม่คืน prompt จนกว่าจะปิด client
-หรือกด `Ctrl+C` การค้างอยู่ในสถานะนี้เป็นพฤติกรรมปกติ ไม่ใช่โปรแกรมหยุดทำงาน
-
-ดูคำแนะนำ:
-
-```powershell
-mellow lsp --help
-```
-
-## 5. แก้ปัญหา
-
-```powershell
-mellow doctor --strict
-where.exe mellow
-python -m pip show mellowlang pygls lsprotocol
-```
-
-หาก version ของ launcher และ source ไม่ตรงกัน:
-
-```powershell
-python -m pip uninstall mellowlang
-python -m pip install -e ".[lsp]"
-```
+ควรเป็น client บาง ๆ ที่อ่านผลจาก `mellow check` แทนการเขียนภาษาใหม่
+อีกรอบ เพราะ native compiler ผลิต diagnostic รูปแบบ `file:line:col: message`
+อยู่แล้ว (ถ้าต้องการ machine-readable ให้เพิ่ม `--json` ที่คำสั่งนี้ก่อน)

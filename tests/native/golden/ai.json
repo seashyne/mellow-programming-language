@@ -1,0 +1,20 @@
+{
+ "029f1aedcc86a5e6b9ede4e22c84c262": "64\n0\n0\n0\n0.883978\n0.143315\n1\nOffline RAG summary for 'hello': best matches suggest hello world\nHi Mellow\n",
+ "15122fd12e2b38ee290088a70b38ad72": "64\n0\n0\n0\n0.883978\n0.143315\n1\nOffline RAG summary for 'hello': best matches suggest hello world\nHi Mellow\n",
+ "186b691ef6345eb7a1369e023d56fd4e": "demo_1\nsys\nTo train a model: ai.model_create(name, layers), then ai.train(name, data, labels).\n1\n1\n",
+ "1caa26bd82eec9d59644abd6def3cc02": "mellow-native-c\n19\n50\n-1.22474\n0\n1.22474\n3\n1\nmellow-native-c\n3\n",
+ "328285eb7d10c5ebc9e75c4108ee8de4": "0\nready\n1\n2\nconfigured\nSummarize this text\n64\nTo train a model: ai.model_create(name, layers), then ai.train(name, data, labels).\n1\n['only']\n",
+ "33d668469140964975e63199371f17e2": "python-reference\n19\n50\n-1.2247356859083902\n0\n1.2247356859083902\n3\n1\npython-reference\n3\n",
+ "3cbf0a518ed2d0882b86aa6b80883da2": "length\ncdaa\n2\n4\nassistant\nc\naa\n2\n",
+ "69d17f2c35a4a32313a907d157d7ab5d": "created\n20.723266\n0.0706\n0\n5\nclassify\n1\n",
+ "7467ddde16081b8cea67e26e41999305": "4\n16\n4\nabcd\ntiny-causal-char-lm\n1.411466\n4.101966\n9\n17\n1.299283\n3.666667\nabcabcabcab\n8\n3\n9\n3\n3\nkernels-ready\ncpu-threaded\n",
+ "76eff763b84e014956e45b7d1769e897": "demo_1\nsys\nTo train a model: ai.model_create(name, layers), then ai.train(name, data, labels).\n1\n1\n",
+ "8b7f313025a9c72c03518f2ff6b9e1ba": "cross\n17\nabcabcab\n",
+ "94cda72c201c5dc8dbefe5cbf67bee8e": "0.639427\n0\n14\n-2\n",
+ "9bdd54a62af6c2432915bde66452b16f": "mellow_models/handoff.mmodel\n",
+ "a73e41cf819010250e7c0235c483814e": "created\n20.7233\n0.0706\n0\n5\nclassify\n1\n",
+ "bfabe7bba16cf47271f0b2d62c099009": "length\ncdaa\n2\n4\nassistant\nc\naa\n2\n",
+ "eece61c4f9d978bf73aa89b262809ee0": "0\nready\n1\n2\nconfigured\nSummarize this text\n64\nTo train a model: ai.model_create(name, layers), then ai.train(name, data, labels).\n1\n['only']\n",
+ "f278adf5c9651877a8155c377921f371": "0.6394267984578837\n0\n14\n-2\n",
+ "feea7803b9894cccb818bc39a5869003": "4\n16\n4\nabcd\ntiny-causal-char-lm\n1.41147\n4.10197\n9\n17\n1.29928\n3.66667\nabcabcabcab\n8\n3\n9\n1\n3\nkernels-ready\ncpu-threaded\n"
+}

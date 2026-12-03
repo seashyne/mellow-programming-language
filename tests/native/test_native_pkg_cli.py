@@ -1,9 +1,8 @@
 """Standalone C parity for the native package CLI.
 
-The C package manager mirrors src/mellowlang/packages for the local registry:
-manifest shapes, lockfile and alias JSON, and the installed layout must match
-what the Python reference writes. These cases exercise the native binary end to
-end, so they also prove the CLI works with no Python on PATH.
+The C package manager owns the local registry layout: manifest shapes,
+lockfile and alias JSON, and the installed tree. These cases exercise the
+native binary end to end, so they also prove the CLI needs no Python at all.
 """
 
 from __future__ import annotations

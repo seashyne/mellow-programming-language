@@ -1,12 +1,11 @@
-# Installing MellowLang 2.9.6
+# Installing MellowLang 3.1.0
 
-Mellow 2.9.6 is a C-first release. The recommended installation path is the
-standalone native `mellow` executable, which can run and check `.mellow` files
-without Python.
+Mellow 3.1.0 ships one runtime: the standalone native `mellow` executable. It
+runs, checks, builds, packages and debugs `.mellow` files with no Python on the
+machine at all.
 
-Python tooling still exists for development-only features such as the legacy
-package CLI surface, LSP backend, extended tests, and some experimental tools.
-Install it only when you need those tools.
+Build it with `scripts/build-native.sh`, or run `./install.sh`, which installs
+to `<prefix>/bin/mellow`.
 
 ## What gets installed
 
@@ -474,24 +473,16 @@ path:
 MELLOW_NATIVE_EXE=/path/to/mellow mellow doctor
 ```
 
-## Optional Python tooling
+## Tests
 
-Only install the Python package when you need compatibility tooling:
+The test harness is Python (pytest) but only drives the binary as a
+subprocess:
 
 ```bash
-python -m pip install -e .[lsp]
-python -m pip install -e .[all]
+python -m pip install pytest
+scripts/build-native.sh --release --out bin/mellow
+python -m pytest -q tests/native
 ```
-
-Use cases:
-
-- LSP backend during editor development
-- extended package/registry commands not yet migrated to C
-- full pytest suite
-- experimental AI, media, MELV bridge, and framework tooling
-
-If you install Python tooling and native Mellow on the same machine, keep the
-native `bin` directory before Python `Scripts` on PATH.
 
 ## VS Code extension
 

@@ -1,6 +1,14 @@
 # Testing MellowLang
 
-This repo uses **pytest** for automated tests.
+This repo uses **pytest** for automated tests. The tests only need Python as a
+runner: every case drives the compiled `bin/mellow` binary as a subprocess.
+
+## Prepare
+
+```bash
+scripts/build-native.sh --release --out bin/mellow
+python -m pip install pytest
+```
 
 ## Run all tests
 
@@ -28,28 +36,19 @@ python -m pytest -q tests/test_cli.py
 python -m pytest -q -k doctor
 ```
 
-## Lint / format (CLI)
-
-These are developer tools for scripts (not Python code):
+## Syntax check (CLI)
 
 ```bash
 mellow check path/to/file.mellow
-mellow fmt path/to/file.mellow --check
-mellow fmt path/to/file.mellow -w
 ```
+
+`mellow fmt` was part of the removed Python tooling layer.
 
 ## Mellow script tests
 
-`mellow test` runs `.mellow` files directly. It is the preferred language-level
-test command for examples, conformance fixtures, and eventual native gates.
-
-```bash
-mellow test tests/language/fixtures --engine=py
-mellow test tests/language/fixtures --engine=c
-mellow test tests/language/fixtures --engine=dual
-mellow test tests/language/fixtures --engine=py --json
-mellow test tests/language/fixtures --engine=c --native-required
-```
+There is no `mellow test` subcommand any more (it belonged to the removed Python
+CLI). Language-level tests live in `tests/native` and `tests/e2e` and run
+through pytest; individual scripts run with `mellow run`.
 
 If a test file has a sibling golden output file, stdout must match exactly:
 

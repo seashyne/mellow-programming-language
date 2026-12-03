@@ -20,6 +20,25 @@
   100M serialized modulo chain: 445.2 ms vs 336.0 ms [1.32x], 16.7 KB AOT ELF vs 4,388 KB Rust binary).
 - Native Cranelift parity and fallback regression tests in `tests/native/test_cranelift_native.py`.
 
+### Removed
+- **The Python reference engine (`src/mellowlang`, 304 files) is gone.** `bin/mellow`
+  is the only runtime; it never shells out to Python. Deleted with it: the pip
+  package (`pyproject.toml` now only configures pytest), `main.py`, `setup.py`,
+  the PyInstaller deb/pkg/Inno-Setup packaging, and the Python-only CLI surface
+  (`lsp`, `debug`, `record`/`replay`, `fmt`, `test`, `web`, `bench`, `agents`,
+  `playground`, `marketplace`, `control-plane`, metrics/queues/jobs, MMG video/GPU,
+  registry server). See `docs/LSP.md` for what editor support remains.
+- Python-only tests (`tests/core`, `tests/language`, `tests/test_v*.py`) and the
+  Python-vs-native parity suites. `tests/native` and `tests/e2e` now drive the
+  compiled binary and compare against recorded expectations
+  (`tests/native/golden/`, `tests/native/_golden.py`).
+
+### Changed
+- `install.sh` installs the native binary only: no Python, no pip, no CMake.
+  `scripts/build-native.sh` builds the CLI with a single `cc` invocation.
+- CI builds and tests the native binary; the Python jobs that exercised the
+  deleted package are gone.
+
 ### Fixed
 - `mellow build` on Linux/POSIX now resolves native ELF runner stubs (`stub_x86_64`, `mellow-stub-runner`, `stub_runner`)
   and omits the `.exe` default output suffix instead of bundling Windows PE stubs.

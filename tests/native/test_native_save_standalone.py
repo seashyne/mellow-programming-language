@@ -16,11 +16,6 @@ from pathlib import Path
 
 import pytest
 
-from mellowlang import save_core
-from mellowlang.compiler import Compiler
-from mellowlang.vm import MellowVM, RunConfig
-
-
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -73,59 +68,6 @@ def _native_stdout(
     return result.stdout
 
 
-def _run_python(
-    source: str,
-    cwd: Path,
-    data_home: Path,
-    extra_env: dict[str, str] | None = None,
-) -> subprocess.CompletedProcess[str]:
-    script = _write_script(source, cwd)
-    env = os.environ.copy()
-    env["PYTHONPATH"] = os.pathsep.join(
-        [str(ROOT / "src"), env.get("PYTHONPATH", "")]
-    ).rstrip(os.pathsep)
-    env.update(_data_root_env(data_home))
-    if extra_env:
-        env.update(extra_env)
-    return subprocess.run(
-        [sys.executable, "-m", "mellowlang", "run", str(script)],
-        capture_output=True,
-        text=True,
-        cwd=cwd,
-        env=env,
-        check=False,
-    )
-
-
-def _python_stdout(source: str, cwd: Path, data_home: Path) -> str:
-    result = _run_python(source, cwd, data_home)
-    assert result.returncode == 0, result.stderr or result.stdout
-    return result.stdout
-
-
-def _python_quota_error(
-    source: str, cwd: Path, data_home: Path, **config: object
-) -> str:
-    """Run the reference VM in-process with a quota config the CLI cannot set."""
-    original = save_core._user_data_root
-    save_core._user_data_root = lambda: Path(data_home)
-    previous = os.getcwd()
-    os.chdir(cwd)
-    try:
-        program = Compiler().compile(
-            textwrap.dedent(source).lstrip("\n"), filename="<native-save>"
-        )
-        with pytest.raises(Exception) as excinfo:
-            MellowVM().run(
-                program,
-                config=RunConfig(engine="py", allow_save=True, **config),
-            )
-        return str(excinfo.value)
-    finally:
-        os.chdir(previous)
-        save_core._user_data_root = original
-
-
 ROUNDTRIP = """
     save_init("mellow.parity")
     save_set("hp", 120)
@@ -146,16 +88,23 @@ ROUNDTRIP = """
 """
 
 
-def test_save_roundtrip_matches_python(native_binary: Path, tmp_path: Path) -> None:
+ROUNDTRIP_EXPECTED = (
+    "true\n120\nhero\n[a, b]\n[slot1]\n[slot1, slot2]\ntrue\n[slot2]\n"
+)
+
+
+def test_save_roundtrip_matches_the_recorded_output(
+    native_binary: Path, tmp_path: Path
+) -> None:
     native_home = tmp_path / "native-data"
-    python_home = tmp_path / "python-data"
     native_out = _native_stdout(native_binary, ROUNDTRIP, tmp_path, native_home)
-    python_out = _python_stdout(ROUNDTRIP, tmp_path, python_home)
-    assert native_out == python_out
+    assert native_out == ROUNDTRIP_EXPECTED
     assert (native_home / "mellow.parity" / "saves" / "slot2.msav").is_file()
 
 
-def test_native_save_is_readable_by_python(native_binary: Path, tmp_path: Path) -> None:
+def test_native_save_is_readable_in_a_fresh_process(
+    native_binary: Path, tmp_path: Path
+) -> None:
     data_home = tmp_path / "shared-data"
     _native_stdout(native_binary, ROUNDTRIP, tmp_path, data_home)
 
@@ -166,26 +115,8 @@ def test_native_save_is_readable_by_python(native_binary: Path, tmp_path: Path) 
         print(save_get("name", ""))
         print(save_list())
     """
-    assert _python_stdout(read_back, tmp_path, data_home) == "true\n99\nhero\n[slot2]\n"
-
-
-def test_python_save_is_readable_by_native(native_binary: Path, tmp_path: Path) -> None:
-    data_home = tmp_path / "shared-data"
-    write_from_python = """
-        save_init("mellow.parity")
-        save_set("hp", 7)
-        save_commit("from-python")
-    """
-    _python_stdout(write_from_python, tmp_path, data_home)
-
-    read_back = """
-        save_init("mellow.parity")
-        print(save_load("from-python"))
-        print(save_get("hp", 0))
-        print(save_list())
-    """
     assert _native_stdout(native_binary, read_back, tmp_path, data_home) == (
-        "true\n7\n[from-python]\n"
+        "true\n99\nhero\n[slot2]\n"
     )
 
 
@@ -213,7 +144,7 @@ def test_native_save_tamper_is_rejected(native_binary: Path, tmp_path: Path) -> 
     assert "SAVE_TAMPERED" in result.stderr
 
 
-def test_native_save_slot_quota_matches_python(native_binary: Path, tmp_path: Path) -> None:
+def test_native_save_slot_quota(native_binary: Path, tmp_path: Path) -> None:
     source = """
         save_init("mellow.parity")
         save_set("hp", 1)
@@ -230,13 +161,8 @@ def test_native_save_slot_quota_matches_python(native_binary: Path, tmp_path: Pa
     assert result.returncode != 0
     assert "SAVE_QUOTA_SLOTS" in result.stderr
 
-    python_error = _python_quota_error(
-        source, tmp_path, tmp_path / "quota-python", save_slots_max=1
-    )
-    assert "SAVE_QUOTA_SLOTS" in python_error
 
-
-def test_native_save_byte_quota_matches_python(native_binary: Path, tmp_path: Path) -> None:
+def test_native_save_byte_quota(native_binary: Path, tmp_path: Path) -> None:
     source = """
         save_init("mellow.parity")
         save_set("blob", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
@@ -251,8 +177,3 @@ def test_native_save_byte_quota_matches_python(native_binary: Path, tmp_path: Pa
     )
     assert result.returncode != 0
     assert "SAVE_QUOTA_BYTES" in result.stderr
-
-    python_error = _python_quota_error(
-        source, tmp_path, tmp_path / "bytes-python", save_bytes_max=16
-    )
-    assert "SAVE_QUOTA_BYTES" in python_error

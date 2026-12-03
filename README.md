@@ -77,24 +77,18 @@ For now, standalone C remains the main supported path; `mellow_runtime.h` is a
 provisional wrapper for trying host embedding before the runtime ABI is marked
 stable.
 
-Without installing the Python package, build and run the standalone native
-runtime from the same output layout used by CI:
+Build the standalone native runtime with a single C compiler — no Python and
+no CMake required:
 
-```powershell
-cmake -S native\standalone -B build\standalone-release -DCMAKE_BUILD_TYPE=Release
-cmake --build build\standalone-release --config Release
-build\standalone-release\Release\mellow.exe run examples\hello.mellow
+```bash
+scripts/build-native.sh --release --out build/native/mellow
+build/native/mellow run examples/hello.mellow
 ```
+
+Or run `./install.sh`, which copies the prebuilt `bin/mellow` when present and
+otherwise builds it, then installs it to `<prefix>/bin/mellow`.
 
 Full install guide: [`docs/INSTALL.md`](docs/INSTALL.md)
-
-Python module entry points remain available for development tooling:
-
-```powershell
-$env:PYTHONPATH = "src"
-python -m mellowlang --version
-python -m mellowlang run examples\hello.mellow
-```
 
 คู่มือการใช้งานภาษา Mellow (User Guide): [docs/USER_GUIDE.md](docs/USER_GUIDE.md)
 
@@ -225,27 +219,16 @@ Direct script invocation has been removed. Use explicit commands such as
 `mellow run <file>` and `mellow check <file-or-dir>`.
 
 Commands such as formatting, package/module registry helpers, LSP, media
-bridges, and agent tooling still live in the optional Python tooling layer while
-the native C CLI is being expanded. Keep new language/runtime behavior in the
-native path first, then expose tooling around it.
+The CLI is the native C binary. The Python reference engine (`src/mellowlang`)
+was removed in 3.1.0; `bin/mellow` is the only runtime and it never shells out
+to Python.
 
 ## Optional Features
 
-The default install keeps core Mellow lightweight. Python is optional tooling,
-not the primary runtime. Install Python extras only when you need them:
-
-```powershell
-python -m pip install -e .[lsp]       # language server
-python -m pip install -e .[net]       # websocket/network helpers
-python -m pip install -e .[security]  # signing and secure-save helpers
-python -m pip install -e .[video]     # optional MELV common-video bridge
-python -m pip install -e .[all]       # all optional features
-```
-
-Native MELV2 pack/inspect/validate/extract is dependency-free. The `video` extra
-is only for bridge commands that import/export common video files.
-
-`mellow doctor` reports which optional features are available in the current Python environment.
+Native MELV2 pack/inspect/validate/extract is dependency-free, and the package
+manager, registry client, HTTP/WebSocket helpers, FFI, save, ledger, data and
+AI built-ins all ship inside the binary. `mellow doctor` reports what the
+current build supports.
 
 ## Performance
 

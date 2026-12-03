@@ -1,0 +1,6 @@
+{
+ "0c946856b7c4d04d3f11faec1d0ab5ff": "{\"ok\": true, \"echo\": {\"a\": 1, \"b\": \"x\"}, \"auth\": \"Bearer tok456\"}\n",
+ "18b323f134cf736bb287a6b583a16aa0": "{\"ok\": true, \"path\": \"/hello\", \"auth\": \"Bearer tok123\"}\n",
+ "880a2c51015ff5ae6caea1dd5ddcb87e": "true\n\"echo:{\\\"a\\\":1,\\\"b\\\":\\\"x\\\"}\"\ntrue\n",
+ "8c6fd56efe8b198eefce637c58dc7797": "true\n\"echo:hello\"\ntrue\n"
+}
