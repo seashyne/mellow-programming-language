@@ -247,12 +247,37 @@ fail:
     return 0;
 }
 
+static int mc_path_is_dir(const char *path){
+    struct stat st;
+#ifdef S_ISDIR
+    return stat(path,&st)==0&&S_ISDIR(st.st_mode);
+#elif defined(S_IFDIR)
+    return stat(path,&st)==0&&(st.st_mode&S_IFDIR)!=0;
+#elif defined(_S_IFDIR)
+    return stat(path,&st)==0&&(st.st_mode&_S_IFDIR)!=0;
+#else
+    (void)path;(void)st;
+    return 0;
+#endif
+}
+
 int mellow_compile_file(const char *path,MNativeProgram *out,char *error,size_t error_cap){
     FILE *f=fopen(path,"rb");long size;char *source;int ok;
+    if(mc_path_is_dir(path)){
+        if(error&&error_cap)snprintf(error,error_cap,"cannot compile a directory: %s",path);
+        return 0;
+    }
     if(!f){if(error&&error_cap)snprintf(error,error_cap,"cannot open %s",path);return 0;}
     fseek(f,0,SEEK_END);size=ftell(f);fseek(f,0,SEEK_SET);
+    if(size<0){
+        if(error&&error_cap)snprintf(error,error_cap,"cannot read %s",path);
+        fclose(f);return 0;
+    }
     source=(char*)calloc((size_t)size+1,1);
-    if(!source||fread(source,1,(size_t)size,f)!=(size_t)size){free(source);fclose(f);return 0;}
+    if(!source||fread(source,1,(size_t)size,f)!=(size_t)size){
+        if(error&&error_cap)snprintf(error,error_cap,"cannot read %s",path);
+        free(source);fclose(f);return 0;
+    }
     fclose(f);ok=mellow_compile_source(source,path,out,error,error_cap);free(source);return ok;
 }
 
