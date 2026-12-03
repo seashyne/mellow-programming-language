@@ -10,35 +10,24 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Set-Location $repoRoot
 
 $checkJobs = [ordered]@{
-    workspace = @("python", "-m", "pytest", "tests/test_workspace_boundaries.py", "-q")
-    native    = @("ctest", "--test-dir", "build/standalone-release", "-C", "Release", "--output-on-failure")
-    nativePy  = @("python", "-m", "pytest", "tests/native", "-q")
-    python    = @("python", "-m", "pytest", "tests/core", "tests/test_quality_gates.py", "-q")
-    language  = @("python", "-m", "pytest", "tests/language", "-q")
-    packages  = @("python", "-m", "pytest", "tests/test_v157_core_packages.py", "-q")
-    benchmark = @("python", "benchmarks/run_all.py", "--profile", "quick")
+    native   = @("ctest", "--test-dir", "build/standalone-release", "-C", "Release", "--output-on-failure")
+    nativePy = @("python", "-m", "pytest", "tests/native", "-q")
+    e2e      = @("python", "-m", "pytest", "tests/e2e", "-q")
 }
 
 function Get-JobsForPath {
     param([string]$Path)
     $normalized = $Path -replace "\\", "/"
     switch -Regex ($normalized) {
-        '^tests/test_workspace_boundaries\.py$' { return @("workspace") }
-        '^\.gitignore$'                         { return @("workspace") }
-        '^tests/native/'                        { return @("native", "nativePy") }
-        '^native/'                              { return @("native", "nativePy") }
-        '^(spec|stdlib)/'                       { return @("native", "nativePy", "language") }
-        '^src/mellowlang/vm/'                   { return @("native", "nativePy", "python") }
-        '^src/mellowlang/'                      { return @("python", "language") }
-        '^tests/core/'                          { return @("python") }
-        '^tests/language/'                      { return @("language") }
-        '^tests/'                               { return @("python", "nativePy", "language") }
-        '^benchmarks/'                          { return @("benchmark") }
-        '^(starter_packages|frameworks|mellow_packages|packages)/' { return @("packages") }
-        '^(apps|docs|examples|project_template|sdk|plugin_sdk|vscode-extension|packaging)/' { return @() }
-        '^(\.github|scripts)/'                  { return $checkJobs.Keys }
-        '^(pyproject\.toml|setup\.py)$'         { return $checkJobs.Keys }
-        default                                 { return @() }
+        '^native/'                                   { return @("native", "nativePy") }
+        '^tests/native/'                             { return @("nativePy") }
+        '^tests/e2e/'                                { return @("e2e") }
+        '^(spec|stdlib)/'                            { return @("nativePy") }
+        '^(starter_packages|frameworks|mellow_packages|packages|sdk|plugin_sdk)/' { return @("nativePy") }
+        '^(apps|benchmarks|docs|examples|project_template|vscode-extension|packaging)/' { return @() }
+        '^(\.github|scripts)/'                       { return $checkJobs.Keys }
+        '^(install\.sh|pyproject\.toml)$'            { return $checkJobs.Keys }
+        default                                      { return @() }
     }
 }
 
@@ -83,7 +72,7 @@ foreach ($path in $changed) {
         if ($name) { $wanted[$name] = $true }
     }
 }
-# Keep the declared order so cheap gates run before the benchmark job.
+# Keep the declared order so cheap gates run first.
 $selected = @($checkJobs.Keys | Where-Object { $wanted[$_] })
 
 $onlyNames = @($Only -split "[,; ]+" | Where-Object { $_ })

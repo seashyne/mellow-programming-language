@@ -14,8 +14,8 @@ Set-Location $Root
 
 if (-not $Version) {
     try {
-        $VersionText = Get-Content -LiteralPath (Join-Path $Root "src\mellowlang\__init__.py") -Raw
-        if ($VersionText -match "__version__\s*=\s*['""]([^'""]+)['""]") {
+        $MainSource = Get-Content -LiteralPath (Join-Path $Root "native\standalone\src\mellowrt_main_part1.inc") -Raw
+        if ($MainSource -match "Mellow Programming Language ([0-9][0-9.]*) \(Full Native C\)") {
             $Version = $Matches[1]
         } else {
             $Version = "dev"

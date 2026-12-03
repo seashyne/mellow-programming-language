@@ -42,7 +42,9 @@ if [ -z "$TARGET" ]; then
 fi
 
 if [ -z "$VERSION" ]; then
-  VERSION=$(python3 -c "import pathlib,re; text=pathlib.Path('src/mellowlang/__init__.py').read_text(); m=re.search(r'__version__\s*=\s*[\"'\"']([^\"'\"']+)', text); print(m.group(1) if m else 'dev')" 2>/dev/null || echo dev)
+  VERSION=$(sed -n 's/.*Mellow Programming Language \([0-9][0-9.]*\) (Full Native C).*/\1/p' \
+    "$ROOT/native/standalone/src/mellowrt_main_part1.inc" 2>/dev/null | head -n 1)
+  [ -n "$VERSION" ] || VERSION="dev"
 fi
 
 if [ -z "$BUILD_DIR" ]; then

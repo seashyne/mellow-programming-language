@@ -92,6 +92,18 @@ case "$HOST_OS" in
     ;;
 esac
 
+# libcurl enables the HTTPS registry client on POSIX (Windows uses WinHTTP).
+# CMake does the same through find_package(CURL); here we only need the headers.
+if [ "$HOST_OS" != "MINGW" ] && [ "$HOST_OS" != "MSYS" ] && [ "$HOST_OS" != "CYGWIN" ]; then
+  if command -v curl-config >/dev/null 2>&1; then
+    CFLAGS="$CFLAGS -DMELLOW_HAVE_LIBCURL=1 $(curl-config --cflags)"
+    LDFLAGS="$LDFLAGS $(curl-config --libs)"
+  elif command -v pkg-config >/dev/null 2>&1 && pkg-config --exists libcurl 2>/dev/null; then
+    CFLAGS="$CFLAGS -DMELLOW_HAVE_LIBCURL=1 $(pkg-config --cflags libcurl)"
+    LDFLAGS="$LDFLAGS $(pkg-config --libs libcurl)"
+  fi
+fi
+
 mkdir -p "$(dirname -- "$OUT")"
 # shellcheck disable=SC2086
 "$CC_BIN" $CFLAGS $SOURCES -o "$OUT" $LDFLAGS
