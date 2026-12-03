@@ -719,7 +719,7 @@ let middle = [2, 3]
 let values = [1, *middle, 4]
 ```
 
-`> Runtime: native ❌ · Python IR ❌` (spread ใน list literal ยังไม่ถูก lower)
+`> Runtime: native ✅ · Python IR ✅` (ทั้งสอง engine ใช้ `list.extend` ต่อท้ายทีละกลุ่ม)
 
 ### List comprehension
 
@@ -1128,7 +1128,7 @@ mellowlang --engine=py` = Python IR pipeline)
 | `try` / `catch` / `finally` | ❌ | ❌ |
 | slice `a[1:4]` (list) | ✅ | ✅ |
 | slice บน string | ❌ | ❌ |
-| spread `[1, *xs]` | ❌ | ❌ |
+| spread `[1, *xs]` | ✅ | ✅ |
 | list comprehension | ❌ | ❌ |
 | inline lambda `skill(x): ...` | ❌ | ❌ |
 | first-class call `f_var(1)` | ❌ | ❌ |

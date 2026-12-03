@@ -94,11 +94,40 @@ class ExpressionMixin:
                 self._expr(expr.stop)
                 self.emit("SYSCALL", 3, line=line, col=col)
         elif isinstance(expr, ListLiteral):
+            if not any(isinstance(item, SpreadExpr) for item in expr.items):
+                for item in expr.items:
+                    self._expr(item)
+                self.emit("BUILD_LIST", len(expr.items), line=line, col=col)
+                return
+            slot = self.new_temp("spread_list")
+            self.emit("BUILD_LIST", 0, line=line, col=col)
+            self.emit("STORE", slot, line=line, col=col)
+            group: list[Expr] = []
+
+            def flush() -> None:
+                if not group:
+                    return
+                self.emit("PUSH", "std.list._extend", line=line, col=col)
+                self.emit("LOAD", slot, line=line, col=col)
+                for pending in group:
+                    self._expr(pending)
+                self.emit("BUILD_LIST", len(group), line=line, col=col)
+                self.emit("SYSCALL", 2, line=line, col=col)
+                self.emit("STORE", slot, line=line, col=col)
+                group.clear()
+
             for item in expr.items:
                 if isinstance(item, SpreadExpr):
-                    raise UnsupportedLoweringError("spread in list literals is not yet lowered in IR pipeline")
-                self._expr(item)
-            self.emit("BUILD_LIST", len(expr.items), line=line, col=col)
+                    flush()
+                    self.emit("PUSH", "std.list._extend", line=line, col=col)
+                    self.emit("LOAD", slot, line=line, col=col)
+                    self._expr(item.expr)
+                    self.emit("SYSCALL", 2, line=line, col=col)
+                    self.emit("STORE", slot, line=line, col=col)
+                else:
+                    group.append(item)
+            flush()
+            self.emit("LOAD", slot, line=line, col=col)
         elif isinstance(expr, MapLiteral):
             for k, v in expr.pairs:
                 self._expr(k)

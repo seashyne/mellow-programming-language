@@ -14,6 +14,27 @@ static int expect(Expr *e, TokenKind kind, const char *message) {
     return 1;
 }
 
+static int list_literal_has_spread(const char *p) {
+    int depth = 0, quote = 0;
+    for (; *p; ++p) {
+        char ch = *p;
+        if (quote) {
+            if (ch == '\\' && p[1]) { p++; continue; }
+            if (ch == quote) quote = 0;
+            continue;
+        }
+        if (ch == '"' || ch == '\'') { quote = ch; continue; }
+        if (ch == '(' || ch == '[' || ch == '{') { depth++; continue; }
+        if (ch == ')' || ch == ']' || ch == '}') {
+            if (depth == 0) return 0;
+            depth--;
+            continue;
+        }
+        if (depth == 0 && ch == '*') return 1;
+    }
+    return 0;
+}
+
 static int parse_primary(Expr *e) {
     Compiler *c = e->compiler;
     Token token = e->lexer.token;
@@ -67,7 +88,40 @@ static int parse_primary(Expr *e) {
     }
     if (token.kind == TK_LB) {
         int count = 0;
+        int has_spread = list_literal_has_spread(token.start + 1);
         lex_next(&e->lexer);
+        if (has_spread) {
+            int has_acc = 0, group = 0;
+            while (e->lexer.token.kind != TK_RB && e->lexer.token.kind != TK_EOF) {
+                if (e->lexer.token.kind == TK_STAR) {
+                    lex_next(&e->lexer);
+                    if (group) {
+                        if (emit(c, MOP_BUILD_LIST, group, 0, 0) < 0) return 0;
+                        if (has_acc && emit(c, MOP_SYSCALL, 240, 2, 1) < 0) return 0;
+                        has_acc = 1;
+                        group = 0;
+                    } else if (!has_acc) {
+                        if (emit(c, MOP_BUILD_LIST, 0, 0, 0) < 0) return 0;
+                        has_acc = 1;
+                    }
+                    if (!parse_expression(e, 0)) return 0;
+                    if (emit(c, MOP_SYSCALL, 240, 2, 1) < 0) return 0;
+                } else {
+                    if (!parse_expression(e, 0)) return 0;
+                    group++;
+                }
+                if (e->lexer.token.kind != TK_COMMA) break;
+                lex_next(&e->lexer);
+            }
+            if (!expect(e, TK_RB, "expected ']'")) return 0;
+            if (group) {
+                if (emit(c, MOP_BUILD_LIST, group, 0, 0) < 0) return 0;
+                if (has_acc && emit(c, MOP_SYSCALL, 240, 2, 1) < 0) return 0;
+                has_acc = 1;
+            }
+            if (!has_acc && emit(c, MOP_BUILD_LIST, 0, 0, 0) < 0) return 0;
+            return 1;
+        }
         while (e->lexer.token.kind != TK_RB && e->lexer.token.kind != TK_EOF) {
             if (!parse_expression(e, 0)) return 0;
             count++;
