@@ -12,6 +12,7 @@ from ...ast import (
     ListLiteral,
     Literal,
     MapLiteral,
+    SliceExpr,
     SpreadExpr,
     UnaryOp,
     Var,
@@ -78,6 +79,20 @@ class ExpressionMixin:
             self._expr(expr.target)
             self._expr(expr.index)
             self.emit("GETITEM", line=line, col=col)
+        elif isinstance(expr, SliceExpr):
+            if expr.step is not None:
+                raise UnsupportedLoweringError("slice step is not yet lowered in IR pipeline")
+            self.emit("PUSH", "std.list.slice", line=line, col=col)
+            self._expr(expr.target)
+            if expr.start is None:
+                self.emit("PUSH", 0, line=line, col=col)
+            else:
+                self._expr(expr.start)
+            if expr.stop is None:
+                self.emit("SYSCALL", 2, line=line, col=col)
+            else:
+                self._expr(expr.stop)
+                self.emit("SYSCALL", 3, line=line, col=col)
         elif isinstance(expr, ListLiteral):
             for item in expr.items:
                 if isinstance(item, SpreadExpr):

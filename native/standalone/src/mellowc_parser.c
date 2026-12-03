@@ -144,9 +144,32 @@ static int parse_primary(Expr *e) {
         if (slot < 0) { set_error(c, "unknown variable"); return 0; }
         if (emit(c, MOP_LOAD_LOCAL, slot, 0, 0) < 0) return 0;
         while (e->lexer.token.kind == TK_LB) {
+            int have_start = 0, have_stop = 0;
             lex_next(&e->lexer);
-            if (!parse_expression(e, 0) || !expect(e, TK_RB, "expected ']' after index")) return 0;
-            if (emit(c, MOP_GETITEM, 0, 0, 0) < 0) return 0;
+            if (e->lexer.token.kind != TK_COLON) {
+                if (!parse_expression(e, 0)) return 0;
+                have_start = 1;
+            }
+            if (e->lexer.token.kind == TK_COLON) {
+                lex_next(&e->lexer);
+                if (!have_start) {
+                    int zero = add_const(c, mval_i64(0));
+                    if (zero < 0 || emit(c, MOP_PUSH_CONST, zero, 0, 0) < 0) return 0;
+                }
+                if (e->lexer.token.kind != TK_RB) {
+                    if (!parse_expression(e, 0)) return 0;
+                    have_stop = 1;
+                }
+                if (e->lexer.token.kind == TK_COLON) {
+                    set_error(c, "slice step is not supported by the native runtime");
+                    return 0;
+                }
+                if (!expect(e, TK_RB, "expected ']' after slice")) return 0;
+                if (emit(c, MOP_SYSCALL, 230, have_stop ? 3 : 2, 1) < 0) return 0;
+            } else {
+                if (!expect(e, TK_RB, "expected ']' after index")) return 0;
+                if (emit(c, MOP_GETITEM, 0, 0, 0) < 0) return 0;
+            }
         }
         return 1;
     }

@@ -699,7 +699,7 @@ print(values[:2])
 print(values[2:])
 ```
 
-ใช้กับ string ได้ด้วย:
+รูปแบบเดียวกับ string (ยังไม่รองรับใน v3.1.0 — ดูหมายเหตุท้ายหัวข้อ):
 
 ```mellow
 print("mellow"[0:3])
@@ -708,7 +708,9 @@ print("mellow"[0:3])
 หมายเหตุ: parser รับรูปแบบ `[start:stop:step]` แต่ compiler v2.9.0 ยังไม่ใช้ค่า
 `step` จึงยังไม่ควรพึ่งพารูปแบบนี้
 
-`> Runtime: native ❌ · Python IR ❌` (`SliceExpr` ยังไม่ถูก lower — ทั้ง list และ string)
+`> Runtime: native ✅ · Python IR ✅` — **เฉพาะ list** ทั้งสอง engine ยังไม่รองรับ
+string slice (`"mellow"[0:3]` ยัง error) และ native จะปฏิเสธ `[start:stop:step]`
+ด้วยข้อความ `slice step is not supported`
 
 ### Spread
 
@@ -1124,7 +1126,8 @@ mellowlang --engine=py` = Python IR pipeline)
 | `loop N times:` / `loop count < N:` | ✅ | ✅ |
 | `repeat ... until` | ✅ | ✅ |
 | `try` / `catch` / `finally` | ❌ | ❌ |
-| slice `a[1:4]` | ❌ | ❌ |
+| slice `a[1:4]` (list) | ✅ | ✅ |
+| slice บน string | ❌ | ❌ |
 | spread `[1, *xs]` | ❌ | ❌ |
 | list comprehension | ❌ | ❌ |
 | inline lambda `skill(x): ...` | ❌ | ❌ |
