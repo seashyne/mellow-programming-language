@@ -22,7 +22,8 @@ mellow desktop build src/main.mel --out dist/desktop
 
 ## Portable bundle output
 
-A desktop bundle now looks like this:
+A desktop bundle looked like this (the `runtime/src/mellowlang/` tree is gone;
+3.1.0 bundles `bin/mellow` instead):
 
 ```text
 MyApp/

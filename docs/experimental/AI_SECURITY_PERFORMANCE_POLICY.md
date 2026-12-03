@@ -1,5 +1,8 @@
 # Mellow AI Security and Performance Policy
 
+> Not available in 3.1.0. `mellow agent` was part of the Python CLI that was
+> removed; this page is a design record, not current usage.
+
 Mellow 2.9.x moves the product goal toward a small, fast, auditable runtime for AI-era applications.
 
 ## Release Gate

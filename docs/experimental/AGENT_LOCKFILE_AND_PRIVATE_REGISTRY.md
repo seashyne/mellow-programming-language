@@ -1,5 +1,8 @@
 # Agent lockfile and private registry auth
 
+> Not available in 3.1.0. `mellow agent` was part of the Python CLI that was
+> removed; this page is a design record, not current usage.
+
 ## Lockfile
 Generate a lockfile for an agent package:
 

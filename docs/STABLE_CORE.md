@@ -60,7 +60,7 @@ release unless they are explicitly added to a release gate:
 - extended regression suite (`tests/test_v*` outside the 2.9.4 smoke list)
 - agent runtime and hosted platform → [`experimental/README.md`](experimental/README.md)
 - MMG and video runtime → [`experimental/README.md`](experimental/README.md)
-- desktop/playground runtimes → [`experimental/README.md`](experimental/README.md)
+- desktop runtimes → [`experimental/README.md`](experimental/README.md)
 
 ## Release Rule
 

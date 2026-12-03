@@ -12,10 +12,10 @@ The current native codec is `sm3-token-native-crc32`:
 5. store deterministic size and CRC32 checks so corrupted payloads fail fast
 
 Round-tripping is lossless.
-The Python wrapper remains backward-compatible with older `SM1` /
-`sm1-token-zlib` and `SM2` / `sm2-token-zlib-crc32` payloads.
-The native C implementation lives in `native/sm/` and is exposed to the CLI via
-`src/mellowlang/sm_codec.py`.
+Older `SM1` / `sm1-token-zlib` and `SM2` / `sm2-token-zlib-crc32` payloads are
+still read.
+The native C implementation lives in `native/sm/` and is exposed through
+`mellow sm pack|inspect|unpack`.
 
 ### CLI
 

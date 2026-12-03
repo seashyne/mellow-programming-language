@@ -1,5 +1,8 @@
 # Agent Registry Quickstart
 
+> Not available in 3.1.0. `mellow agent` was part of the Python CLI that was
+> removed; this page is a design record, not current usage.
+
 ## Create a package
 
 ```bash

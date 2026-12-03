@@ -1,5 +1,10 @@
 # Experimental and Extended Surfaces
 
+> These documents describe **designs**, not shipped features. Anything that
+> showed a `mellow agent`, `mellow playground`, `mellow lsp`, or `mellow replay`
+> command refers to the Python CLI removed in 3.1.0 — those commands no longer
+> exist, and the native runtime implements none of these surfaces.
+
 These documents describe **non-core** features. They do not block stable
 2.9.x releases unless their own tests are explicitly added to a release gate.
 
@@ -30,14 +35,17 @@ For the stable language contract, start with:
 - [`MMG_GPU_NATIVE_ENGINE.md`](MMG_GPU_NATIVE_ENGINE.md)
 - [`SMALLLESS_AND_MELV.md`](SMALLLESS_AND_MELV.md)
 
-## Playground and desktop
+## Desktop
 
-- [`PLAYGROUND.md`](PLAYGROUND.md)
-- [`PLAYGROUND_PRO.md`](PLAYGROUND_PRO.md)
-- [`PLAYGROUND_DEBUGGER_FULL_VM.md`](PLAYGROUND_DEBUGGER_FULL_VM.md)
-- [`PLAYGROUND_TIME_TRAVEL.md`](PLAYGROUND_TIME_TRAVEL.md)
 - [`DESKTOP_RUNTIME.md`](DESKTOP_RUNTIME.md)
 - [`DESKTOP_NATIVE_RUNTIME.md`](DESKTOP_NATIVE_RUNTIME.md)
+
+## Removed in 3.1.0
+
+The four playground documents (`PLAYGROUND.md`, `PLAYGROUND_PRO.md`,
+`PLAYGROUND_DEBUGGER_FULL_VM.md`, `PLAYGROUND_TIME_TRAVEL.md`) were deleted with
+the Python playground server they described. `git log --all -- docs/experimental`
+still has them if the design is needed.
 
 ## Historical overviews
 

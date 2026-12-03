@@ -73,4 +73,5 @@ if a piece needs to be ported.
 
 Two documents that only described the removed Python extension were deleted with
 it: `docs/C_HYBRID.md` (the optional C-accelerated VM and its fallback) and
-`docs/NATIVE_VM.md` (`mellow native status|build`).
+`docs/NATIVE_VM.md` (`mellow native status|build`). The four
+`docs/experimental/PLAYGROUND_*.md` pages went with the playground server.

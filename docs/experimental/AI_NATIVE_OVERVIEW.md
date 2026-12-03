@@ -1,5 +1,8 @@
 # Mellow 1.7 AI Native Overview
 
+> Not available in 3.1.0. `mellow agent` was part of the Python CLI that was
+> removed; this page is a design record, not current usage.
+
 ## Capability map
 - Agent System: runtime orchestration, model selection, memory, tools, retrieval
 - Tool System: built-in registry and policy-gated invocation

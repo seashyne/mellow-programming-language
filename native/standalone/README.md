@@ -53,11 +53,12 @@ Native source syntax in v2.9.0:
 - `len`, `str`, `type`, `abs`, `floor`, `ceil`, `sqrt`, `min`, `max`
 - builtin module aliases: `import "math" as m`, `use sys as sys`, `need io as io`, `use chan as c`
 
-Extended systems that remain outside the native runtime:
+Extended systems that the native runtime does not implement (the Python
+implementations were removed in 3.1.0):
 - import/module loader parity
 - closures/upvalues
 - native workflow/event runtime parity
-- LSP, playground, and deployment tooling
+- LSP, playground, agent, and deployment tooling
 
 The native CLI runs the package commands (`mellow pkg init|publish|
 install|list|search|info|update|remove|uninstall|login|whoami|registry|logout`)

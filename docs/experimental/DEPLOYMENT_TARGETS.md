@@ -1,6 +1,9 @@
 
 # Deployment Targets
 
+> Not available in 3.1.0. `mellow agent control-plane` was part of the Python CLI
+> that was removed; this page is a design record, not current usage.
+
 Mellow 1.8.2 can emit target-specific deployment adapter scaffolds.
 
 ## Docker
