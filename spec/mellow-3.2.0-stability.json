@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "language": "Mellow Programming Language",
+  "version": "3.2.0",
+  "profile": "core",
+  "status": "released",
+  "goal": "Structured data, pattern matching, Python ergonomics, first-class functions/lambdas, and raise/try/catch across both Native C VM and Cranelift JIT/AOT",
+  "baseline": {
+    "version": "3.0",
+    "manifest": "spec/mellow-3.0-stability.json",
+    "normative_document": "docs/LANGUAGE_SPEC_3_0.md"
+  },
+  "entrypoint": "SPEC.md",
+  "stable_core": "docs/STABLE_CORE.md",
+  "experimental_index": "docs/experimental/README.md",
+  "previous_patch": "spec/mellow-3.1.0-stability.json",
+  "v3_track": "spec/mellow-3.0-stability.json",
+  "required_gates": [
+    "tests/native",
+    "native-safety",
+    "native-fuzzer",
+    "native-arm64-ci"
+  ],
+  "new_in_3_2_0": [
+    "Struct declarations (`struct Name:`) with fields, constructors, methods (`self`), field mutation (`p.x = v`, `p.x += v`), and Enum declarations (`enum Name:` multiline/inline with auto-increment and `= N`) in both Native C VM and Cranelift JIT/AOT",
+    "Pattern matching (`match <expr>:` / `case <p1> | <p2>:` / `case _:`) in both Native C VM and Cranelift JIT/AOT",
+    "Parallel assignment (`let a, b = 1, 2`), atomic swap (`a, b = b, a`), sequence unpacking (`let x, y = pair`), destructured loops (`for i, v in enumerate(xs):`), list comprehensions (`[x * 2 for x in xs if ...]`), and string slicing (`s[1:4]`)",
+    "First-class function calls (`f_var(x)`), inline lambdas (`lambda x: ...`, `fn(a, b): ...`, `skill(x): ...`) in both Native C VM and Cranelift JIT/AOT, plus `raise` / `throw` (syscall 334) caught cleanly by `try` / `catch` / `finally`"
+  ]
+}

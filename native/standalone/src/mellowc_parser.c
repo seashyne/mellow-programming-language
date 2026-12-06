@@ -1,6 +1,7 @@
 #include "mellowc_internal.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 static int parse_expression(Expr *e, int min_prec);
@@ -145,6 +146,45 @@ static int parse_primary(Expr *e) {
         return emit(c, MOP_BUILD_MAP, count, 0, 0) >= 0;
     }
     if (token.kind == TK_ID) {
+        if (token_is(&token, "lambda") ||
+            ((token_is(&token, "fn") || token_is(&token, "skill")) && *e->lexer.cur == '(')) {
+            const char *rest = e->lexer.cur;
+            int depth = 0;
+            const char *colon = NULL;
+            for (const char *p = rest; *p; ++p) {
+                if (*p == '(') depth++;
+                else if (*p == ')' && depth > 0) depth--;
+                else if (*p == ':' && depth == 0) { colon = p; break; }
+            }
+            if (colon) {
+                char params_src[256], body_src[512];
+                snprintf(params_src, sizeof(params_src), "%.*s", (int)(colon - rest), rest);
+                const char *bstart = colon + 1;
+                const char *bend = bstart;
+                int bdepth = 0;
+                char bq = 0;
+                while (*bend) {
+                    if (bq) {
+                        if (*bend == '\\' && bend[1]) { bend += 2; continue; }
+                        if (*bend == bq) bq = 0;
+                    } else if (*bend == '"' || *bend == '\'') {
+                        bq = *bend;
+                    } else if (*bend == '(' || *bend == '[' || *bend == '{') {
+                        bdepth++;
+                    } else if (*bend == ')' || *bend == ']' || *bend == '}') {
+                        if (bdepth == 0) break;
+                        bdepth--;
+                    } else if (*bend == ',' && bdepth == 0) {
+                        break;
+                    }
+                    bend++;
+                }
+                snprintf(body_src, sizeof(body_src), "%.*s", (int)(bend - bstart), bstart);
+                e->lexer.cur = bend;
+                lex_next(&e->lexer);
+                return compile_inline_lambda(c, params_src, trim(body_src));
+            }
+        }
         lex_next(&e->lexer);
         if (token_is(&token, "get") || token_is(&token, "call")) {
             Token target = e->lexer.token;
@@ -173,7 +213,43 @@ static int parse_primary(Expr *e) {
         }
         if (e->lexer.token.kind == TK_LP) {
             int argc = 0, id = resolve_builtin_id(c, token.start, token.len);
+            int sid = find_struct(c, token.start, token.len);
             Function *fn = find_function(c, token.start, token.len);
+            int method_obj_slot = -1;
+            Function *method_fn = NULL;
+            if (!id && sid < 0 && !fn) {
+                const char *dot = memchr(token.start, '.', token.len);
+                if (dot && dot > token.start && (size_t)(dot - token.start) + 1 < token.len) {
+                    int oslot = scope_find(c->scope, token.start, (size_t)(dot - token.start));
+                    if (oslot >= 0 && c->scope->struct_id[oslot] >= 0) {
+                        char mname[128];
+                        int osid = c->scope->struct_id[oslot];
+                        size_t mlen = token.len - (size_t)(dot - token.start) - 1;
+                        snprintf(mname, sizeof(mname), "%s__%.*s",
+                                 c->structs[osid].name, (int)mlen, dot + 1);
+                        method_fn = find_function(c, mname, strlen(mname));
+                        if (method_fn) method_obj_slot = oslot;
+                    }
+                }
+            }
+            int call_val_slot = -1;
+            if (!id && sid < 0 && !fn && method_obj_slot < 0) {
+                Function *pkg_fn = resolve_package_function(c, token.start, token.len);
+                if (pkg_fn) {
+                    fn = pkg_fn;
+                } else {
+                    int vslot = scope_find(c->scope, token.start, token.len);
+                    if (vslot < 0 && c->scope != &c->globals) vslot = scope_find(&c->globals, token.start, token.len);
+                    if (vslot >= 0) call_val_slot = vslot;
+                }
+            }
+            if (call_val_slot >= 0) {
+                if (emit(c, MOP_LOAD_LOCAL, call_val_slot, 0, 0) < 0) return 0;
+            }
+            if (method_obj_slot >= 0) {
+                if (emit(c, MOP_LOAD_LOCAL, method_obj_slot, 0, 0) < 0) return 0;
+                argc = 1;
+            }
             lex_next(&e->lexer);
             while (e->lexer.token.kind != TK_RP && e->lexer.token.kind != TK_EOF) {
                 if (!parse_expression(e, 0)) return 0;
@@ -183,10 +259,46 @@ static int parse_primary(Expr *e) {
             }
             if (!expect(e, TK_RP, "expected ')' after arguments")) return 0;
             if (id) return emit(c, MOP_SYSCALL, id, argc, id == 1 ? 0 : 1) >= 0;
-            if (!fn) fn = resolve_package_function(c, token.start, token.len);
+            if (sid >= 0) {
+                if (argc != c->structs[sid].field_count) {
+                    set_error(c, "struct constructor argument count mismatch");
+                    return 0;
+                }
+                return emit(c, MOP_BUILD_LIST, argc, 0, 0) >= 0;
+            }
+            if (method_fn) {
+                if (emit(c, MOP_PUSH_CONST, method_fn->const_slot, 0, 0) < 0) return 0;
+                return emit(c, MOP_CALL, argc, 0, 0) >= 0;
+            }
+            if (call_val_slot >= 0) {
+                return emit(c, MOP_CALL_VAL, argc, 0, 0) >= 0;
+            }
             if (!fn) { set_error(c, "unknown function"); return 0; }
             if (emit(c, MOP_PUSH_CONST, fn->const_slot, 0, 0) < 0) return 0;
             return emit(c, MOP_CALL, argc, 0, 0) >= 0;
+        }
+        {
+            int64_t enum_val = 0;
+            if (find_enum_value(c, token.start, token.len, &enum_val)) {
+                int ci = add_const(c, mval_i64(enum_val));
+                return ci >= 0 && emit(c, MOP_PUSH_CONST, ci, 0, 0) >= 0;
+            }
+            const char *dot = memchr(token.start, '.', token.len);
+            if (dot && dot > token.start && (size_t)(dot - token.start) + 1 < token.len) {
+                int oslot = scope_find(c->scope, token.start, (size_t)(dot - token.start));
+                if (oslot >= 0 && c->scope->struct_id[oslot] >= 0) {
+                    int osid = c->scope->struct_id[oslot];
+                    size_t flen = token.len - (size_t)(dot - token.start) - 1;
+                    int fidx = struct_field_index(&c->structs[osid], dot + 1, flen);
+                    if (fidx < 0) { set_error(c, "unknown struct field"); return 0; }
+                    int ci = add_const(c, mval_i64((int64_t)fidx));
+                    if (ci < 0 ||
+                        emit(c, MOP_LOAD_LOCAL, oslot, 0, 0) < 0 ||
+                        emit(c, MOP_PUSH_CONST, ci, 0, 0) < 0 ||
+                        emit(c, MOP_GETITEM, 0, 0, 0) < 0) return 0;
+                    goto parse_post_index;
+                }
+            }
         }
         slot = scope_find(c->scope, token.start, token.len);
         if (slot < 0 && c->scope != &c->globals) slot = scope_find(&c->globals, token.start, token.len);
@@ -197,6 +309,7 @@ static int parse_primary(Expr *e) {
         }
         if (slot < 0) { set_error(c, "unknown variable"); return 0; }
         if (emit(c, MOP_LOAD_LOCAL, slot, 0, 0) < 0) return 0;
+    parse_post_index:
         while (e->lexer.token.kind == TK_LB) {
             int have_start = 0, have_stop = 0;
             lex_next(&e->lexer);
@@ -267,6 +380,9 @@ static int parse_expression(Expr *e, int min_prec) {
 }
 
 int compile_expr(Compiler *c, const char *text) {
+    int comp_handled = 0;
+    if (!try_compile_list_comprehension(c, text, &comp_handled)) return 0;
+    if (comp_handled) return 1;
     Expr e;
     e.compiler = c;
     e.lexer.cur = text;

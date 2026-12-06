@@ -8,7 +8,12 @@
 #include <sys/stat.h>
 
 #include "mellowc_part1.inc"
-#include "mellowc_loops.inc"
+#include "mellowc_structs.inc"
 #include "mellowc_assign.inc"
+#include "mellowc_destructure.inc"
+#include "mellowc_loops.inc"
+#include "mellowc_comp.inc"
+#include "mellowc_lambda.inc"
+#include "mellowc_match.inc"
 #include "mellowc_part2.inc"
 #include "mellowc_part3.inc"

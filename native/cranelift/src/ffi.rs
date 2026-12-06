@@ -125,6 +125,7 @@ pub const MOP_BOOL_OR: u8 = 23;
 pub const MOP_BOOL_NOT: u8 = 24;
 pub const MOP_GETITEM: u8 = 25;
 pub const MOP_LEN: u8 = 26;
+pub const MOP_CALL_VAL: u8 = 28;
 pub const MOP_STOP: u8 = 29;
 pub const MOP_I64_ADD_LOCAL_CONST: u8 = 30;
 pub const MOP_I64_ADD_LOCAL_LOCAL: u8 = 31;

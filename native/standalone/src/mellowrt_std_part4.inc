@@ -147,6 +147,7 @@ static int std_list_slice_syscall(const MValue *args, size_t argc, MValue *out) 
     const MValue *list;
     int64_t start = 0, end = 0;
     size_t i;
+    if (argc >= 2 && argc <= 3 && args[0].tag == MVAL_STR) return std_str_slice_syscall(args, argc, out);
     if (argc < 2 || argc > 3 || args[0].tag != MVAL_LIST) return 0;
     list = &args[0];
     if (!ai_integer(&args[1], &start)) return 0;

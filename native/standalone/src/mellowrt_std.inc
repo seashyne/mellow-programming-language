@@ -13,12 +13,14 @@
 #include "mellowrt_std_part2.inc"
 #include "mellowrt_std_part3.inc"
 #include "mellowrt_std_list_set.inc"
+#include "mellowrt_std_str_slice.inc"
 #include "mellowrt_std_part4.inc"
 #include "mellowrt_std_part5.inc"
 #include "mellowrt_std_part6.inc"
 #include "mellowrt_std_part7.inc"
 #include "mellowrt_std_part8.inc"
 #include "mellowrt_data.inc"
+#include "mellowrt_std_raise.inc"
 #include "mellowrt_std_part9.inc"
 
 #endif /* MELLOWRT_STD_INC */

@@ -74,6 +74,12 @@ static int compile_for_statement(Compiler *c, int *position, int end, int indent
     if(!in_pos){set_error(c,"expected 'for name in ...:'");return 0;}
     name_len=(size_t)(in_pos-name_start);
     while(name_len&&isspace((unsigned char)name_start[name_len-1]))name_len--;
+    iter=trim((char*)in_pos+2);
+    if(memchr(name_start,',',name_len)){
+        char lhs_buf[256];
+        snprintf(lhs_buf,sizeof(lhs_buf),"%.*s",(int)name_len,name_start);
+        return compile_destructured_for(c,position,end,indent,lhs_buf,iter,depth);
+    }
     if(!name_len||!(isalpha((unsigned char)name_start[0])||name_start[0]=='_')||name_len>=128){
         set_error(c,"invalid loop variable name");return 0;
     }
@@ -81,7 +87,6 @@ static int compile_for_statement(Compiler *c, int *position, int end, int indent
         if(!(isalnum((unsigned char)name_start[k])||name_start[k]=='_')){
             set_error(c,"invalid loop variable name");return 0;
         }
-    iter=trim((char*)in_pos+2);
     iter_len=strlen(iter);
     if (starts(iter,"range(")) {
         char *parts[3]={NULL,NULL,NULL};

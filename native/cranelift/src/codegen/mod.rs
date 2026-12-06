@@ -388,8 +388,17 @@ fn compile_function<M: Module>(
                     };
                     stack.push(SVal { ty: Ty::I64, val, len: None });
                 }
-                MOP_CALL => {
-                    emit_call(module, &mut builder, ir, func_ids, &mut rt_refs, insn.a as usize, &mut stack)?;
+                MOP_CALL | MOP_CALL_VAL => {
+                    emit_call(
+                        module,
+                        &mut builder,
+                        ir,
+                        func_ids,
+                        &mut rt_refs,
+                        insn.a as usize,
+                        insn.opcode == MOP_CALL_VAL,
+                        &mut stack,
+                    )?;
                 }
                 MOP_RETURN => {
                     let ret_sv = stack.pop();
@@ -413,14 +422,25 @@ fn compile_function<M: Module>(
                 }
                 MOP_SYSCALL => {
                     let argc = insn.b as usize;
-                    let mut args = Vec::with_capacity(argc);
-                    for _ in 0..argc {
-                        args.push(stack.pop().ok_or("syscall arg underflow")?);
-                    }
-                    args.reverse();
-                    let res = emit_syscall(module, &mut builder, rt, &mut rt_refs, insn.a, &args)?;
-                    if insn.c != 0 {
-                        stack.push(res);
+                    if insn.a >= 10000 {
+                        let slot = (insn.a - 10000) as usize;
+                        let fty = f.local_types[slot];
+                        let fval = builder.use_var(local_vars[slot]);
+                        stack.push(SVal { ty: fty, val: fval, len: None });
+                        emit_call(module, &mut builder, ir, func_ids, &mut rt_refs, argc, false, &mut stack)?;
+                        if insn.c == 0 {
+                            stack.pop();
+                        }
+                    } else {
+                        let mut args = Vec::with_capacity(argc);
+                        for _ in 0..argc {
+                            args.push(stack.pop().ok_or("syscall arg underflow")?);
+                        }
+                        args.reverse();
+                        let res = emit_syscall(module, &mut builder, rt, &mut rt_refs, insn.a, &args)?;
+                        if insn.c != 0 {
+                            stack.push(res);
+                        }
                     }
                 }
                 op => return Err(format!("unsupported opcode {}", op)),

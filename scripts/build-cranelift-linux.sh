@@ -46,7 +46,7 @@ CORE_SRCS=(
 echo "==> Compiling C runtime objects..."
 for src in "${CORE_SRCS[@]}"; do
   obj="$TMPDIR/$(basename "$src" .c).o"
-  gcc $CFLAGS -c "$src" -o "$obj" 2>/dev/null
+  gcc $CFLAGS -Wno-format-truncation -c "$src" -o "$obj"
 done
 
 ar rcs "$TMPDIR/libmellowrt_core.a" "$TMPDIR"/*.o

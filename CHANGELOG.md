@@ -1,5 +1,27 @@
 # Changelog
 
+## 3.2.0 - 2026-12-06
+
+### Added
+- **Structs, Enums, and Pattern Matching** (C VM + Cranelift JIT & AOT):
+  - `struct Name:` declarations with typed/untyped fields, constructors, methods (`self`),
+    field access (`p.x`), and field mutation (`p.x = v`, `p.x += v`) in `native/standalone/src/mellowc_structs.inc`.
+  - `enum Name:` declarations (multiline and inline) with auto-increment and explicit `= N` values.
+  - `match <expr>:` / `case <p1> | <p2>:` / `case _:` pattern matching in `native/standalone/src/mellowc_match.inc`.
+- **Python Ergonomics** (C VM + Cranelift JIT & AOT):
+  - Parallel assignment (`let a, b = 10, 20`), atomic swap (`a, b = b, a`), sequence unpacking (`let x, y = pair`),
+    and destructured loops (`for i, v in enumerate(xs):`, `for a, b in pairs:`) in `native/standalone/src/mellowc_destructure.inc`.
+  - List comprehensions (`[x * x for x in range(1, 6)]`, `[v for v in xs if v % 2 == 0]`) in `native/standalone/src/mellowc_comp.inc`.
+  - String slicing (`s[0:6]`, `s[:4]`, `s[-4:]`) in `native/standalone/src/mellowrt_std_str_slice.inc`.
+- **First-Class Functions, Inline Lambdas, and `raise`**:
+  - First-class function calls (`f_var(21)`, higher-order `apply(fn, val)`) and inline lambdas
+    (`lambda x: x * 2`, `fn(a, b): a + b`, `skill(x): x * 3`) across C VM, Cranelift JIT, and Cranelift AOT
+    (`native/standalone/src/mellowc_lambda.inc` + `native/cranelift/src/`).
+  - `raise` / `throw` statement (syscall `334`, `native/standalone/src/mellowrt_std_raise.inc`) caught cleanly by `try` / `catch` / `finally`.
+- Regression tests across VM, `--jit-strict`, and `--aot-strict`:
+  `tests/native/test_native_structs_match.py`, `tests/native/test_native_phase2_ergonomics.py`,
+  and `tests/native/test_native_phase3_functional_errors.py`.
+
 ## 3.1.0 - 2026-12-03
 
 ### Added

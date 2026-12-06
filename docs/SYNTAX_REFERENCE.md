@@ -1082,18 +1082,15 @@ mellow doctor
 
 ดู §26 ประกอบ: syntax แบบเก่าบางตัว parse ได้แต่ยังไม่ถูก lower ใน IR pipeline
 
-## 24. ขอบเขตของ v3.1.0
+## 24. ขอบเขตของ v3.1.0+
 
-- ไม่มี class, object declaration, decorator
-- **มี** static type annotation แบบ optional (`let x: int = 0`,
-  `def f(n: int) -> int:`) และ **มี** indexed assignment (`items[0] = value`)
-  ตั้งแต่ v3.1.0
-- ไม่มี `raise`, `async/await`, generator และ match expression; `yield()` เป็น
-  native builtin call ไม่ใช่ generator keyword
-- slice ของ list ใช้ได้ (`a[1:4]`) แต่ slice ของ string ยังไม่ถูก lower
+- **มี** `struct` (พร้อม fields, methods, `self`, field mutation `p.x = v` / `p.x += v`), `enum` (multiline & inline พร้อมกำหนดค่า `= N`), และ `match` / `case` (รองรับ `|` และ `case _:`) ทั้งใน VM และ Cranelift JIT/AOT
+- **มี** static type annotation แบบ optional (`let x: int = 0`, `def f(n: int) -> int:`) และ indexed assignment (`items[0] = value`)
+- **มี** parallel assignment / swap / unpack (`let a, b = 1, 2`, `a, b = b, a`), list comprehension (`[x * 2 for x in xs if ...]`), `for i, v in enumerate(xs):`, และ string slice (`s[1:4]`)
+- **มี** first-class function calls (`f_var(1)`), inline lambda (`lambda x: ...`, `fn(x): ...`, `skill(x): ...`), และ `raise` / `throw` ที่จับได้ด้วย `try` / `catch` / `finally`
+- ยังไม่มี class inheritance, decorator, `async/await`, และ generator (`yield()` เป็น native builtin call ไม่ใช่ generator keyword)
 - events, debugger และ record/replay ยังไม่อยู่ใน Full Native C Core Profile
-- framework, agents, MMG, desktop และ package platform เป็น extended surface ไม่ใช่
-  grammar หลักของภาษา
+- framework, agents, MMG, desktop และ package platform เป็น extended surface ไม่ใช่ grammar หลักของภาษา
 
 ## 25. ตรวจ syntax ก่อนใช้งาน
 
@@ -1117,23 +1114,24 @@ mellow run tests\fixtures\full_native_core.mellow
 | `if` / `elif` / `else` | ✅ |
 | `while`, `for ... in range(...)`, `break`, `continue` | ✅ |
 | list/map literal, index, `f-string` | ✅ |
-| parallel assign `let x, y = 1, 2` | ❌ |
+| `struct` (fields, methods, mutation) | ✅ (VM + Cranelift) |
+| `enum` และ `match` / `case` (`\|`, `_`) | ✅ (VM + Cranelift) |
+| parallel assign `let x, y = 1, 2`, swap, unpack | ✅ (VM + Cranelift) |
 | `check` / `also` alias | ✅ |
 | `skill` / `fn` / `function` block alias | ✅ |
 | `put ... into list` | ✅ |
 | `loop <cond>:` / `loop x in list:` / `for i = a, b do` | ❌ |
 | `loop N times:` / `loop count < N:` | ✅ |
 | `repeat ... until` | ✅ |
-| `try` / `catch` / `finally` | ✅ |
+| `try` / `catch` / `finally` + `raise` / `throw` | ✅ |
 | `break` / `continue` ข้าม `finally` | ❌ (compile error) |
-| slice `a[1:4]` (list) | ✅ |
-| slice บน string | ❌ |
+| slice `a[1:4]` (list และ string) | ✅ |
 | spread `[1, *xs]` | ✅ |
-| list comprehension | ❌ |
-| inline lambda `skill(x): ...` | ❌ |
-| first-class call `f_var(1)` | ❌ |
-| `for i, v in enumerate(...)` | ❌ |
-| type annotation, `arr[i] = v` | ✅ |
+| list comprehension `[x * 2 for x in xs if ...]` | ✅ (VM + Cranelift) |
+| inline lambda `lambda x: ...` / `fn(x): ...` / `skill(x): ...` | ✅ (VM + Cranelift) |
+| first-class call `f_var(1)` | ✅ (VM + Cranelift) |
+| `for i, v in enumerate(...)` / destructured `for` | ✅ (VM + Cranelift) |
+| type annotation, `arr[i] = v` | ✅ (VM + Cranelift) |
 
 ## 27. Native backend: JIT และ AOT (v3.1.0)
 

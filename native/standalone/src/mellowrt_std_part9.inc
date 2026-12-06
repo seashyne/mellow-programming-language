@@ -111,6 +111,8 @@ static int std_misc_syscall(MellowRuntimeContext *ctx, int id, const MValue *arg
     case 333:
         *out = mval_none();
         return 1;
+    case 334:
+        return std_raise_syscall(ctx, args, argc);
     default:
         return 0;
     }
@@ -125,7 +127,7 @@ static int mellowrt_std_syscall(MellowRuntimeContext *ctx, int id, const MValue 
     if (id == 266) return std_json_syscall(ctx, id, args, argc, out_result);
     if (id == 267) return std_json_decode_syscall(ctx, args, argc, out_result);
     if (id >= 270 && id <= 297) return std_math_syscall(ctx, id, args, argc, out_result);
-    if (id >= 320 && id <= 333) return std_misc_syscall(ctx, id, args, argc, out_result);
+    if (id >= 320 && id <= 334) return std_misc_syscall(ctx, id, args, argc, out_result);
     if ((id >= 156 && id <= 167) || (id >= 340 && id <= 359))
         return std_game_syscall(ctx, id, args, argc, out_result);
     if (id >= 360 && id <= 372) return std_data_syscall(ctx, id, args, argc, out_result);

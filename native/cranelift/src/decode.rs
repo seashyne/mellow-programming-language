@@ -114,7 +114,24 @@ pub fn decode_program(prog: &MNativeProgram) -> Result<ProgramIr, String> {
     let mut funcs = Vec::with_capacity(addrs.len() + 1);
 
     for (idx, &addr) in addrs.iter().enumerate() {
-        let end_pc = if idx + 1 < addrs.len() { addrs[idx + 1] } else { main_pc };
+        let end_pc = if addr < main_pc {
+            if idx + 1 < addrs.len() && addrs[idx + 1] < main_pc {
+                addrs[idx + 1]
+            } else {
+                main_pc
+            }
+        } else {
+            // Inline lambda emitted inside main/function after a jump-over: ends at its MOP_RETURN
+            let mut ep = addr;
+            while ep < code.len() {
+                let op = code[ep].opcode;
+                ep += 1;
+                if op == MOP_RETURN {
+                    break;
+                }
+            }
+            ep
+        };
         let (arity, local_count) = func_by_addr[&addr];
         let fid = funcs.len();
         addr_to_fid.insert(addr, fid);

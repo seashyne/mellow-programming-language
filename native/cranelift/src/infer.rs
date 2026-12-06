@@ -287,13 +287,23 @@ pub fn infer_program_types(ir: &mut ProgramIr) -> Result<(), String> {
                         }
                         stack.push(Ty::I64);
                     }
-                    MOP_CALL => {
+                    MOP_CALL | MOP_CALL_VAL => {
                         let argc = insn.a as usize;
-                        let callee = stack.pop().ok_or("call underflow")?;
-                        let mut args = vec![Ty::Unknown; argc];
-                        for i in (0..argc).rev() {
-                            args[i] = stack.pop().ok_or("call arg underflow")?;
-                        }
+                        let (callee, args) = if insn.opcode == MOP_CALL {
+                            let callee = stack.pop().ok_or("call underflow")?;
+                            let mut args = vec![Ty::Unknown; argc];
+                            for i in (0..argc).rev() {
+                                args[i] = stack.pop().ok_or("call arg underflow")?;
+                            }
+                            (callee, args)
+                        } else {
+                            let mut args = vec![Ty::Unknown; argc];
+                            for i in (0..argc).rev() {
+                                args[i] = stack.pop().ok_or("call_val arg underflow")?;
+                            }
+                            let callee = stack.pop().ok_or("call_val callee underflow")?;
+                            (callee, args)
+                        };
                         let cfid = match callee {
                             Ty::Func(f) => f,
                             _ => return Err("indirect call unsupported".into()),
@@ -333,9 +343,57 @@ pub fn infer_program_types(ir: &mut ProgramIr) -> Result<(), String> {
                         for i in (0..argc).rev() {
                             args[i] = stack.pop().ok_or("syscall arg underflow")?;
                         }
-                        let ret = infer_syscall(insn.a, &args)?;
-                        if insn.c != 0 {
-                            stack.push(ret);
+                        if insn.a >= 10000 {
+                            let slot = (insn.a - 10000) as usize;
+                            let callee = ir.funcs[fid].local_types.get(slot).copied().unwrap_or(Ty::Unknown);
+                            let cfid = match callee {
+                                Ty::Func(f) => f,
+                                Ty::Unknown => {
+                                    // Wait for caller/assignment to propagate callee function type
+                                    if insn.c != 0 {
+                                        stack.push(Ty::Unknown);
+                                    }
+                                    if fallthrough && rel + 1 < len {
+                                        next.push(rel + 1);
+                                    }
+                                    for t in next {
+                                        if ir.funcs[fid].stack_in[t].is_none() {
+                                            ir.funcs[fid].stack_in[t] = Some(stack.clone());
+                                            changed = true;
+                                            if !in_wl[t] {
+                                                wl.push(t);
+                                                in_wl[t] = true;
+                                            }
+                                        }
+                                    }
+                                    continue;
+                                }
+                                _ => return Err("dynamic FFI call falls back to VM".into()),
+                            };
+                            if ir.funcs[cfid].arity != argc {
+                                return Err("first-class arity mismatch".into());
+                            }
+                            if !called[cfid] {
+                                called[cfid] = true;
+                                changed = true;
+                            }
+                            for i in 0..argc {
+                                let j = ir.funcs[cfid].param_types[i]
+                                    .join(args[i])
+                                    .ok_or("polymorphic first-class param")?;
+                                if j != ir.funcs[cfid].param_types[i] {
+                                    ir.funcs[cfid].param_types[i] = j;
+                                    changed = true;
+                                }
+                            }
+                            if insn.c != 0 {
+                                stack.push(ir.funcs[cfid].ret_type);
+                            }
+                        } else {
+                            let ret = infer_syscall(insn.a, &args)?;
+                            if insn.c != 0 {
+                                stack.push(ret);
+                            }
                         }
                     }
                     op => return Err(format!("unsupported opcode {}", op)),

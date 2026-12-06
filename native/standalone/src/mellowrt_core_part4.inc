@@ -29,6 +29,28 @@
                 }
                 break;
             }
+            if (insn->a >= 10000) {
+                MValue *cslot = local_ptr(vm, frame, insn->a - 10000);
+                if (cslot && cslot->tag == MVAL_FUNC) {
+                    MFunctionRef fref = cslot->as.func;
+                    if (!ensure_frames(vm, vm->frame_len + 1)) { set_error(out, "call_val_frame_alloc_failed"); return 0; }
+                    size_t args_base = vm->stack_len - argc;
+                    size_t local_count = fref.local_count > argc ? fref.local_count : argc;
+                    size_t lb = frame ? (size_t)frame->local_base + (size_t)frame->local_count : vm->locals_len;
+                    if (!ensure_local_window(vm, lb + local_count)) { set_error(out, "call_val_local_alloc_failed"); return 0; }
+                    for (size_t i = 0; i < argc; ++i) vm->locals[lb + i] = vm->stack[args_base + i];
+                    for (size_t i = argc; i < local_count; ++i) vm->locals[lb + i] = mval_none();
+                    vm->locals_len = lb + local_count;
+                    vm->stack_len = args_base;
+                    vm->frames[vm->frame_len++] = (MFrame){
+                        .frame_id = (uint32_t)vm->frame_len, .return_pc = pc + 1,
+                        .base = (uint32_t)vm->stack_len, .local_base = (uint32_t)lb,
+                        .local_count = (uint32_t)local_count, .function = fref
+                    };
+                    pc = fref.address;
+                    break;
+                }
+            }
             if (argc > vm->stack_len) { set_error(out,"stack_underflow"); return 0; }
             MValue *syscall_args = argc ? vm->stack+(vm->stack_len-argc) : NULL;
             if (!vm->syscall.fn(vm->syscall.user,insn->a,syscall_args,argc,&result)){

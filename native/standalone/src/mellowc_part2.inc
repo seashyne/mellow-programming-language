@@ -76,6 +76,17 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
         c->code[try_end].a=end_label;
         return 1;
     }
+    if (starts(text,"struct ")) {
+        for(int i=0;i<c->struct_count;++i)if(c->structs[i].line_start==*position){*position=c->structs[i].line_end;return 1;}
+        (*position)++;return 1;
+    }
+    if (starts(text,"enum ")) {
+        for(int i=0;i<c->enum_count;++i)if(c->enums[i].line_start==*position){*position=c->enums[i].line_end;return 1;}
+        (*position)++;return 1;
+    }
+    if (starts(text,"match ")) {
+        return compile_match_statement(c, position, end, indent, text);
+    }
     if (starts(text,"def ") || starts(text,"export def ") || starts(text,"skill ") ||
         starts(text,"fn ") || starts(text,"function ")) {
         Function *fn=NULL; int i;
@@ -124,6 +135,11 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
     }
     if (starts(text,"stop")) {
         emit(c,MOP_STOP,0,0,0);(*position)++;return 1;
+    }
+    if (starts(text,"raise ") || strcmp(text,"raise")==0 || starts(text,"throw ")) {
+        const char *msg = starts(text,"raise ") ? trim(text+6) : starts(text,"throw ") ? trim(text+6) : "\"error\"";
+        if(!compile_expr(c, *msg ? msg : "\"error\""))return 0;
+        emit(c,MOP_SYSCALL,334,1,0);(*position)++;return 1;
     }
     if (starts(text,"show ")) {
         if(!compile_expr(c,trim(text+5)))return 0;
@@ -349,11 +365,20 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
         if(n==0||n>=sizeof(name)){set_error(c,"invalid assignment target");return 0;}
         snprintf(name,sizeof(name),"%.*s",(int)n,text);
         if(!op){
+            int parallel=0;
+            if(!try_compile_parallel_assign(c,name,trim(text+assign+1),&parallel))return 0;
+            if(parallel){(*position)++;return 1;}
             int indexed=0;
             if(!try_compile_indexed_assign(c,name,trim(text+assign+1),&indexed))return 0;
             if(indexed){(*position)++;return 1;}
         }
-        if(!strip_var_type_hint(c,name))return 0;
+        {
+            int field_done=0;
+            if(!try_compile_field_assign(c,name,op,trim(text+assign+1),&field_done))return 0;
+            if(field_done){(*position)++;return 1;}
+        }
+        int hint_sid=-1;
+        if(!strip_var_type_hint(c,name,&hint_sid))return 0;
         expr=trim(text+assign+1);
         if(op){
             snprintf(desugared,sizeof(desugared),"%s %c (%s)",name,op,expr);
@@ -372,6 +397,8 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
                 if(slot<0||emit(c,MOP_STORE_LOCAL,slot,0,0)<0)return 0;
                 c->scope->is_i64[slot] = (unsigned char)expr_is_i64_literal(expr);
                 c->scope->i64_list_len[slot] = expr_i64_list_literal_len(expr);
+                int esid = hint_sid >= 0 ? hint_sid : infer_expr_struct_id(c, expr);
+                if (esid >= 0) c->scope->struct_id[slot] = (int16_t)esid;
             }
         }
         (*position)++;return 1;

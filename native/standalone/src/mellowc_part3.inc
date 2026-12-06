@@ -192,11 +192,17 @@ int mellow_compile_source(const char *source,const char *source_name,MNativeProg
     if(error&&error_cap)error[0]='\0';
     expanded_source = expand_package_imports(source, source_name ? source_name : "<memory>");
     if(!expanded_source){set_error(&c,"package import expansion failed");goto fail;}
-    if(!split_lines(&c,expanded_source)||!scan_functions(&c))goto fail;
+    if(!split_lines(&c,expanded_source)||!scan_structs_and_enums(&c)||!scan_functions(&c))goto fail;
     jump_main=emit(&c,MOP_JUMP,0,0,0);
     for(i=0;i<c.func_count;++i){
         Scope local;Function *fn=&c.funcs[i];memset(&local,0,sizeof(local));
-        for(int p=0;p<fn->arity;++p)scope_slot(&local,fn->params[p],strlen(fn->params[p]),1);
+        for(int p=0;p<fn->arity;++p){
+            int pslot=scope_slot(&local,fn->params[p],strlen(fn->params[p]),1);
+            if(pslot>=0&&fn->param_types[p][0]){
+                int psid=find_struct(&c,fn->param_types[p],strlen(fn->param_types[p]));
+                if(psid>=0)local.struct_id[pslot]=(int16_t)psid;
+            }
+        }
         c.scope=&local;fn->address=(int)c.code_len;pos=fn->line_start+1;
         if(!compile_block(&c,&pos,fn->line_end,fn->body_indent))goto fail;
         if(pos<fn->line_end){c.current_line=c.lines[pos].number;set_error(&c,"unexpected indentation");goto fail;}

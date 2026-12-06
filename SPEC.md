@@ -75,10 +75,10 @@ The suite drives the compiled binary, so build it first
 (`scripts/build-native.sh --out bin/mellow`). `tests/e2e` is extended coverage,
 not part of the gate.
 
-## Current Release 3.1.0
+## Current Release 3.2.0
 
-- Release manifest: `spec/mellow-3.1.0-stability.json`
-- Previous stability manifest: `spec/mellow-3.0.0-stability.json`
+- Release manifest: `spec/mellow-3.2.0-stability.json`
+- Previous stability manifest: `spec/mellow-3.1.0-stability.json`
 - Core docs index: `docs/CORE_DOCS.md`
 - Experimental docs index: `docs/experimental/README.md`
 

@@ -139,6 +139,7 @@ int scope_slot(Scope *scope, const char *name, size_t len, int create) {
     scope->vars[scope->len].slot = slot;
     scope->is_i64[scope->len] = 0;
     scope->i64_list_len[scope->len] = 0;
+    scope->struct_id[scope->len] = -1;
     scope->len++;
     return slot;
 }

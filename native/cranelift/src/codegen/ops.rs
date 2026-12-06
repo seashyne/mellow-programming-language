@@ -214,18 +214,30 @@ pub fn emit_call<M: Module>(
     func_ids: &[FuncId],
     rt_refs: &mut HashMap<FuncId, FuncRef>,
     argc: usize,
+    callee_below_args: bool,
     stack: &mut Vec<SVal>,
 ) -> Result<(), String> {
-    let callee = stack.pop().ok_or("call underflow")?;
+    let (callee, raw_args) = if callee_below_args {
+        let mut raw = Vec::with_capacity(argc);
+        for _ in 0..argc {
+            raw.push(stack.pop().ok_or("call_val arg underflow")?);
+        }
+        raw.reverse();
+        let c = stack.pop().ok_or("call_val callee underflow")?;
+        (c, raw)
+    } else {
+        let c = stack.pop().ok_or("call underflow")?;
+        let mut raw = Vec::with_capacity(argc);
+        for _ in 0..argc {
+            raw.push(stack.pop().ok_or("call arg underflow")?);
+        }
+        raw.reverse();
+        (c, raw)
+    };
     let cfid = match callee.ty {
         Ty::Func(id) => id,
         _ => return Err("indirect call unsupported".into()),
     };
-    let mut raw_args = Vec::with_capacity(argc);
-    for _ in 0..argc {
-        raw_args.push(stack.pop().ok_or("call arg underflow")?);
-    }
-    raw_args.reverse();
 
     let callee_ir: &FuncIr = &ir.funcs[cfid];
     let mut cl_args = Vec::with_capacity(argc);

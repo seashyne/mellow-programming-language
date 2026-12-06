@@ -1,4 +1,5 @@
-/* Indexed list assignment (arr[i] = val) and optional variable type hints (let x: int = 0). */
+/* Indexed list assignment (arr[i] = val), struct field assignment (p.x = val),
+ * and optional variable type hints (let x: int = 0, let p: Vec2 = ...). */
 
 static int try_compile_indexed_assign(Compiler *c, const char *name, const char *rhs, int *handled) {
     const char *lb = strchr(name, '[');
@@ -22,10 +23,42 @@ static int try_compile_indexed_assign(Compiler *c, const char *name, const char 
     return 1;
 }
 
-static int strip_var_type_hint(Compiler *c, char *name) {
+static int try_compile_field_assign(Compiler *c, const char *name, char op, const char *rhs, int *handled) {
+    const char *dot = strchr(name, '.');
+    *handled = 0;
+    if (!dot || dot == name || !dot[1]) return 1;
+    size_t vlen = (size_t)(dot - name);
+    int slot = scope_find(c->scope, name, vlen);
+    if (slot < 0) return 1;
+    int sid = c->scope->struct_id[slot];
+    if (sid < 0 || sid >= c->struct_count) return 1;
+    const char *fname = dot + 1;
+    int fidx = struct_field_index(&c->structs[sid], fname, strlen(fname));
+    if (fidx < 0) { set_error(c, "unknown struct field"); return 0; }
+    char desugared[512];
+    const char *val_expr = rhs;
+    if (op) {
+        snprintf(desugared, sizeof(desugared), "%s %c (%s)", name, op, rhs);
+        val_expr = desugared;
+    }
+    int ci = add_const(c, mval_i64((int64_t)fidx));
+    if (ci < 0 ||
+        emit(c, MOP_LOAD_LOCAL, slot, 0, 0) < 0 ||
+        emit(c, MOP_PUSH_CONST, ci, 0, 0) < 0 ||
+        !compile_expr(c, val_expr) ||
+        emit(c, MOP_SYSCALL, 227, 3, 1) < 0 ||
+        emit(c, MOP_STORE_LOCAL, slot, 0, 0) < 0) return 0;
+    *handled = 1;
+    return 1;
+}
+
+static int strip_var_type_hint(Compiler *c, char *name, int *out_struct_id) {
     char *colon = strchr(name, ':');
+    *out_struct_id = -1;
     if (!colon) return 1;
     *colon = '\0';
+    const char *tname = trim(colon + 1);
+    if (*tname) *out_struct_id = find_struct(c, tname, strlen(tname));
     size_t tl = strlen(name);
     while (tl && isspace((unsigned char)name[tl - 1])) name[--tl] = '\0';
     if (tl == 0) { set_error(c, "invalid typed assignment target"); return 0; }

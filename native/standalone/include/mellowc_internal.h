@@ -42,8 +42,26 @@ typedef struct {
     Variable vars[256];
     unsigned char is_i64[256];
     uint16_t i64_list_len[256];
+    int16_t struct_id[256];
     int len;
 } Scope;
+
+typedef struct {
+    char name[64];
+    char fields[16][64];
+    int field_count;
+    int line_start;
+    int line_end;
+} StructDef;
+
+typedef struct {
+    char name[64];
+    char variants[32][64];
+    int64_t values[32];
+    int variant_count;
+    int line_start;
+    int line_end;
+} EnumDef;
 
 typedef struct {
     char alias[64];
@@ -76,6 +94,10 @@ typedef struct {
     int line_count;
     Function funcs[128];
     int func_count;
+    StructDef structs[32];
+    int struct_count;
+    EnumDef enums[32];
+    int enum_count;
     ModuleAlias module_aliases[32];
     int module_alias_count;
     int loop_depth;
@@ -112,11 +134,18 @@ int parse_integer_literal(const Token *token, int64_t *result);
 int scope_find(Scope *scope, const char *name, size_t len);
 int scope_slot(Scope *scope, const char *name, size_t len, int create);
 Function *find_function(Compiler *c, const char *name, size_t len);
+int find_struct(Compiler *c, const char *name, size_t len);
+int struct_field_index(const StructDef *sd, const char *field, size_t len);
+int find_enum_value(Compiler *c, const char *full, size_t len, int64_t *out);
+int infer_expr_struct_id(Compiler *c, const char *expr);
 
 int resolve_builtin_id(Compiler *c, const char *name, size_t len);
 Function *resolve_package_function(Compiler *c, const char *name, size_t len);
 int parse_import_statement(Compiler *c, const char *text);
 int compile_expr(Compiler *c, const char *text);
+int try_compile_list_comprehension(Compiler *c, const char *text, int *handled);
+int try_compile_lambda_expr(Compiler *c, const char *text, int *handled);
+int compile_inline_lambda(Compiler *c, const char *params_src, const char *body_src);
 
 const char *trim(char *text);
 void strip_inline_comment(char *text);
