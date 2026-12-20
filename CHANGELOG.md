@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.5.0 - 2026-12-20
+
+### Added
+- **Permanent Clean `end` Canonical Syntax (`docs/CANONICAL_SYNTAX.md`)**:
+  - Updated `mellowc_lua_blocks.inc` + `mellowc_lua_helpers.inc` (`lb_has_top_colon`) so bare block headers (`if cond`, `elif cond`, `else`, `for i in 0..=n`, `while cond`, `fn f(x)`, `struct S`, `enum E`, `match x`, `case p`, `try`, `catch e`, `finally`) close cleanly with `end` — no `:`, no `then`, no `do`, and safe even when copy-pasted with zero indentation.
+  - Updated `mellowc_canonical.inc` (`mellow check --strict`) to enforce the Clean `end` standard (flagging trailing `:`, `then`, `do`, and legacy aliases with exact replacement hints while keeping `mellow run` 100% backward compatible).
+  - Updated `examples/quickstart.mellow`, added `docs/CANONICAL_SYNTAX.md`, `spec/mellow-3.5.0-stability.json`, and updated `README.md`, `SPEC.md`, `docs/CORE_DOCS.md`, `docs/STABLE_CORE.md`, `docs/SYNTAX_REFERENCE.md`, `docs/INSTALL.md`, and `tests/native/test_canonical_syntax.py` (including zero-indentation copy-paste test + `then`/`do`/`:` rejection tests).
+
 ## 3.4.0 - 2026-12-20
 
 ### Added

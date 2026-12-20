@@ -89,17 +89,19 @@ int normalize_lua_blocks(Compiler *c) {
 
         size_t tlen = strlen(t);
         int has_colon = (tlen > 0 && t[tlen - 1] == ':');
-        if (!has_colon && (starts(t, "if ") || starts(t, "check ")) && lb_word_end(t, "then")) {
+        if (!has_colon && !lb_has_top_colon(t) && (starts(t, "if ") || starts(t, "check "))) {
             if (sp >= 64) { free(buf); lb_free(&out); set_error(c, "block nesting too deep"); return 0; }
             int ei = lb_cur_indent(stack, sp, sl->indent);
-            int ok = lb_emit_with_colon(&out, t, tlen - 4, ei, num);
+            size_t hlen = lb_word_end(t, "then") ? tlen - 4 : tlen;
+            int ok = lb_emit_with_colon(&out, t, hlen, ei, num);
             stack[sp++] = (LuaBlkFrame){LBLK_IF, ei, sl->indent, -1};
             free(buf); if (!ok) { lb_free(&out); return 0; } continue;
         }
-        if (!has_colon && (starts(t, "while ") || starts(t, "for ")) && lb_word_end(t, "do")) {
+        if (!has_colon && !lb_has_top_colon(t) && (starts(t, "while ") || starts(t, "for "))) {
             if (sp >= 64) { free(buf); lb_free(&out); set_error(c, "block nesting too deep"); return 0; }
             int ei = lb_cur_indent(stack, sp, sl->indent);
-            int ok = lb_emit_with_colon(&out, t, tlen - 2, ei, num);
+            size_t hlen = lb_word_end(t, "do") ? tlen - 2 : tlen;
+            int ok = lb_emit_with_colon(&out, t, hlen, ei, num);
             stack[sp++] = (LuaBlkFrame){LBLK_LOOP, ei, sl->indent, -1};
             free(buf); if (!ok) { lb_free(&out); return 0; } continue;
         }

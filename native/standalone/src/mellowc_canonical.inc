@@ -1,8 +1,9 @@
 /* Canonical syntax validator for `mellow check --strict`.
- * Enforces the single-level Mellow Canonical Syntax (v3.4.0):
+ * Enforces the permanent Mellow Canonical Syntax (v3.5.0 — Clean `end` Edition):
  *   let / const / fn / struct / enum / if / elif / else / match / case /
- *   for .. in 0..n / while / try / catch / finally / raise / none / != /
- *   ':' + 4-space indentation / '#' comments / print() / list.push().
+ *   for .. in 0..n / while / try / catch / finally / raise / end /
+ *   none / != / '#' comments / print() / list.push().
+ * No trailing ':' on block headers, no 'then', no 'do', no '{}' or ';'.
  * Legacy compatibility aliases remain runnable via `mellow run`. */
 
 static int canon_is_ident_char(unsigned char ch) {
@@ -64,6 +65,16 @@ static void canon_report(const char *path, int line, const char *msg, int *issue
     (*issues)++;
 }
 
+static int canon_is_block_header(const char *t) {
+    return canon_word_starts(t, "fn") || canon_word_starts(t, "export") ||
+           canon_word_starts(t, "struct") || canon_word_starts(t, "enum") ||
+           canon_word_starts(t, "if") || canon_word_starts(t, "elif") ||
+           strcmp(t, "else:") == 0 || canon_word_starts(t, "for") ||
+           canon_word_starts(t, "while") || canon_word_starts(t, "match") ||
+           canon_word_starts(t, "case") || strcmp(t, "try:") == 0 ||
+           canon_word_starts(t, "catch") || strcmp(t, "finally:") == 0;
+}
+
 static void canon_check_line(const char *path, int line_num, const char *raw, int *issues) {
     char clean[1024];
     int dash_c = 0, slash_c = 0;
@@ -73,6 +84,7 @@ static void canon_check_line(const char *path, int line_num, const char *raw, in
     const char *t = clean;
     while (*t && isspace((unsigned char)*t)) t++;
     if (!*t) return;
+    size_t tlen = strlen(t);
 
     if (strstr(t, "~=")) canon_report(path, line_num, "use '!=' instead of '~='", issues);
     if (canon_has_word(t, "nil", 1)) canon_report(path, line_num, "use 'none' instead of 'nil'", issues);
@@ -94,27 +106,28 @@ static void canon_check_line(const char *path, int line_num, const char *raw, in
     else if (canon_word_starts(t, "put") && canon_has_word(t, "into", 1))
         canon_report(path, line_num, "use 'list.push(xs, val)' instead of 'put ... into'", issues);
     else if (strcmp(t, "repeat:") == 0 || strcmp(t, "repeat") == 0)
-        canon_report(path, line_num, "use 'while' or 'for' instead of 'repeat'", issues);
+        canon_report(path, line_num, "use 'while ... end' instead of 'repeat'", issues);
     else if (canon_word_starts(t, "until"))
-        canon_report(path, line_num, "use 'while' or 'for' instead of 'until'", issues);
+        canon_report(path, line_num, "use 'while ... end' instead of 'until'", issues);
     else if (canon_word_starts(t, "loop"))
-        canon_report(path, line_num, "use 'for i in 0..n:' instead of 'loop'", issues);
+        canon_report(path, line_num, "use 'for i in 0..n ... end' instead of 'loop'", issues);
 
-    if (canon_word_ends(t, "end")) {
-        canon_report(path, line_num, "use ':' + 4-space indentation instead of 'end'", issues);
-    } else if ((canon_word_starts(t, "if") || canon_word_starts(t, "elif") || canon_word_starts(t, "elseif")) &&
-               (canon_word_ends(t, "then") || canon_has_word(t, "then", 1))) {
-        canon_report(path, line_num, "use ':' + 4-space indentation instead of 'then'", issues);
+    if (tlen > 1 && t[tlen - 1] == ':' && canon_is_block_header(t)) {
+        canon_report(path, line_num, "omit ':' on block headers and close blocks with 'end'", issues);
+    }
+    if ((canon_word_starts(t, "if") || canon_word_starts(t, "elif") || canon_word_starts(t, "elseif")) &&
+        (canon_word_ends(t, "then") || canon_has_word(t, "then", 1))) {
+        canon_report(path, line_num, "omit 'then' in canonical v3.5.0 (use 'if cond ... end')", issues);
     } else if ((canon_word_starts(t, "for") || canon_word_starts(t, "while")) &&
                (canon_word_ends(t, "do") || canon_has_word(t, "do", 1))) {
-        canon_report(path, line_num, "use ':' + 4-space indentation instead of 'do'", issues);
+        canon_report(path, line_num, "omit 'do' in canonical v3.5.0 (use 'for/while ... end')", issues);
     }
 
     if (canon_word_starts(t, "for") && !canon_has_word(t, "in", 1)) {
         const char *rest = t + 3;
         while (*rest && isspace((unsigned char)*rest)) rest++;
         if (find_assignment(rest) > 0)
-            canon_report(path, line_num, "use 'for i in start..=stop:' instead of Lua numeric 'for'", issues);
+            canon_report(path, line_num, "use 'for i in start..=stop ... end' instead of Lua numeric 'for'", issues);
     }
 }
 

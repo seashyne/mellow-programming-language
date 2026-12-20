@@ -15,14 +15,14 @@ Experimental surfaces are indexed separately in
 v2.4.0, `tests/native` is also required for releases that claim native C parity
 for the stable core.
 
-## Stable Language Features (Canonical v3.4.0)
+## Stable Language Features (Canonical v3.5.0 — Clean `end` Edition)
 
-Every construct follows one uniform style (enforced by `mellow check --strict`; legacy aliases remain runnable via `mellow run`):
+Every construct follows one copy-paste-safe style documented in [`CANONICAL_SYNTAX.md`](CANONICAL_SYNTAX.md) and enforced by `mellow check --strict` (legacy aliases remain runnable via `mellow run`):
 
-- `let` (mutable) and `const` (compile-time immutable)
-- `fn` functions and `fn(x): ...` lambdas (`export fn` for C ABI)
-- `:` + 4-space indentation everywhere and `#` comments
-- `if` / `elif` / `else`, `match` / `case`, `while`, `for i in 0..n:` / `0..=n:`, `for x in xs:`, `break`, `continue`
+- `let` (mutable) and `const` (compile-time immutable) — optional type hints (`: int`, `: float`, `: str`, `: bool`, structs)
+- `fn` functions (`export fn` for C ABI) and `fn(x): ...` inline lambdas
+- Clean `end` blocks everywhere (no `:`, no `then`, no `do`) and `#` comments
+- `if` / `elif` / `else`, `match` / `case`, `while`, `for i in 0..n` / `0..=n`, `for x in xs`, `break`, `continue` ... `end`
 - `struct` and `enum`
 - `try` / `catch` / `finally` / `raise`
 - `none`, `true`, `false`, `!=`, `and`, `or`, `not`, `in`, `not in`

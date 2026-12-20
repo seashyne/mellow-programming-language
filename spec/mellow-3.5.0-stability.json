@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "language": "Mellow Programming Language",
+  "version": "3.5.0",
+  "profile": "core",
+  "status": "released",
+  "goal": "Permanent Clean `end` Canonical Syntax (let/const/fn, no ':', no 'then', no 'do', closed by 'end', '#' comments) enforced by `mellow check --strict` with full backward compatibility in `mellow run`",
+  "baseline": {
+    "version": "3.0",
+    "manifest": "spec/mellow-3.0-stability.json",
+    "normative_document": "docs/LANGUAGE_SPEC_3_0.md"
+  },
+  "canonical_guide": "docs/CANONICAL_SYNTAX.md",
+  "entrypoint": "SPEC.md",
+  "stable_core": "docs/STABLE_CORE.md",
+  "experimental_index": "docs/experimental/README.md",
+  "previous_patch": "spec/mellow-3.4.0-stability.json",
+  "v3_track": "spec/mellow-3.0-stability.json",
+  "canonical_syntax": {
+    "variables": "let (mutable), const (compile-time immutable)",
+    "functions": "fn name(a) -> ret ... end, fn(x): expr, export fn ... end",
+    "types": "struct Name ... end, enum Name ... end",
+    "blocks": "Clean 'end' blocks with no ':', no 'then', no 'do' (copy-paste safe)",
+    "control_flow": "if / elif / else / match / case / while / for i in 0..n / 0..=n / break / continue ... end",
+    "errors": "try / catch / finally / raise ... end",
+    "values": "none, true, false, !=",
+    "operators": "and, or, not, in, not in, &, |, ^, ~, <<, >>, a if cond else b",
+    "comments": "# only",
+    "io_and_lists": "print(...), list.push(xs, val)",
+    "enforcer": "mellow check --strict <file>"
+  },
+  "required_gates": [
+    "tests/native",
+    "native-safety",
+    "native-fuzzer",
+    "native-arm64-ci"
+  ]
+}

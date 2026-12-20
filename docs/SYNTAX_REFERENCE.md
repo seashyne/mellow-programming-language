@@ -1,24 +1,23 @@
-# คู่มือ Syntax Mellow Programming Language v3.4.0
+# คู่มือ Syntax Mellow Programming Language v3.5.0
 
-เอกสารนี้เป็นคู่มือรวม syntax ทั้ง Canonical v3.4.0 (หนึ่งมาตรฐานเดียวทั้งภาษา),
-Core, Extended และ Compatibility ที่ compiler รองรับ สำหรับข้อกำหนดแบบบังคับและ
-syntax ที่ล็อกแล้วของ v3 ให้ยึด [`LANGUAGE_SPEC_3_0.md`](LANGUAGE_SPEC_3_0.md)
-และ [`../spec/mellow-3.4.0-stability.json`](../spec/mellow-3.4.0-stability.json)
+> **คู่มือฉบับหลักที่แนะนำให้อ่านก่อน:** [`CANONICAL_SYNTAX.md`](CANONICAL_SYNTAX.md) — **Clean `end` Edition (`v3.5.0`)** (`let`/`const`/`fn` + ปิดด้วย `end`, ไม่มี `:`, `then`, `do`, ตรวจด้วย `mellow check --strict`)
 
-## 0. Canonical Syntax มาตรฐานเดียว (v3.4.0 — บังคับตรวจได้ด้วย `mellow check --strict`)
+เอกสารนี้เป็นคู่มือรวม syntax ทั้ง Canonical v3.5.0, Core, Extended และ Compatibility ที่ compiler รองรับ สำหรับข้อกำหนดแบบบังคับและ syntax ที่ล็อกแล้วของ v3 ให้ยึด [`LANGUAGE_SPEC_3_0.md`](LANGUAGE_SPEC_3_0.md) และ [`../spec/mellow-3.5.0-stability.json`](../spec/mellow-3.5.0-stability.json)
 
-ทุกคำสั่งใน MellowLang v3.4.0 ถูกจัดให้อยู่ใน **ระดับเดียวกันทั้งภาษา** รอบแกน `let` / `const` / `fn` + `:` (4-space indent) + `#`:
+## 0. Canonical Syntax มาตรฐานเดียว (v3.5.0 — Clean `end` Edition)
 
-| หมวด | Canonical v3.4.0 (หนึ่งแบบเท่านั้น) | Legacy Alias (รันได้ด้วย `mellow run`, ถูก `--strict` เตือน/ปฏิเสธ) |
+ทุกคำสั่งใน MellowLang v3.5.0 ถูกจัดให้อยู่ใน **ระดับเดียวกันทั้งภาษา** รอบแกน `let` / `const` / `fn` + `end` (ไม่มี `:`, `then`, `do`) + `#`:
+
+| หมวด | Canonical v3.5.0 (หนึ่งแบบเท่านั้น) | Legacy Alias (รันได้ด้วย `mellow run`, ถูก `--strict` ปฏิเสธ) |
 | --- | --- | --- |
-| ตัวแปร / ค่าคงที่ | `let x = 10`, `const PI: float = 3.14` | `local`, `var`, `keep` |
-| ฟังก์ชัน / Lambda | `fn add(a: int, b: int) -> int:`, `fn(x): x * 2`, `export fn` | `def`, `export def`, `function`, `skill`, `lambda` |
-| บล็อก | `:` + 4-space indentation ทุกบล็อก | `then`, `do`, `end`, `repeat`, `until` |
+| ตัวแปร / ค่าคงที่ | `let x = 10`, `const PI = 3.14` (ใส่ `: int` ได้) | `local`, `var`, `keep` |
+| ฟังก์ชัน / Lambda | `fn add(a, b) -> int ... end`, `fn(x): x * 2`, `export fn` | `def`, `export def`, `function`, `skill`, `lambda` |
+| บล็อก | หัวธรรมดาไม่มี `:`, `then`, `do` ปิดด้วย `end` | `:` + indent, `then`, `do`, `repeat`, `until` |
 | Comment | `# comment` | `--`, `//` |
-| เงื่อนไข / Match | `if:` / `elif:` / `else:` / `match:` / `case:` | `check`, `also`, `elseif` |
-| Loop / Range | `for i in 0..n:`, `0..=n:`, `for x in xs:`, `while c:` | `for i = a, b`, `loop` |
+| เงื่อนไข / Match | `if` / `elif` / `else` / `match` / `case` ... `end` | `check`, `also`, `elseif` |
+| Loop / Range | `for i in 0..n` / `0..=n` / `for x in xs` / `while c` ... `end` | `for i = a, b`, `loop` |
 | ค่าว่าง / เปรียบเทียบ | `none`, `true`, `false`, `==`, `!=` | `nil`, `null`, `~=` |
-| Error | `try:` / `catch e:` / `finally:` / `raise` | `throw` |
+| Error | `try` / `catch e` / `finally` / `raise` ... `end` | `throw` |
 | I/O & Lists | `print(...)`, `list.push(xs, val)` | `show`, `put ... into` |
 | Operators | `and`, `or`, `not`, `in`, `not in`, `&`, `\|`, `^`, `~`, `<<`, `>>`, `a if c else b` | — |
 

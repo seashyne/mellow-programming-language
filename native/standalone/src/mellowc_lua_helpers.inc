@@ -88,6 +88,23 @@ static char *lb_rstrip_dup(const char *s, size_t len) {
     return copy_text(s, len);
 }
 
+static int lb_has_top_colon(const char *s) {
+    int depth = 0;
+    char quote = 0;
+    for (const char *p = s; *p; ++p) {
+        if (quote) {
+            if (*p == '\\' && p[1]) { p++; continue; }
+            if (*p == quote) quote = 0;
+            continue;
+        }
+        if (*p == '"' || *p == '\'') { quote = *p; continue; }
+        if (*p == '(' || *p == '[' || *p == '{') { depth++; continue; }
+        if (*p == ')' || *p == ']' || *p == '}') { if (depth > 0) depth--; continue; }
+        if (depth == 0 && *p == ':') return 1;
+    }
+    return 0;
+}
+
 static int lb_is_bare_decl(const char *t, LuaBlkKind *out_kind) {
     if (starts(t, "fn ") || starts(t, "def ") || starts(t, "function ") ||
         starts(t, "skill ") || starts(t, "export def ") || starts(t, "export fn ")) {

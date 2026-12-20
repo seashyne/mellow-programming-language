@@ -99,7 +99,7 @@ int main(int argc, char **argv){
         return 0;
     }
     if(!strcmp(argv[1],"--version")||!strcmp(argv[1],"-V")||!strcmp(argv[1],"version")){
-        puts("Mellow Programming Language 3.4.0 (Full Native C)");
+        puts("Mellow Programming Language 3.5.0 (Full Native C)");
         return 0;
     }
     if(!strcmp(argv[1],"build")){
@@ -174,7 +174,7 @@ int main(int argc, char **argv){
                         mellow_native_program_free(&native);
                         return 1;
                     }
-                    printf("OK %s (canonical v3.4.0, %lu instructions)\n",path,(unsigned long)native.code_len);
+                    printf("OK %s (canonical v3.5.0, %lu instructions)\n",path,(unsigned long)native.code_len);
                 } else {
                     printf("OK %s (native-c, %lu instructions)\n",path,(unsigned long)native.code_len);
                 }

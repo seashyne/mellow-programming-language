@@ -30,7 +30,7 @@ def test_canonical_quickstart_strict_and_native_parity(tmp_path: Path) -> None:
     src = ROOT / "examples" / "quickstart.mellow"
     chk = subprocess.run([MELLOW, "check", "--strict", str(src)], capture_output=True, text=True)
     assert chk.returncode == 0, chk.stderr + chk.stdout
-    assert "canonical v3.4.0" in chk.stdout
+    assert "canonical v3.5.0" in chk.stdout
 
     vm = subprocess.run([MELLOW, "run", str(src)], capture_output=True, text=True, check=True)
     assert vm.stdout.strip() == "104 1 220 1"
@@ -44,14 +44,40 @@ def test_canonical_quickstart_strict_and_native_parity(tmp_path: Path) -> None:
         assert aot.stdout.strip() == "104 1 220 1"
 
 
+def test_clean_end_blocks_survive_zero_indentation(tmp_path: Path) -> None:
+    script = tmp_path / "flat.mellow"
+    script.write_text(
+        "# No indentation at all — still valid and passes --strict\n"
+        "fn classify(x)\n"
+        "if x > 0\n"
+        "return 1\n"
+        "elif x == 0\n"
+        "return 0\n"
+        "else\n"
+        "return -1\n"
+        "end\n"
+        "end\n"
+        "let total = 0\n"
+        "for i in 0..=4\n"
+        "total += i\n"
+        "end\n"
+        "print(classify(5), classify(0), classify(-2), total)\n",
+        encoding="utf-8",
+    )
+    chk = subprocess.run([MELLOW, "check", "--strict", str(script)], capture_output=True, text=True)
+    assert chk.returncode == 0, chk.stderr + chk.stdout
+    run = subprocess.run([MELLOW, "run", str(script)], capture_output=True, text=True, check=True)
+    assert run.stdout.strip() == "1 0 -1 10"
+
+
 def test_canonical_strings_do_not_false_positive(tmp_path: Path) -> None:
     script = tmp_path / "strings.mellow"
     script.write_text(
         '# Canonical comment\n'
-        'let url: str = "https://example.com -- local var def nil end"\n'
-        'let end_time: int = 10\n'
-        'let for_count: int = 3\n'
-        'let ok: bool = url != none\n'
+        'let url = "https://example.com -- local var def nil then do end"\n'
+        'let end_time = 10\n'
+        'let for_count = 3\n'
+        'let ok = url != none\n'
         'print(ok, end_time, for_count)\n',
         encoding="utf-8",
     )
@@ -75,13 +101,15 @@ def test_canonical_strings_do_not_false_positive(tmp_path: Path) -> None:
         ("tilde_eq", "print(1 ~= 2)\n", "use '!=' instead of '~='"),
         ("nil", "let x = nil\n", "use 'none' instead of 'nil'"),
         ("null", "let x = null\n", "use 'none' instead of 'null'"),
-        ("elseif", "let x = 1\nif x == 0:\n    print(0)\nelseif x == 1:\n    print(1)\n", "use 'elif' instead of 'elseif'"),
-        ("check_also", "let x = 1\ncheck x == 1:\n    print(1)\n", "use 'if' instead of 'check'"),
+        ("elseif", "let x = 1\nif x == 0\n    print(0)\nelseif x == 1\n    print(1)\nend\n", "use 'elif' instead of 'elseif'"),
+        ("check_also", "let x = 1\ncheck x == 1\n    print(1)\nend\n", "use 'if' instead of 'check'"),
         ("show", "show 1\n", "use 'print(...)' instead of 'show'"),
-        ("throw", 'try:\n    throw "e"\ncatch e:\n    print(e)\n', "use 'raise' instead of 'throw'"),
+        ("throw", 'try\n    throw "e"\ncatch e\n    print(e)\nend\n', "use 'raise' instead of 'throw'"),
         ("put_into", "let xs = []\nput 1 into xs\n", "use 'list.push(xs, val)' instead of 'put ... into'"),
-        ("lua_block", "if true then\n    print(1)\nend\n", "use ':' + 4-space indentation instead of 'then'"),
-        ("lua_for", "for i = 1, 3 do\n    print(i)\nend\n", "use 'for i in start..=stop:' instead of Lua numeric 'for'"),
+        ("colon_header", "if true:\n    print(1)\n", "omit ':' on block headers"),
+        ("then_kw", "if true then\n    print(1)\nend\n", "omit 'then' in canonical v3.5.0"),
+        ("do_kw", "for i in 0..3 do\n    print(i)\nend\n", "omit 'do' in canonical v3.5.0"),
+        ("lua_for", "for i = 1, 3 do\n    print(i)\nend\n", "use 'for i in start..=stop ... end'"),
     ],
 )
 def test_strict_rejects_legacy_aliases_but_run_accepts(

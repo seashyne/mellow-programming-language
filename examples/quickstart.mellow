@@ -1,33 +1,42 @@
-# MellowLang canonical quickstart (passes `mellow check --strict`)
-struct Vec2:
+# MellowLang canonical quickstart (Clean `end` Edition — passes `mellow check --strict`)
+struct Vec2
     x: float
     y: float
 
-    fn add(self, other: Vec2) -> Vec2:
+    fn add(self, other: Vec2) -> Vec2
         return Vec2(self.x + other.x, self.y + other.y)
+    end
 
-    fn len_sq(self) -> float:
+    fn len_sq(self) -> float
         return self.x * self.x + self.y * self.y
+    end
+end
 
-enum Mode:
+enum Mode
     Fast
     Safe
+end
 
-fn mode_code(mode: int) -> int:
-    match mode:
-        case Mode.Fast:
+fn mode_code(mode: int) -> int
+    match mode
+        case Mode.Fast
             return 1
-        case Mode.Safe:
+        case Mode.Safe
             return 2
-        case _:
+        case _
             return 0
+    end
+end
 
-fn sum_even_squares(limit: int) -> int:
+fn sum_even_squares(limit: int) -> int
     let total: int = 0
-    for i in 0..=limit:
-        if (i & 1) == 0:
+    for i in 0..=limit
+        if (i & 1) == 0
             total += i * i
+        end
+    end
     return total
+end
 
 const SCALE: float = 2.0
 let a: Vec2 = Vec2(3.0, 4.0)
