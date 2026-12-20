@@ -115,7 +115,9 @@ typedef struct {
     Scope *scope;
     Function *current_func;
     int current_line;
+    int current_col;
     const char *source_name;
+    const char *source_text;
     char *error;
     size_t error_cap;
 } Compiler;
@@ -123,9 +125,12 @@ typedef struct {
 typedef struct {
     Compiler *compiler;
     Lexer lexer;
+    const char *expr_text;
 } Expr;
 
 void set_error(Compiler *c, const char *message);
+void set_error_at(Compiler *c, int line, int col, const char *message);
+int diag_compute_col(Compiler *c, int line_num, const char *expr_text, const char *tok_start);
 char *copy_text(const char *s, size_t n);
 int emit(Compiler *c, int op, int a, int b, int d);
 int add_const(Compiler *c, MValue value);
@@ -148,6 +153,7 @@ int resolve_builtin_id(Compiler *c, const char *name, size_t len);
 Function *resolve_package_function(Compiler *c, const char *name, size_t len);
 int parse_import_statement(Compiler *c, const char *text);
 int compile_expr(Compiler *c, const char *text);
+int try_compile_mutating_method_stmt(Compiler *c, const char *text, int *handled);
 int try_compile_list_comprehension(Compiler *c, const char *text, int *handled);
 int try_compile_lambda_expr(Compiler *c, const char *text, int *handled);
 int compile_inline_lambda(Compiler *c, const char *params_src, const char *body_src);

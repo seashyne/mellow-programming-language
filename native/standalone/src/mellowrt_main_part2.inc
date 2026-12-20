@@ -99,7 +99,7 @@ int main(int argc, char **argv){
         return 0;
     }
     if(!strcmp(argv[1],"--version")||!strcmp(argv[1],"-V")||!strcmp(argv[1],"version")){
-        puts("Mellow Programming Language 3.5.0 (Full Native C)");
+        puts("Mellow Programming Language 3.6.0 (Full Native C)");
         return 0;
     }
     if(!strcmp(argv[1],"build")){
@@ -107,6 +107,9 @@ int main(int argc, char **argv){
     }
     if(!strcmp(argv[1],"export")){
         return mellow_export_cli(argc,argv);
+    }
+    if(!strcmp(argv[1],"fmt")||!strcmp(argv[1],"format")){
+        return mellow_fmt_cli(argc,argv);
     }
     if(!strcmp(argv[1],"update")||!strcmp(argv[1],"self-update")||!strcmp(argv[1],"upgrade")){
         return mellow_update_cli(argc,argv);

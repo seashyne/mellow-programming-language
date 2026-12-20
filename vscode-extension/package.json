@@ -2,7 +2,7 @@
   "name": "mellowlang",
   "displayName": "MellowLang Language Support",
   "description": "Syntax highlighting + polished LSP for MellowLang (.mellow / .mel)",
-  "version": "3.5.0",
+  "version": "3.6.0",
   "publisher": "seashyne",
   "icon": "icons/mellow-logo.png",
   "engines": {

@@ -69,16 +69,24 @@
     "numbers": {
       "patterns": [
         {
-          "name": "constant.numeric.frinds",
+          "name": "constant.numeric.mellow",
           "match": "\\b\\d+(?:\\.\\d+)?\\b"
+        },
+        {
+          "name": "keyword.operator.range.mellow",
+          "match": "\\.\\.=?"
+        },
+        {
+          "name": "keyword.operator.arrow.mellow",
+          "match": "->"
         }
       ]
     },
     "keywords": {
       "patterns": [
         {
-          "name": "keyword.control.frinds",
-          "match": "\\b(if|else|elif|check|also|end|then|do|while|for|in|loop|range|repeat|until|break|continue|return|stop|wait|def|fn|func|function|skill|let|var|keep|const|true|false|none|null|nil|and|or|not|import|use|need|as|get|call|emit|on|try|catch|finally|save|load|into|put|show|precision)\\b"
+          "name": "keyword.control.mellow",
+          "match": "\\b(let|const|fn|export|struct|enum|match|case|if|elif|else|for|in|while|break|continue|return|end|try|catch|finally|raise|true|false|none|and|or|not|import|as|stop|wait|def|function|skill|lambda|var|keep|local|check|also|elseif|then|do|loop|range|repeat|until|nil|null|throw|show|put|into|use|need|get|call|emit|on|save|load|precision)\\b"
         }
       ]
     },
@@ -101,8 +109,8 @@
     "types": {
       "patterns": [
         {
-          "name": "storage.type.frinds",
-          "match": "\\b(vec|vector|vec2|vec3|vec4|list|map|string|number|bool)\\b"
+          "name": "storage.type.mellow",
+          "match": "\\b(int|float|str|bool|list|map|any|i64|f64|string|number|vec|vec2|vec3|vec4)\\b"
         }
       ]
     }

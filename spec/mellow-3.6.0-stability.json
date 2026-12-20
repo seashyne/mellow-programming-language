@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "language": "Mellow Programming Language",
+  "version": "3.6.0",
+  "profile": "core",
+  "status": "released",
+  "goal": "Developer Experience & Cross-Platform CI Release: built-in `mellow fmt`, Rust-style caret syntax diagnostics, ergonomic `list`/`str` method syntax, updated VS Code grammar, and green CI across Linux/macOS/Windows/VS Code",
+  "baseline": {
+    "version": "3.0",
+    "manifest": "spec/mellow-3.0-stability.json",
+    "normative_document": "docs/LANGUAGE_SPEC_3_0.md"
+  },
+  "canonical_guide": "docs/CANONICAL_SYNTAX.md",
+  "entrypoint": "SPEC.md",
+  "stable_core": "docs/STABLE_CORE.md",
+  "experimental_index": "docs/experimental/README.md",
+  "previous_patch": "spec/mellow-3.5.0-stability.json",
+  "v3_track": "spec/mellow-3.0-stability.json",
+  "canonical_edition": "v3.5.0 Clean `end` Edition",
+  "added_in_3_6_0": [
+    "mellow fmt [--write|-w|--check] <file> auto-formatter (native/standalone/src/mellow_fmt.inc)",
+    "Rust-style source snippet + caret syntax diagnostics (native/standalone/src/mellowc_diag.inc)",
+    "Ergonomic list/str/map method syntax with const-safe mutating statements (native/standalone/src/mellowc_methods.inc)",
+    "VS Code TextMate grammar update + fixed balanced-match@1.0.2 lockfile",
+    "macOS CI fixes: macos-15-intel runner + _POSIX_C_SOURCE 200809L / _DARWIN_C_SOURCE"
+  ],
+  "required_gates": [
+    "tests/native",
+    "native-safety",
+    "native-fuzzer",
+    "native-arm64-ci",
+    "native-macos-x64",
+    "native-macos-arm64",
+    "vscode-extension"
+  ]
+}

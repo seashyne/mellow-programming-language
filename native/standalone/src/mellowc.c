@@ -20,3 +20,4 @@
 #include "mellowc_part2.inc"
 #include "mellowc_part3.inc"
 #include "mellowc_canonical.inc"
+#include "mellow_fmt.inc"

@@ -1,5 +1,26 @@
 # Changelog
 
+## 3.6.0 - 2026-12-20
+
+### Added
+- **Built-in Formatter (`mellow fmt`)**:
+  - Added `native/standalone/src/mellow_fmt.inc` with `mellow fmt [--write|-w|--check] <file>` (and `format` alias).
+  - Normalizes legacy aliases (`local`/`var`/`keep` → `let`, `def`/`function`/`skill` → `fn`, `export def` → `export fn`, `check` → `if`, `also`/`elseif` → `elif`, `throw` → `raise`, `show` → `print(...)`, `--`/`//` → `#`, `~=` → `!=`, `nil`/`null` → `none`), strips `then`/`do`/trailing `:` on block headers, inserts missing `end` on Python-style indented blocks, and strictly re-indents every block with 4 spaces.
+- **Rust-Style Caret Syntax Diagnostics**:
+  - Added `native/standalone/src/mellowc_diag.inc` displaying the offending source line and column caret (`^`) while keeping the `file:line:col: syntax error: ...` first line intact for editors and scripts.
+- **Ergonomic `list`, `str`, and `map` Method Syntax**:
+  - Added `native/standalone/src/mellowc_methods.inc` supporting chained calls (`xs.len()`, `s.trim().upper()`, `"  hi  ".trim().upper()`, `[5, 2, 8].sorted().reversed()`, `s.contains(...)`, `xs.contains(...)`, etc.) and `const`-safe statement mutation (`xs.push(x)`, `xs.insert(...)`, `xs.remove(...)`, `xs.sort()`, `xs.reverse()`, `xs.set(...)`) over existing stdlib syscalls for VM + Cranelift parity.
+- **VS Code Extension Grammar**:
+  - Updated `vscode-extension/syntaxes/mellowlang.tmLanguage.json` for Clean `end` Edition (`let`, `const`, `fn`, `export`, `struct`, `enum`, `match`, `case`, `end`, `raise`, `..=?`, `->`, `int`, `float`, `str`, `bool`, `any`, `i64`, `f64`).
+- **Tests**:
+  - Added `tests/native/test_v36_dx.py` covering `mellow fmt`, caret diagnostics, method syntax, and `const` list mutation rejection.
+
+### Fixed
+- **Cross-Platform CI Release Pipeline**:
+  - Switched retired `macos-13` runner to `macos-15-intel` with `timeout-minutes: 20` in `.github/workflows/release.yml`.
+  - Upgraded `native/standalone/src/mellowrt_syscalls.c` from `_POSIX_C_SOURCE 199309L` to `200809L` + `_DARWIN_C_SOURCE 1` on `__APPLE__` to resolve `snprintf`, `vsnprintf`, and `_SC_NPROCESSORS_ONLN` errors on macOS ARM64/x64.
+  - Regenerated `vscode-extension/package-lock.json` cleanly so `balanced-match` resolves to `1.0.2` instead of the non-existent `1.0.3` (404).
+
 ## 3.5.0 - 2026-12-20
 
 ### Added

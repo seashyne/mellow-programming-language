@@ -1,6 +1,6 @@
 [package]
 name = "mellow_cranelift"
-version = "3.5.0"
+version = "3.6.0"
 edition = "2021"
 description = "Cranelift native machine-code JIT and AOT backend for MellowLang"
 

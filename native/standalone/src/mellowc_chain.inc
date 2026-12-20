@@ -23,17 +23,27 @@ static int chain_emit_field_access(Compiler *c, int sid, const char *fname, size
     return 1;
 }
 
-static int chain_emit_method_call(Expr *e, int sid, const char *mname, size_t mlen, int *out_sid) {
+static int chain_emit_method_call(Expr *e, int sid, int cur_type, const char *mname, size_t mlen,
+                                  int *out_sid, int *out_type) {
     Compiler *c = e->compiler;
     if (sid < 0 || sid >= c->struct_count) {
-        set_error(c, "cannot call method on non-struct expression");
-        return 0;
+        int ret_type = MTYPE_UNKNOWN, min_a = 0, max_a = 0, is_mut = 0;
+        int sys_id = lookup_builtin_method(cur_type, mname, mlen, &ret_type, &min_a, &max_a, &is_mut);
+        if (!sys_id) {
+            set_error_expr(e, "unknown method on value");
+            return 0;
+        }
+        (void)is_mut;
+        if (!emit_builtin_method_call_args(e, sys_id, min_a, max_a)) return 0;
+        *out_sid = -1;
+        *out_type = ret_type;
+        return 1;
     }
     char full[128];
     snprintf(full, sizeof(full), "%s__%.*s", c->structs[sid].name, (int)mlen, mname);
     Function *mfn = find_function(c, full, strlen(full));
     if (!mfn) {
-        set_error(c, "unknown struct method");
+        set_error_expr(e, "unknown struct method");
         return 0;
     }
     int argc = 1; /* receiver `self` is already on top of stack */
@@ -49,10 +59,11 @@ static int chain_emit_method_call(Expr *e, int sid, const char *mname, size_t ml
     if (emit(c, MOP_PUSH_CONST, mfn->const_slot, 0, 0) < 0 ||
         emit(c, MOP_CALL, argc, 0, 0) < 0) return 0;
     *out_sid = chain_struct_from_type(c, mfn->ret_type);
+    *out_type = method_type_from_name(mfn->ret_type);
     return 1;
 }
 
-static int parse_postfix_chain(Expr *e, int cur_sid) {
+static int parse_postfix_chain(Expr *e, int cur_sid, int cur_type) {
     Compiler *c = e->compiler;
     for (;;) {
         if (e->lexer.token.kind == TK_LB) {
@@ -73,7 +84,7 @@ static int parse_postfix_chain(Expr *e, int cur_sid) {
                     have_stop = 1;
                 }
                 if (e->lexer.token.kind == TK_COLON) {
-                    set_error(c, "slice step is not supported by the native runtime");
+                    set_error_expr(e, "slice step is not supported by the native runtime");
                     return 0;
                 }
                 if (!expect(e, TK_RB, "expected ']' after slice")) return 0;
@@ -81,6 +92,7 @@ static int parse_postfix_chain(Expr *e, int cur_sid) {
             } else {
                 if (!expect(e, TK_RB, "expected ']' after index")) return 0;
                 if (emit(c, MOP_GETITEM, 0, 0, 0) < 0) return 0;
+                cur_type = MTYPE_UNKNOWN;
             }
             cur_sid = -1;
             continue;
@@ -88,7 +100,7 @@ static int parse_postfix_chain(Expr *e, int cur_sid) {
         if (e->lexer.token.kind == TK_DOT) {
             lex_next(&e->lexer);
             if (e->lexer.token.kind != TK_ID) {
-                set_error(c, "expected field or method name after '.'");
+                set_error_expr(e, "expected field or method name after '.'");
                 return 0;
             }
             Token mem = e->lexer.token;
@@ -100,9 +112,10 @@ static int parse_postfix_chain(Expr *e, int cur_sid) {
                 size_t seg = dot ? (size_t)(dot - p) : rem;
                 int is_last = (dot == NULL);
                 if (is_last && e->lexer.token.kind == TK_LP) {
-                    if (!chain_emit_method_call(e, cur_sid, p, seg, &cur_sid)) return 0;
+                    if (!chain_emit_method_call(e, cur_sid, cur_type, p, seg, &cur_sid, &cur_type)) return 0;
                 } else {
                     if (!chain_emit_field_access(c, cur_sid, p, seg, &cur_sid)) return 0;
+                    cur_type = MTYPE_UNKNOWN;
                 }
                 if (!dot) break;
                 p = dot + 1;
@@ -137,7 +150,8 @@ static int try_parse_multi_dot_expr(Expr *e, const Token *tok, int *handled, int
         size_t seg = dot ? (size_t)(dot - p) : rem;
         int is_last = (dot == NULL);
         if (is_last && e->lexer.token.kind == TK_LP) {
-            if (!chain_emit_method_call(e, cur_sid, p, seg, &cur_sid)) return 0;
+            int dummy_t = MTYPE_UNKNOWN;
+            if (!chain_emit_method_call(e, cur_sid, MTYPE_UNKNOWN, p, seg, &cur_sid, &dummy_t)) return 0;
         } else {
             if (!chain_emit_field_access(c, cur_sid, p, seg, &cur_sid)) return 0;
         }

@@ -27,7 +27,7 @@ Every construct follows one copy-paste-safe style documented in [`CANONICAL_SYNT
 - `try` / `catch` / `finally` / `raise`
 - `none`, `true`, `false`, `!=`, `and`, `or`, `not`, `in`, `not in`
 - Bitwise ops (`&`, `|`, `^`, `~`, `<<`, `>>`), ternary (`a if cond else b`), list comprehensions, string slicing, parallel assign/swap, and method/field chaining
-- `print(...)`, `list.push(xs, val)`, and built-in math/string/list/map/json/money/data/ledger helpers
+- `print(...)`, `xs.push(val)` / `xs.len()` / `s.trim().upper()`, `list.push(xs, val)`, and built-in math/string/list/map/json/money/data/ledger helpers
 - `mellow-sdk` OpenAI-compatible provider package (extended host; see `MELLOW_SDK.md`)
 
 ## Stable CLI
@@ -36,6 +36,7 @@ Every construct follows one copy-paste-safe style documented in [`CANONICAL_SYNT
 - `mellow run [--jit|--jit-strict] <file>`
 - `mellow jit <file>`
 - `mellow check [--strict] <file>`
+- `mellow fmt [--write|-w|--check] <file>`
 - `mellow build [--aot-strict|--vm] <file> -o <out>`
 - `mellow export <file>`
 - `mellow update [--check|--version <ver>|--rollback]`

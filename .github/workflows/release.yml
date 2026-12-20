@@ -18,6 +18,7 @@ jobs:
   native:
     name: native-${{ matrix.target }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -32,7 +33,7 @@ jobs:
             processor: aarch64
             qemu_prefix: qemu-aarch64 -L /usr/aarch64-linux-gnu
           - target: macos-x64
-            os: macos-13
+            os: macos-15-intel
           - target: macos-arm64
             os: macos-latest
 

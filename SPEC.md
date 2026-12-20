@@ -75,12 +75,12 @@ The suite drives the compiled binary, so build it first
 (`scripts/build-native.sh --out bin/mellow`). `tests/e2e` is extended coverage,
 not part of the gate.
 
-## Current Release 3.5.0
+## Current Release 3.6.0
 
-- Release manifest: `spec/mellow-3.5.0-stability.json`
-- Previous stability manifest: `spec/mellow-3.4.0-stability.json`
-- Canonical Syntax Guide: `docs/CANONICAL_SYNTAX.md`
-- Permanent Clean `end` Canonical Syntax (`mellow check --strict`): `let`, `const`, `fn`, `struct`, `enum`, `match`/`case`, `if`/`elif`/`else`, `while`, `for i in 0..n` / `0..=n`, `try`/`catch`/`finally`/`raise`, `end` (no `:`, no `then`, no `do`), `none`, `!=`, `#` comments, `print()`, `list.push()`.
+- Release manifest: `spec/mellow-3.6.0-stability.json`
+- Previous stability manifest: `spec/mellow-3.5.0-stability.json`
+- Canonical Syntax Guide: `docs/CANONICAL_SYNTAX.md` (Clean `end` Edition v3.5.0)
+- DX Tooling (v3.6.0): `mellow fmt [--write|-w|--check]`, Rust-style caret syntax diagnostics (`mellowc_diag.inc`), and ergonomic `list`/`str` method syntax (`xs.push(x)`, `xs.len()`, `s.trim().upper()`).
 - Core docs index: `docs/CORE_DOCS.md`
 - Experimental docs index: `docs/experimental/README.md`
 

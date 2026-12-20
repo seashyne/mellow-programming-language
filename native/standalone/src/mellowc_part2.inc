@@ -3,6 +3,7 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
     char *text=(char*)trim(line->text);
     int assign;
     c->current_line=line->number;
+    c->current_col=0;
     strip_inline_comment(text);
     text=(char*)trim(text);
     if (!*text || starts(text,"//") || *text=='#') { (*position)++; return 1; }
@@ -431,6 +432,11 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
             }
         }
         (*position)++;return 1;
+    }
+    {
+        int mut_handled = 0;
+        if (!try_compile_mutating_method_stmt(c, text, &mut_handled)) return 0;
+        if (mut_handled) { (*position)++; return 1; }
     }
     if(!compile_expr(c,text))return 0;
     emit(c,MOP_POP,0,0,0);(*position)++;return 1;

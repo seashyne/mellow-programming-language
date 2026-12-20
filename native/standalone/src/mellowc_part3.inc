@@ -189,7 +189,7 @@ int mellow_compile_source(const char *source,const char *source_name,MNativeProg
     Compiler c;int i,pos,jump_main;
     char *expanded_source = NULL;
     memset(&c,0,sizeof(c));memset(out,0,sizeof(*out));
-    c.error=error;c.error_cap=error_cap;c.scope=&c.globals;c.current_line=1;c.source_name=source_name;
+    c.error=error;c.error_cap=error_cap;c.scope=&c.globals;c.current_line=1;c.current_col=0;c.source_name=source_name;c.source_text=source;
     if(error&&error_cap)error[0]='\0';
     expanded_source = expand_package_imports(source, source_name ? source_name : "<memory>");
     if(!expanded_source){set_error(&c,"package import expansion failed");goto fail;}
@@ -202,6 +202,10 @@ int mellow_compile_source(const char *source,const char *source_name,MNativeProg
             if(pslot>=0&&fn->param_types[p][0]){
                 int psid=find_struct(&c,fn->param_types[p],strlen(fn->param_types[p]));
                 if(psid>=0)local.struct_id[pslot]=(int16_t)psid;
+                char pnorm[32];
+                tc_norm(fn->param_types[p], pnorm);
+                if(strcmp(pnorm,"str")==0||strcmp(pnorm,"list")==0)
+                    snprintf(local.var_type[pslot],32,"%s",pnorm);
             }
         }
         c.scope=&local;c.current_func=fn;fn->address=(int)c.code_len;pos=fn->line_start+1;

@@ -7,15 +7,22 @@
 
 static int parse_expression(Expr *e, int min_prec);
 
+static void set_error_expr(Expr *e, const char *message) {
+    Compiler *c = e->compiler;
+    int col = diag_compute_col(c, c->current_line, e->expr_text, e->lexer.token.start);
+    set_error_at(c, c->current_line, col, message);
+}
+
 static int expect(Expr *e, TokenKind kind, const char *message) {
     if (e->lexer.token.kind != kind) {
-        set_error(e->compiler, message);
+        set_error_expr(e, message);
         return 0;
     }
     lex_next(&e->lexer);
     return 1;
 }
 
+#include "mellowc_methods.inc"
 #include "mellowc_chain.inc"
 
 /* Only treat '*' as list spread when it starts an element (after '[' or ','),
@@ -143,7 +150,8 @@ static int parse_primary(Expr *e) {
     if (token.kind == TK_STR) {
         int ci = add_const(c, owned_unescaped_string(token.start, token.len));
         lex_next(&e->lexer);
-        return ci >= 0 && emit(c, MOP_PUSH_CONST, ci, 0, 0) >= 0;
+        if (ci < 0 || emit(c, MOP_PUSH_CONST, ci, 0, 0) < 0) return 0;
+        return parse_postfix_chain(e, -1, MTYPE_STR);
     }
     if (token_is(&token, "true") || token_is(&token, "false") || token_is(&token, "none") || token_is(&token, "null") || token_is(&token, "nil")) {
         MValue v = (token_is(&token, "none") || token_is(&token, "null") || token_is(&token, "nil")) ? mval_none() : mval_bool(token_is(&token, "true"));
@@ -167,7 +175,7 @@ static int parse_primary(Expr *e) {
         lex_next(&e->lexer);
         if (!parse_expression(e, 0)) return 0;
         if (!expect(e, TK_RP, "expected ')'")) return 0;
-        return parse_postfix_chain(e, -1);
+        return parse_postfix_chain(e, -1, MTYPE_UNKNOWN);
     }
     if (token.kind == TK_LB) {
         int count = 0;
@@ -213,7 +221,7 @@ static int parse_primary(Expr *e) {
         }
         if (!expect(e, TK_RB, "expected ']'")) return 0;
         if (emit(c, MOP_BUILD_LIST, count, 0, 0) < 0) return 0;
-        return parse_postfix_chain(e, -1);
+        return parse_postfix_chain(e, -1, MTYPE_LIST);
     }
     if (token.kind == TK_LC) {
         int count = 0;
@@ -321,6 +329,9 @@ static int parse_primary(Expr *e) {
                 if (pkg_fn) {
                     fn = pkg_fn;
                 } else {
+                    int bm_handled = 0, bm_ret = MTYPE_UNKNOWN;
+                    if (!try_compile_builtin_method_call(e, &token, &bm_handled, &bm_ret)) return 0;
+                    if (bm_handled) return parse_postfix_chain(e, -1, bm_ret);
                     int vslot = scope_find(c->scope, token.start, token.len);
                     if (vslot < 0 && c->scope != &c->globals) vslot = scope_find(&c->globals, token.start, token.len);
                     if (vslot >= 0) call_val_slot = vslot;
@@ -343,29 +354,29 @@ static int parse_primary(Expr *e) {
             if (!expect(e, TK_RP, "expected ')' after arguments")) return 0;
             if (id) {
                 if (emit(c, MOP_SYSCALL, id, argc, id == 1 ? 0 : 1) < 0) return 0;
-                return parse_postfix_chain(e, -1);
+                return parse_postfix_chain(e, -1, MTYPE_UNKNOWN);
             }
             if (sid >= 0) {
                 if (argc != c->structs[sid].field_count) {
-                    set_error(c, "struct constructor argument count mismatch");
+                    set_error_expr(e, "struct constructor argument count mismatch");
                     return 0;
                 }
                 if (emit(c, MOP_BUILD_LIST, argc, 0, 0) < 0) return 0;
-                return parse_postfix_chain(e, sid);
+                return parse_postfix_chain(e, sid, MTYPE_UNKNOWN);
             }
             if (method_fn) {
                 if (emit(c, MOP_PUSH_CONST, method_fn->const_slot, 0, 0) < 0 ||
                     emit(c, MOP_CALL, argc, 0, 0) < 0) return 0;
-                return parse_postfix_chain(e, chain_struct_from_type(c, method_fn->ret_type));
+                return parse_postfix_chain(e, chain_struct_from_type(c, method_fn->ret_type), method_type_from_name(method_fn->ret_type));
             }
             if (call_val_slot >= 0) {
                 if (emit(c, MOP_CALL_VAL, argc, 0, 0) < 0) return 0;
-                return parse_postfix_chain(e, -1);
+                return parse_postfix_chain(e, -1, MTYPE_UNKNOWN);
             }
-            if (!fn) { set_error(c, "unknown function"); return 0; }
+            if (!fn) { set_error_expr(e, "unknown function"); return 0; }
             if (emit(c, MOP_PUSH_CONST, fn->const_slot, 0, 0) < 0 ||
                 emit(c, MOP_CALL, argc, 0, 0) < 0) return 0;
-            return parse_postfix_chain(e, chain_struct_from_type(c, fn->ret_type));
+            return parse_postfix_chain(e, chain_struct_from_type(c, fn->ret_type), method_type_from_name(fn->ret_type));
         }
         {
             int64_t enum_val = 0;
@@ -375,7 +386,7 @@ static int parse_primary(Expr *e) {
             }
             int md_handled = 0, md_sid = -1;
             if (!try_parse_multi_dot_expr(e, &token, &md_handled, &md_sid)) return 0;
-            if (md_handled) return parse_postfix_chain(e, md_sid);
+            if (md_handled) return parse_postfix_chain(e, md_sid, MTYPE_UNKNOWN);
             const char *dot = memchr(token.start, '.', token.len);
             if (dot && dot > token.start && (size_t)(dot - token.start) + 1 < token.len) {
                 int oslot = scope_find(c->scope, token.start, (size_t)(dot - token.start));
@@ -389,7 +400,7 @@ static int parse_primary(Expr *e) {
                         emit(c, MOP_LOAD_LOCAL, oslot, 0, 0) < 0 ||
                         emit(c, MOP_PUSH_CONST, ci, 0, 0) < 0 ||
                         emit(c, MOP_GETITEM, 0, 0, 0) < 0) return 0;
-                    return parse_postfix_chain(e, chain_struct_from_type(c, c->structs[osid].field_types[fidx]));
+                    return parse_postfix_chain(e, chain_struct_from_type(c, c->structs[osid].field_types[fidx]), method_type_from_name(c->structs[osid].field_types[fidx]));
                 }
             }
         }
@@ -402,9 +413,9 @@ static int parse_primary(Expr *e) {
         }
         if (slot < 0) { set_error(c, "unknown variable"); return 0; }
         if (emit(c, MOP_LOAD_LOCAL, slot, 0, 0) < 0) return 0;
-        return parse_postfix_chain(e, c->scope->struct_id[slot]);
+        return parse_postfix_chain(e, c->scope->struct_id[slot], method_type_from_scope(c, slot));
     }
-    set_error(c, "expected expression");
+    set_error_expr(e, "expected expression");
     return 0;
 }
 
@@ -479,12 +490,13 @@ int compile_expr(Compiler *c, const char *text) {
     if (comp_handled) return 1;
     Expr e;
     e.compiler = c;
+    e.expr_text = text;
     e.lexer.cur = text;
     e.lexer.line = c->current_line;
     lex_next(&e.lexer);
     if (!parse_expression(&e, 0)) return 0;
     if (e.lexer.token.kind != TK_EOF) {
-        set_error(c, "unexpected trailing input after expression");
+        set_error_expr(&e, "unexpected trailing input after expression");
         return 0;
     }
     return 1;

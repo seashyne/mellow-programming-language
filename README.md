@@ -2,13 +2,13 @@
   <img src="docs/assets/mellow-logo.png" alt="Mellow logo" width="96">
 </p>
 
-# Mellow Programming Language 3.5.0
+# Mellow Programming Language 3.6.0
 
 Mellow Programming Language (MellowLang) uses one permanent, copy-paste-safe **Canonical Syntax (Clean `end` Edition)** built around `let`, `const`, `fn`, clean `end` blocks (no `:`, no `then`, no `do`, no `{}` or `;`), and `#` comments — compiled by a **zero-Python native C runtime + Cranelift JIT/AOT backend** into **~16.7 KB** standalone executables running near Rust `-O` speed.
 
 Full canonical language guide: [`docs/CANONICAL_SYNTAX.md`](docs/CANONICAL_SYNTAX.md)
 
-Canonical standard in **3.5.0** (enforced by `mellow check --strict`):
+Canonical standard (**Clean `end` Edition v3.5.0**) and **3.6.0** DX tooling (enforced by `mellow check --strict`, formatted by `mellow fmt`):
 
 - **Variables & Constants**: `let` (mutable), `const` (compile-time immutable) — optional type annotations (`: int`, `: float`, `: str`, `: bool`, structs)
 - **Functions & Lambdas**: `fn name(a) -> ret ... end`, `fn(x): x * 2`, `export fn ... end`
@@ -16,8 +16,9 @@ Canonical standard in **3.5.0** (enforced by `mellow check --strict`):
 - **Control Flow**: `if` / `elif` / `else` / `match` / `case` / `while` / `for i in 0..n` / `0..=n` / `break` / `continue` ... `end`
 - **Types & Errors**: `struct ... end`, `enum ... end`, `try` / `catch` / `finally` / `raise` ... `end`
 - **Values & Operators**: `none`, `true`, `false`, `!=`, `and` / `or` / `not` / `in` / `not in`, bitwise (`&`, `|`, `^`, `~`, `<<`, `>>`), ternary (`a if cond else b`), chaining (`a.add(b).len_sq()`)
-- **I/O & Collections**: `print(...)`, `list.push(xs, val)`, list comprehensions, string slicing, parallel assign/swap
-- **CLI**: `mellow run [--jit]`, `mellow build [--aot-strict]`, `mellow export`, `mellow check --strict`, `mellow update`, `mellow pkg`, `mellow sm`, `mellow server`, `mellow doctor`
+- **I/O & Collections**: `print(...)`, `xs.push(val)` / `xs.len()` / `s.trim().upper()` (plus `list.push(xs, val)`), list comprehensions, string slicing, parallel assign/swap
+- **Diagnostics & Formatting**: `mellow fmt [-w|--check]` auto-formatter to Clean `end`, Rust-style source snippet + `^` caret syntax errors
+- **CLI**: `mellow run [--jit]`, `mellow build [--aot-strict]`, `mellow export`, `mellow check --strict`, `mellow fmt`, `mellow update`, `mellow pkg`, `mellow sm`, `mellow server`, `mellow doctor`
 
 Legacy syntax (`:` blocks, `then`/`do`, `local`, `var`, `keep`, `def`, `function`, `skill`, `lambda`, `--`, `//`, `~=`, `nil`, `null`, `elseif`, `show`, `put ... into`, `throw`, `repeat`/`until`, `loop`) remains runnable via `mellow run` for backward compatibility, and is flagged with exact replacement hints by `mellow check --strict`.
 

@@ -1,8 +1,4 @@
-void set_error(Compiler *c, const char *message) {
-    if (c->error && c->error_cap && !c->error[0])
-        snprintf(c->error, c->error_cap, "%s:%d:1: syntax error: %s",
-                 c->source_name ? c->source_name : "<memory>", c->current_line, message);
-}
+#include "mellowc_diag.inc"
 
 char *copy_text(const char *s, size_t n) {
     char *p = (char *)calloc(n + 1, 1);

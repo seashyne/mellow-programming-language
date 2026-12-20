@@ -79,7 +79,7 @@ def test_full_native_version_has_no_python_runtime(native_binary: Path) -> None:
         check=False,
     )
     assert result.returncode == 0
-    assert result.stdout.strip() == "Mellow Programming Language 3.5.0 (Full Native C)"
+    assert result.stdout.strip() == "Mellow Programming Language 3.6.0 (Full Native C)"
 
 
 def test_full_native_reports_runtime_platform(native_binary: Path) -> None:
@@ -292,7 +292,9 @@ def test_full_native_reports_compile_error_location(native_binary: Path, tmp_pat
         check=False,
     )
     assert result.returncode == 1
-    assert f"{source}:1:1: syntax error:" in result.stderr
+    assert f"{source}:1:19: syntax error:" in result.stderr
+    assert "let values = [1, 2" in result.stderr
+    assert "^" in result.stderr
 
 
 def test_full_native_rejects_integer_literal_overflow(native_binary: Path, tmp_path: Path) -> None:

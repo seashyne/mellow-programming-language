@@ -1,6 +1,6 @@
-# Installing MellowLang 3.5.0
+# Installing MellowLang 3.6.0
 
-Mellow 3.5.0 ships one zero-Python runtime: the standalone native `mellow`
+Mellow 3.6.0 ships one zero-Python runtime: the standalone native `mellow`
 executable (with optional Cranelift JIT/AOT native machine-code backend on
 Linux via `scripts/build-cranelift-linux.sh`, and built-in `mellow update`).
 A fresh clone or a `git archive` export builds the core C binary with a single

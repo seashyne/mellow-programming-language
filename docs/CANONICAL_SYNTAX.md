@@ -1,4 +1,4 @@
-# MellowLang Canonical Syntax Guide (v3.5.0 — Clean `end` Edition)
+# MellowLang Canonical Syntax Guide (v3.5.0 Clean `end` Edition — v3.6.0 Tooling)
 
 คู่มือฉบับหลักของ **MellowLang** ที่ล็อก **หนึ่งมาตรฐานเดียวทั้งภาษา** โดยออกแบบให้:
 - **มนุษย์อ่านและเขียนง่าย**: ไม่มี `;`, ไม่มี `{}` รก, ไม่มี `then`/`do`/`:` บนหัวบล็อก, และไม่บังคับเขียน type ทุกบรรทัด
@@ -152,18 +152,18 @@ print(p.name, p.hp, state_code(State.Paused))
 
 ```mellow
 let nums = [1, 2, 3, 4, 5]
-nums = list.push(nums, 6)
+nums.push(6)                  # หรือ nums = list.push(nums, 6)
 nums[0] += 9
 
 let evens = [n * 2 for n in nums if n % 2 == 0]
-print(evens, 4 in nums, 99 not in nums)
+print(evens, nums.len(), 4 in nums, 99 not in nums)
 
 let a, b = 10, 20
 a, b = b, a
 print(a, b)
 
-let text = "mellowlang"
-print(text[0:6])
+let text = "  mellowlang  "
+print(text.trim().upper(), text.trim()[0:6])
 
 let meta = {"lang": "mellow", "version": 3}
 print("lang" in meta, meta["lang"])
@@ -223,7 +223,9 @@ end
 ## 9. คำสั่งใช้งานจริง (CLI)
 
 ```bash
-mellow check --strict examples/quickstart.mellow   # ตรวจมาตรฐานเดียวทั้งไฟล์
+mellow fmt --write messy.mellow                    # จัดรูปแบบและอัปเกรดโค้ดเก่าเป็น Clean `end`
+mellow fmt --check examples/quickstart.mellow      # ตรวจ format (CI-friendly)
+mellow check --strict examples/quickstart.mellow   # ตรวจมาตรฐานเดียวทั้งไฟล์ (มี caret `^` เมื่อผิด syntax)
 mellow run examples/quickstart.mellow              # รันบน Native C VM
 mellow run --jit-strict examples/quickstart.mellow # รันผ่าน Cranelift native JIT
 mellow build --aot-strict examples/quickstart.mellow -o quickstart  # คอมไพล์เป็น ~16.7 KB binary
