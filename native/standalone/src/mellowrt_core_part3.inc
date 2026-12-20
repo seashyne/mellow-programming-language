@@ -109,6 +109,29 @@
         case MOP_BOOL_OR:  { MValue b=pop(vm),a=pop(vm); int r=truthy(a)||truthy(b); mvalue_release_temp(&a);mvalue_release_temp(&b); if(!push(vm,mval_bool(r))){set_error(out,"bool_or_failed"); return 0;} pc++; break; }
         case MOP_BOOL_NOT: { MValue a=pop(vm); int r=!truthy(a); mvalue_release_temp(&a); if(!push(vm,mval_bool(r))){set_error(out,"bool_not_failed");return 0;} pc++; break; }
 
+        /* v3.3: bitwise ops */
+        case MOP_BIT_AND: case MOP_BIT_OR: case MOP_BIT_XOR: case MOP_SHL: case MOP_SHR: {
+            MValue b=pop(vm), a=pop(vm);
+            if (a.tag!=MVAL_I64 || b.tag!=MVAL_I64) {
+                mvalue_release_temp(&a); mvalue_release_temp(&b);
+                set_error(out,"bitwise_op_requires_integers"); return 0;
+            }
+            int64_t r=0;
+            if (insn->opcode==MOP_BIT_AND) r = a.as.i64 & b.as.i64;
+            else if (insn->opcode==MOP_BIT_OR) r = a.as.i64 | b.as.i64;
+            else if (insn->opcode==MOP_BIT_XOR) r = a.as.i64 ^ b.as.i64;
+            else if (insn->opcode==MOP_SHL) r = (b.as.i64>=0 && b.as.i64<64) ? (int64_t)((uint64_t)a.as.i64 << b.as.i64) : 0;
+            else r = (b.as.i64>=0 && b.as.i64<64) ? (a.as.i64 >> b.as.i64) : (a.as.i64 < 0 ? -1 : 0);
+            if (!push(vm,mval_i64(r))){set_error(out,"bitwise_push_failed");return 0;}
+            pc++; break;
+        }
+        case MOP_BIT_NOT: {
+            MValue a=pop(vm);
+            if (a.tag!=MVAL_I64) { mvalue_release_temp(&a); set_error(out,"bitwise_not_requires_integer"); return 0; }
+            if (!push(vm,mval_i64(~a.as.i64))){set_error(out,"bitwise_push_failed");return 0;}
+            pc++; break;
+        }
+
         /* compare + jumps */
         case MOP_COMPARE: {
             MValue b=pop(vm),a=pop(vm);

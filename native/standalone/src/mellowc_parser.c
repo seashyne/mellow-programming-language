@@ -1,5 +1,6 @@
 #include "mellowc_internal.h"
 
+#include <ctype.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -15,8 +16,12 @@ static int expect(Expr *e, TokenKind kind, const char *message) {
     return 1;
 }
 
+#include "mellowc_chain.inc"
+
+/* Only treat '*' as list spread when it starts an element (after '[' or ','),
+ * so arithmetic like [2 * 3, 4 * 5] is parsed as normal expressions. */
 static int list_literal_has_spread(const char *p) {
-    int depth = 0, quote = 0;
+    int depth = 0, quote = 0, at_elem_start = 1;
     for (; *p; ++p) {
         char ch = *p;
         if (quote) {
@@ -24,16 +29,90 @@ static int list_literal_has_spread(const char *p) {
             if (ch == quote) quote = 0;
             continue;
         }
-        if (ch == '"' || ch == '\'') { quote = ch; continue; }
-        if (ch == '(' || ch == '[' || ch == '{') { depth++; continue; }
+        if (ch == '"' || ch == '\'') { quote = ch; at_elem_start = 0; continue; }
+        if (ch == ' ' || ch == '\t') continue;
+        if (ch == '(' || ch == '[' || ch == '{') { depth++; at_elem_start = 0; continue; }
         if (ch == ')' || ch == ']' || ch == '}') {
             if (depth == 0) return 0;
             depth--;
+            at_elem_start = 0;
             continue;
         }
-        if (depth == 0 && ch == '*') return 1;
+        if (depth == 0 && ch == ',') { at_elem_start = 1; continue; }
+        if (depth == 0 && ch == '*' && at_elem_start) return 1;
+        at_elem_start = 0;
     }
     return 0;
+}
+
+static int try_compile_ternary(Expr *e, int *handled) {
+    Compiler *c = e->compiler;
+    const char *start = e->lexer.token.start;
+    *handled = 0;
+    if (!start || !*start) return 1;
+    int depth = 0, if_depth = 0;
+    char quote = 0;
+    const char *if_pos = NULL, *else_pos = NULL, *end = start;
+    for (const char *p = start; *p; ++p) {
+        char ch = *p;
+        if (quote) {
+            if (ch == '\\' && p[1]) { p++; continue; }
+            if (ch == quote) quote = 0;
+            continue;
+        }
+        if (ch == '"' || ch == '\'') { quote = ch; continue; }
+        if (ch == '#' || (ch == '-' && p[1] == '-')) break;
+        if (ch == '(' || ch == '[' || ch == '{') { depth++; continue; }
+        if (ch == ')' || ch == ']' || ch == '}') {
+            if (depth == 0) break;
+            depth--; continue;
+        }
+        if (depth == 0 && (ch == ',' || ch == ':')) break;
+        if (depth == 0) {
+            int ok_l = (p == start) || (!isalnum((unsigned char)p[-1]) && p[-1] != '_');
+            if (ok_l && strncmp(p, "if", 2) == 0 && (!p[2] || (!isalnum((unsigned char)p[2]) && p[2] != '_'))) {
+                if (!if_pos) { if_pos = p; if_depth = 1; }
+                else if_depth++;
+                p++;
+            } else if (ok_l && if_pos && strncmp(p, "else", 4) == 0 && (!p[4] || (!isalnum((unsigned char)p[4]) && p[4] != '_'))) {
+                if_depth--;
+                if (if_depth == 0) { else_pos = p; p += 3; continue; }
+                p += 3;
+            }
+        }
+        end = p + 1;
+    }
+    if (!if_pos || !else_pos) return 1;
+    end = else_pos + 4;
+    depth = 0; quote = 0;
+    while (*end) {
+        char ch = *end;
+        if (quote) {
+            if (ch == '\\' && end[1]) { end += 2; continue; }
+            if (ch == quote) quote = 0;
+        } else if (ch == '"' || ch == '\'') quote = ch;
+        else if (ch == '#' || (ch == '-' && end[1] == '-')) break;
+        else if (ch == '(' || ch == '[' || ch == '{') depth++;
+        else if (ch == ')' || ch == ']' || ch == '}') { if (depth == 0) break; depth--; }
+        else if (depth == 0 && (ch == ',' || ch == ':')) break;
+        end++;
+    }
+    char true_buf[512], cond_buf[512], false_buf[512];
+    snprintf(true_buf, sizeof(true_buf), "%.*s", (int)(if_pos - start), start);
+    snprintf(cond_buf, sizeof(cond_buf), "%.*s", (int)(else_pos - (if_pos + 2)), if_pos + 2);
+    snprintf(false_buf, sizeof(false_buf), "%.*s", (int)(end - (else_pos + 4)), else_pos + 4);
+    if (!compile_expr(c, trim(cond_buf))) return 0;
+    int jf = emit(c, MOP_JUMP_IF_FALSE, 0, 0, 0);
+    if (jf < 0 || !compile_expr(c, trim(true_buf))) return 0;
+    int je = emit(c, MOP_JUMP, 0, 0, 0);
+    if (je < 0) return 0;
+    c->code[jf].a = (int32_t)c->code_len;
+    if (!compile_expr(c, trim(false_buf))) return 0;
+    c->code[je].a = (int32_t)c->code_len;
+    e->lexer.cur = end;
+    lex_next(&e->lexer);
+    *handled = 1;
+    return 1;
 }
 
 static int parse_primary(Expr *e) {
@@ -66,16 +145,18 @@ static int parse_primary(Expr *e) {
         lex_next(&e->lexer);
         return ci >= 0 && emit(c, MOP_PUSH_CONST, ci, 0, 0) >= 0;
     }
-    if (token_is(&token, "true") || token_is(&token, "false") || token_is(&token, "none") || token_is(&token, "null")) {
-        MValue v = (token_is(&token, "none") || token_is(&token, "null")) ? mval_none() : mval_bool(token_is(&token, "true"));
+    if (token_is(&token, "true") || token_is(&token, "false") || token_is(&token, "none") || token_is(&token, "null") || token_is(&token, "nil")) {
+        MValue v = (token_is(&token, "none") || token_is(&token, "null") || token_is(&token, "nil")) ? mval_none() : mval_bool(token_is(&token, "true"));
         int ci = add_const(c, v);
         lex_next(&e->lexer);
         return ci >= 0 && emit(c, MOP_PUSH_CONST, ci, 0, 0) >= 0;
     }
-    if (token.kind == TK_MINUS || token_is(&token, "not")) {
+    if (token.kind == TK_MINUS || token.kind == TK_BNOT || token_is(&token, "not")) {
         int is_not = token_is(&token, "not");
+        int is_bnot = (token.kind == TK_BNOT);
         lex_next(&e->lexer);
         if (is_not) return parse_primary(e) && emit(c, MOP_BOOL_NOT, 0, 0, 0) >= 0;
+        if (is_bnot) return parse_primary(e) && emit(c, MOP_BIT_NOT, 0, 0, 0) >= 0;
         {
             int zero = add_const(c, mval_i64(0));
             if (emit(c, MOP_PUSH_CONST, zero, 0, 0) < 0 || !parse_primary(e)) return 0;
@@ -85,7 +166,8 @@ static int parse_primary(Expr *e) {
     if (token.kind == TK_LP) {
         lex_next(&e->lexer);
         if (!parse_expression(e, 0)) return 0;
-        return expect(e, TK_RP, "expected ')'");
+        if (!expect(e, TK_RP, "expected ')'")) return 0;
+        return parse_postfix_chain(e, -1);
     }
     if (token.kind == TK_LB) {
         int count = 0;
@@ -130,7 +212,8 @@ static int parse_primary(Expr *e) {
             lex_next(&e->lexer);
         }
         if (!expect(e, TK_RB, "expected ']'")) return 0;
-        return emit(c, MOP_BUILD_LIST, count, 0, 0) >= 0;
+        if (emit(c, MOP_BUILD_LIST, count, 0, 0) < 0) return 0;
+        return parse_postfix_chain(e, -1);
     }
     if (token.kind == TK_LC) {
         int count = 0;
@@ -258,24 +341,31 @@ static int parse_primary(Expr *e) {
                 lex_next(&e->lexer);
             }
             if (!expect(e, TK_RP, "expected ')' after arguments")) return 0;
-            if (id) return emit(c, MOP_SYSCALL, id, argc, id == 1 ? 0 : 1) >= 0;
+            if (id) {
+                if (emit(c, MOP_SYSCALL, id, argc, id == 1 ? 0 : 1) < 0) return 0;
+                return parse_postfix_chain(e, -1);
+            }
             if (sid >= 0) {
                 if (argc != c->structs[sid].field_count) {
                     set_error(c, "struct constructor argument count mismatch");
                     return 0;
                 }
-                return emit(c, MOP_BUILD_LIST, argc, 0, 0) >= 0;
+                if (emit(c, MOP_BUILD_LIST, argc, 0, 0) < 0) return 0;
+                return parse_postfix_chain(e, sid);
             }
             if (method_fn) {
-                if (emit(c, MOP_PUSH_CONST, method_fn->const_slot, 0, 0) < 0) return 0;
-                return emit(c, MOP_CALL, argc, 0, 0) >= 0;
+                if (emit(c, MOP_PUSH_CONST, method_fn->const_slot, 0, 0) < 0 ||
+                    emit(c, MOP_CALL, argc, 0, 0) < 0) return 0;
+                return parse_postfix_chain(e, chain_struct_from_type(c, method_fn->ret_type));
             }
             if (call_val_slot >= 0) {
-                return emit(c, MOP_CALL_VAL, argc, 0, 0) >= 0;
+                if (emit(c, MOP_CALL_VAL, argc, 0, 0) < 0) return 0;
+                return parse_postfix_chain(e, -1);
             }
             if (!fn) { set_error(c, "unknown function"); return 0; }
-            if (emit(c, MOP_PUSH_CONST, fn->const_slot, 0, 0) < 0) return 0;
-            return emit(c, MOP_CALL, argc, 0, 0) >= 0;
+            if (emit(c, MOP_PUSH_CONST, fn->const_slot, 0, 0) < 0 ||
+                emit(c, MOP_CALL, argc, 0, 0) < 0) return 0;
+            return parse_postfix_chain(e, chain_struct_from_type(c, fn->ret_type));
         }
         {
             int64_t enum_val = 0;
@@ -283,6 +373,9 @@ static int parse_primary(Expr *e) {
                 int ci = add_const(c, mval_i64(enum_val));
                 return ci >= 0 && emit(c, MOP_PUSH_CONST, ci, 0, 0) >= 0;
             }
+            int md_handled = 0, md_sid = -1;
+            if (!try_parse_multi_dot_expr(e, &token, &md_handled, &md_sid)) return 0;
+            if (md_handled) return parse_postfix_chain(e, md_sid);
             const char *dot = memchr(token.start, '.', token.len);
             if (dot && dot > token.start && (size_t)(dot - token.start) + 1 < token.len) {
                 int oslot = scope_find(c->scope, token.start, (size_t)(dot - token.start));
@@ -296,7 +389,7 @@ static int parse_primary(Expr *e) {
                         emit(c, MOP_LOAD_LOCAL, oslot, 0, 0) < 0 ||
                         emit(c, MOP_PUSH_CONST, ci, 0, 0) < 0 ||
                         emit(c, MOP_GETITEM, 0, 0, 0) < 0) return 0;
-                    goto parse_post_index;
+                    return parse_postfix_chain(e, chain_struct_from_type(c, c->structs[osid].field_types[fidx]));
                 }
             }
         }
@@ -309,36 +402,7 @@ static int parse_primary(Expr *e) {
         }
         if (slot < 0) { set_error(c, "unknown variable"); return 0; }
         if (emit(c, MOP_LOAD_LOCAL, slot, 0, 0) < 0) return 0;
-    parse_post_index:
-        while (e->lexer.token.kind == TK_LB) {
-            int have_start = 0, have_stop = 0;
-            lex_next(&e->lexer);
-            if (e->lexer.token.kind != TK_COLON) {
-                if (!parse_expression(e, 0)) return 0;
-                have_start = 1;
-            }
-            if (e->lexer.token.kind == TK_COLON) {
-                lex_next(&e->lexer);
-                if (!have_start) {
-                    int zero = add_const(c, mval_i64(0));
-                    if (zero < 0 || emit(c, MOP_PUSH_CONST, zero, 0, 0) < 0) return 0;
-                }
-                if (e->lexer.token.kind != TK_RB) {
-                    if (!parse_expression(e, 0)) return 0;
-                    have_stop = 1;
-                }
-                if (e->lexer.token.kind == TK_COLON) {
-                    set_error(c, "slice step is not supported by the native runtime");
-                    return 0;
-                }
-                if (!expect(e, TK_RB, "expected ']' after slice")) return 0;
-                if (emit(c, MOP_SYSCALL, 230, have_stop ? 3 : 2, 1) < 0) return 0;
-            } else {
-                if (!expect(e, TK_RB, "expected ']' after index")) return 0;
-                if (emit(c, MOP_GETITEM, 0, 0, 0) < 0) return 0;
-            }
-        }
-        return 1;
+        return parse_postfix_chain(e, c->scope->struct_id[slot]);
     }
     set_error(c, "expected expression");
     return 0;
@@ -347,25 +411,55 @@ static int parse_primary(Expr *e) {
 static int precedence(Token *t) {
     if (token_is(t, "or")) return 1;
     if (token_is(t, "and")) return 2;
-    if (t->kind==TK_EQ||t->kind==TK_NE||t->kind==TK_LT||t->kind==TK_LE||t->kind==TK_GT||t->kind==TK_GE) return 3;
-    if (t->kind==TK_PLUS||t->kind==TK_MINUS) return 4;
-    if (t->kind==TK_STAR||t->kind==TK_SLASH||t->kind==TK_PERCENT) return 5;
-    if (t->kind==TK_POW) return 6;
+    if (t->kind==TK_EQ||t->kind==TK_NE||t->kind==TK_LT||t->kind==TK_LE||t->kind==TK_GT||t->kind==TK_GE||
+        token_is(t, "in")||token_is(t, "not")) return 3;
+    if (t->kind==TK_BOR) return 4;
+    if (t->kind==TK_BXOR) return 5;
+    if (t->kind==TK_BAND) return 6;
+    if (t->kind==TK_SHL||t->kind==TK_SHR) return 7;
+    if (t->kind==TK_PLUS||t->kind==TK_MINUS) return 8;
+    if (t->kind==TK_STAR||t->kind==TK_SLASH||t->kind==TK_PERCENT) return 9;
+    if (t->kind==TK_POW) return 10;
     return -1;
 }
 
 static int parse_expression(Expr *e, int min_prec) {
     Compiler *c = e->compiler;
+    if (min_prec == 0) {
+        int th = 0;
+        if (!try_compile_ternary(e, &th)) return 0;
+        if (th) return 1;
+    }
     if (!parse_primary(e)) return 0;
     for (;;) {
         Token op = e->lexer.token;
-        int prec = precedence(&op), opcode = -1, cmp = 0;
+        int prec = precedence(&op), opcode = -1, cmp = 0, is_in = 0, negate_in = 0;
         if (prec < min_prec) break;
-        lex_next(&e->lexer);
+        if (token_is(&op, "not")) {
+            Lexer peek = e->lexer;
+            lex_next(&peek);
+            if (!token_is(&peek.token, "in")) break;
+            e->lexer = peek;
+            lex_next(&e->lexer);
+            is_in = 1; negate_in = 1;
+        } else if (token_is(&op, "in")) {
+            lex_next(&e->lexer);
+            is_in = 1;
+        } else {
+            lex_next(&e->lexer);
+        }
         if (!parse_expression(e, op.kind == TK_POW ? prec : prec + 1)) return 0;
+        if (is_in) {
+            if (emit(c, MOP_SYSCALL, 335, 2, 1) < 0) return 0;
+            if (negate_in && emit(c, MOP_BOOL_NOT, 0, 0, 0) < 0) return 0;
+            continue;
+        }
         if (op.kind==TK_PLUS) opcode=MOP_ADD; else if(op.kind==TK_MINUS) opcode=MOP_SUB;
         else if(op.kind==TK_STAR) opcode=MOP_MUL; else if(op.kind==TK_SLASH) opcode=MOP_DIV;
         else if(op.kind==TK_PERCENT) opcode=MOP_MOD; else if(op.kind==TK_POW) opcode=MOP_POW;
+        else if(op.kind==TK_BAND) opcode=MOP_BIT_AND; else if(op.kind==TK_BOR) opcode=MOP_BIT_OR;
+        else if(op.kind==TK_BXOR) opcode=MOP_BIT_XOR; else if(op.kind==TK_SHL) opcode=MOP_SHL;
+        else if(op.kind==TK_SHR) opcode=MOP_SHR;
         else if(token_is(&op,"and")) opcode=MOP_BOOL_AND;
         else if(token_is(&op,"or")) opcode=MOP_BOOL_OR;
         else {

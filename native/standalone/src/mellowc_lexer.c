@@ -10,7 +10,7 @@ void lex_next(Lexer *l) {
     while (*l->cur == ' ' || *l->cur == '\t') l->cur++;
     start = l->cur;
     l->token = (Token){TK_EOF, start, 0, 0, 0};
-    if (!*start || *start == '#') return;
+    if (!*start || *start == '#' || (*start == '-' && start[1] == '-')) return;
     if (isdigit((unsigned char)*start)) {
         char *end;
         l->token.number = strtod(start, &end);
@@ -50,12 +50,14 @@ void lex_next(Lexer *l) {
     switch (*start) {
         ONE('(', TK_LP); ONE(')', TK_RP); ONE('[', TK_LB); ONE(']', TK_RB);
         ONE('{', TK_LC); ONE('}', TK_RC); ONE(',', TK_COMMA); ONE(':', TK_COLON);
-        ONE('+', TK_PLUS); ONE('-', TK_MINUS);
+        ONE('.', TK_DOT); ONE('+', TK_PLUS); ONE('-', TK_MINUS);
         ONE('/', TK_SLASH); ONE('%', TK_PERCENT);
+        ONE('&', TK_BAND); ONE('|', TK_BOR); ONE('^', TK_BXOR);
+        case '~': l->cur++; l->token.kind = (*l->cur == '=') ? (l->cur++, TK_NE) : TK_BNOT; l->token.len=(size_t)(l->cur-start); return;
         case '=': l->cur++; l->token.kind = (*l->cur == '=') ? (l->cur++, TK_EQ) : TK_BAD; l->token.len=(size_t)(l->cur-start); return;
         case '!': l->cur++; l->token.kind = (*l->cur == '=') ? (l->cur++, TK_NE) : TK_BAD; l->token.len=(size_t)(l->cur-start); return;
-        case '<': l->cur++; l->token.kind = (*l->cur == '=') ? (l->cur++, TK_LE) : TK_LT; l->token.len=(size_t)(l->cur-start); return;
-        case '>': l->cur++; l->token.kind = (*l->cur == '=') ? (l->cur++, TK_GE) : TK_GT; l->token.len=(size_t)(l->cur-start); return;
+        case '<': l->cur++; l->token.kind = (*l->cur == '<') ? (l->cur++, TK_SHL) : (*l->cur == '=') ? (l->cur++, TK_LE) : TK_LT; l->token.len=(size_t)(l->cur-start); return;
+        case '>': l->cur++; l->token.kind = (*l->cur == '>') ? (l->cur++, TK_SHR) : (*l->cur == '=') ? (l->cur++, TK_GE) : TK_GT; l->token.len=(size_t)(l->cur-start); return;
         default: l->cur++; l->token.kind = TK_BAD; l->token.len = 1; return;
     }
 #undef ONE

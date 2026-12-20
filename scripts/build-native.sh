@@ -59,6 +59,8 @@ $NATIVE/src/mellowrt_save.c
 $NATIVE/src/mellow_runtime.c
 $NATIVE/src/mellow_aot.c
 $NATIVE/src/mellow_export.c
+$NATIVE/src/mellow_update.c
+$NATIVE/src/mellow_cl_rt.c
 $NATIVE/src/mellowc.c
 $NATIVE/src/mellowc_lexer.c
 $NATIVE/src/mellowc_modules.c

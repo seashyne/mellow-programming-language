@@ -138,8 +138,10 @@ int scope_slot(Scope *scope, const char *name, size_t len, int create) {
     snprintf(scope->vars[scope->len].name, sizeof(scope->vars[scope->len].name), "%.*s", (int)len, name);
     scope->vars[scope->len].slot = slot;
     scope->is_i64[scope->len] = 0;
+    scope->is_const[scope->len] = 0;
     scope->i64_list_len[scope->len] = 0;
     scope->struct_id[scope->len] = -1;
+    scope->var_type[scope->len][0] = '\0';
     scope->len++;
     return slot;
 }
@@ -175,6 +177,7 @@ void strip_inline_comment(char *text) {
         else if ((ch == ')' || ch == ']' || ch == '}') && depth > 0) depth--;
         else if (depth == 0 && ch == '#') { text[i] = '\0'; break; }
         else if (depth == 0 && ch == '/' && text[i + 1] == '/') { text[i] = '\0'; break; }
+        else if (depth == 0 && ch == '-' && text[i + 1] == '-') { text[i] = '\0'; break; }
     }
     while (i > 0 && isspace((unsigned char)text[i - 1])) text[--i] = '\0';
 }
@@ -182,6 +185,12 @@ void strip_inline_comment(char *text) {
 int starts(const char *text, const char *prefix) {
     size_t n = strlen(prefix);
     return strncmp(text, prefix, n) == 0;
+}
+
+int is_word_cmd(const char *text, const char *kw) {
+    size_t n = strlen(kw);
+    return strncmp(text, kw, n) == 0 &&
+           (text[n] == '\0' || isspace((unsigned char)text[n]));
 }
 
 static int ident_len_at(const char *text) {
@@ -209,7 +218,9 @@ int find_assignment(const char *text) {
         if(ch=='('||ch=='['||ch=='{')depth++;
         else if(ch==')'||ch==']'||ch=='}')depth--;
         else if(ch=='='&&depth==0&&text[i+1]!='='&&
-                (i==0||(text[i-1]!='='&&text[i-1]!='!'&&text[i-1]!='<'&&text[i-1]!='>')))return i;
+                (i==0||(text[i-1]!='='&&text[i-1]!='!'&&text[i-1]!='~'&&
+                        (text[i-1]!='<'||(i>=2&&text[i-2]=='<'))&&
+                        (text[i-1]!='>'||(i>=2&&text[i-2]=='>')))))return i;
     }
     return -1;
 }
@@ -250,8 +261,8 @@ static int split_lines_add(Compiler *c, char *line, int indent, int number) {
     char *s = line + indent;
     char *body = NULL;
     char *col = NULL;
-    if (starts(s, "def ") || starts(s, "export def ") || starts(s, "skill ") ||
-        starts(s, "fn ") || starts(s, "function ")) {
+    if (starts(s, "def ") || starts(s, "export def ") || starts(s, "export fn ") ||
+        starts(s, "skill ") || starts(s, "fn ") || starts(s, "function ")) {
         char *rp = strrchr(s, ')');
         if (rp) {
             char *c1 = strchr(rp, ':');

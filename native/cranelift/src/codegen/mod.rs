@@ -1,10 +1,14 @@
+pub mod fast_math;
 pub mod lists;
 pub mod ops;
 pub mod runtime;
 pub mod syscalls;
+pub mod tco;
 
+use crate::codegen::fast_math::emit_i64_mod_const;
 use crate::codegen::lists::{emit_build_list, emit_getitem};
-use crate::codegen::ops::{emit_arith, emit_bool_op, emit_call, emit_compare, emit_fast_loop, pack_stack_args};
+use crate::codegen::ops::{emit_arith, emit_bitwise_op, emit_bool_op, emit_call, emit_compare, emit_fast_loop, pack_stack_args};
+use crate::codegen::tco::{emit_additive_self_rec, match_additive_self_rec};
 use crate::codegen::runtime::{cl_ty, declare_runtime_helpers, fast_mem, to_bool_i8, RtFuncs, SVal};
 use crate::codegen::syscalls::emit_syscall;
 use crate::ffi::*;
@@ -58,7 +62,13 @@ pub fn compile_program<M: Module>(
         }
         ctx.clear();
         ctx.func.signature = make_func_sig(module, f, ptr_ty);
-        compile_function(module, ir, f, &func_ids, &rt, &str_data, &mut ctx, &mut fb_ctx)?;
+        if let Some(pat) = match_additive_self_rec(ir, fid, f) {
+            let builder = FunctionBuilder::new(&mut ctx.func, &mut fb_ctx);
+            let mut rt_refs = HashMap::new();
+            emit_additive_self_rec(module, builder, func_ids[fid], &mut rt_refs, &pat);
+        } else {
+            compile_function(module, ir, f, &func_ids, &rt, &str_data, &mut ctx, &mut fb_ctx)?;
+        }
         module
             .define_function(func_ids[fid], &mut ctx)
             .map_err(|e| format!("define {}: {:?}", f.name, e))?;
@@ -323,8 +333,28 @@ fn compile_function<M: Module>(
                 MOP_ADD | MOP_SUB | MOP_MUL | MOP_DIV | MOP_MOD | MOP_POW => {
                     let b = stack.pop().ok_or("binop underflow")?;
                     let a = stack.pop().ok_or("binop underflow")?;
-                    let res = emit_arith(module, &mut builder, rt, &mut rt_refs, insn.opcode, a, b)?;
+                    let fast_mod_d = if insn.opcode == MOP_MOD && a.ty == Ty::I64 && b.ty == Ty::I64 && rel > bstart {
+                        let prev = ir.code[f.start_pc + rel - 1];
+                        if prev.opcode == MOP_PUSH_CONST {
+                            match ir.consts.get(prev.a as usize) {
+                                Some(ConstVal::I64(d)) if *d > 0 => Some(*d),
+                                _ => None,
+                            }
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    };
+                    let res = if let Some(d) = fast_mod_d {
+                        emit_i64_mod_const(&mut builder, a.val, d)
+                    } else {
+                        emit_arith(module, &mut builder, rt, &mut rt_refs, insn.opcode, a, b)?
+                    };
                     stack.push(res);
+                }
+                MOP_BIT_AND | MOP_BIT_OR | MOP_BIT_XOR | MOP_BIT_NOT | MOP_SHL | MOP_SHR => {
+                    emit_bitwise_op(&mut builder, insn.opcode, &mut stack)?;
                 }
                 MOP_COMPARE => {
                     let b = stack.pop().ok_or("cmp underflow")?;

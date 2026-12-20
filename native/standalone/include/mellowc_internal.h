@@ -9,8 +9,9 @@
 
 typedef enum {
     TK_EOF, TK_BAD, TK_NUM, TK_STR, TK_ID, TK_LP, TK_RP, TK_LB, TK_RB, TK_LC, TK_RC,
-    TK_COMMA, TK_COLON, TK_PLUS, TK_MINUS, TK_STAR, TK_SLASH, TK_PERCENT,
-    TK_POW, TK_EQ, TK_NE, TK_LT, TK_LE, TK_GT, TK_GE
+    TK_COMMA, TK_COLON, TK_DOT, TK_PLUS, TK_MINUS, TK_STAR, TK_SLASH, TK_PERCENT,
+    TK_POW, TK_BAND, TK_BOR, TK_BXOR, TK_BNOT, TK_SHL, TK_SHR,
+    TK_EQ, TK_NE, TK_LT, TK_LE, TK_GT, TK_GE
 } TokenKind;
 
 typedef struct {
@@ -41,14 +42,17 @@ typedef struct {
 typedef struct {
     Variable vars[256];
     unsigned char is_i64[256];
+    unsigned char is_const[256];
     uint16_t i64_list_len[256];
     int16_t struct_id[256];
+    char var_type[256][32];
     int len;
 } Scope;
 
 typedef struct {
     char name[64];
     char fields[16][64];
+    char field_types[16][32];
     int field_count;
     int line_start;
     int line_end;
@@ -109,6 +113,7 @@ typedef struct {
     int loop_try_depth[32];
     Scope globals;
     Scope *scope;
+    Function *current_func;
     int current_line;
     const char *source_name;
     char *error;
@@ -150,6 +155,8 @@ int compile_inline_lambda(Compiler *c, const char *params_src, const char *body_
 const char *trim(char *text);
 void strip_inline_comment(char *text);
 int starts(const char *text, const char *prefix);
+int is_word_cmd(const char *text, const char *kw);
 int find_assignment(const char *text);
+int normalize_lua_blocks(Compiler *c);
 
 #endif

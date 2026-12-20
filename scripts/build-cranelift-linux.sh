@@ -34,6 +34,7 @@ CORE_SRCS=(
   "$ROOT/native/standalone/src/mellow_runtime.c"
   "$ROOT/native/standalone/src/mellow_aot.c"
   "$ROOT/native/standalone/src/mellow_export.c"
+  "$ROOT/native/standalone/src/mellow_update.c"
   "$ROOT/native/standalone/src/mellow_cl_rt.c"
   "$ROOT/native/standalone/src/mellowc.c"
   "$ROOT/native/standalone/src/mellowc_lexer.c"

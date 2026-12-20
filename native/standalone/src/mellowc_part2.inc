@@ -87,8 +87,8 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
     if (starts(text,"match ")) {
         return compile_match_statement(c, position, end, indent, text);
     }
-    if (starts(text,"def ") || starts(text,"export def ") || starts(text,"skill ") ||
-        starts(text,"fn ") || starts(text,"function ")) {
+    if (starts(text,"def ") || starts(text,"export def ") || starts(text,"export fn ") ||
+        starts(text,"skill ") || starts(text,"fn ") || starts(text,"function ")) {
         Function *fn=NULL; int i;
         for(i=0;i<c->func_count;++i)if(c->funcs[i].line_start==*position){fn=&c->funcs[i];break;}
         *position=fn?fn->line_end:*position+1;
@@ -108,12 +108,13 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
             char *next=(char*)trim(c->lines[*position].text);
             strip_inline_comment(next);
             next=(char*)trim(next);
-            if((starts(next,"elif ")||starts(next,"also ")) && next[strlen(next)-1]==':'){
+            if((starts(next,"elif ")||starts(next,"also ")||starts(next,"elseif ")) && next[strlen(next)-1]==':'){
+                size_t kwl = starts(next,"elseif ") ? 7 : 5;
                 if(end_count<32)end_jumps[end_count++]=emit(c,MOP_JUMP,0,0,0);
                 c->code[jump_false].a=(int32_t)c->code_len;
                 next[strlen(next)-1]='\0';
                 c->current_line=c->lines[*position].number;
-                if(!compile_expr(c,next+5))return 0;
+                if(!compile_expr(c,next+kwl))return 0;
                 jump_false=emit(c,MOP_JUMP_IF_FALSE,0,0,0);
                 (*position)++;
                 if(!compile_block(c,position,end,indent+4))return 0;
@@ -133,7 +134,7 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
         for(int j=0;j<end_count;++j)c->code[end_jumps[j]].a=(int32_t)c->code_len;
         return 1;
     }
-    if (starts(text,"stop")) {
+    if (is_word_cmd(text,"stop")) {
         emit(c,MOP_STOP,0,0,0);(*position)++;return 1;
     }
     if (starts(text,"raise ") || strcmp(text,"raise")==0 || starts(text,"throw ")) {
@@ -302,7 +303,7 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
     }
     if (starts(text,"for ") && text[strlen(text)-1]==':')
         return compile_for_statement(c, position, end, indent, text);
-    if (starts(text,"break")) {
+    if (is_word_cmd(text,"break")) {
         int depth=c->loop_depth-1;
         int jump;
         if(depth<0){set_error(c,"break outside loop");return 0;}
@@ -313,7 +314,7 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
         if(c->loop_break_count[depth]<64)c->loop_breaks[depth][c->loop_break_count[depth]++]=jump;
         (*position)++;return 1;
     }
-    if (starts(text,"continue")) {
+    if (is_word_cmd(text,"continue")) {
         int depth=c->loop_depth-1;
         int jump;
         if(depth<0){set_error(c,"continue outside loop");return 0;}
@@ -337,53 +338,79 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
         emit(c,MOP_SYSCALL,18,1,0);
         (*position)++;return 1;
     }
-    if (starts(text,"return")) {
+    if (is_word_cmd(text,"return")) {
         const char *expr=trim(text+6);
-        if(*expr){if(!compile_expr(c,expr))return 0;}
-        else {int ci=add_const(c,mval_none());emit(c,MOP_PUSH_CONST,ci,0,0);}
+        if(*expr){
+            if(!typecheck_return(c,expr))return 0;
+            if(!compile_expr(c,expr))return 0;
+        } else {int ci=add_const(c,mval_none());emit(c,MOP_PUSH_CONST,ci,0,0);}
         emit(c,MOP_RETURN,0,0,0);(*position)++;return 1;
     }
     if (starts(text,"print(") && text[strlen(text)-1]==')') {
         if(!compile_expr(c,text))return 0;
         (*position)++;return 1;
     }
-    if(starts(text,"let "))text=(char*)trim(text+4);
-    else if(starts(text,"var "))text=(char*)trim(text+4);
-    else if(starts(text,"keep "))text=(char*)trim(text+5);
+    int decl_is_const = 0;
+    int decl_is_var = 0;
+    if(starts(text,"let ")){text=(char*)trim(text+4);decl_is_var=1;}
+    else if(starts(text,"var ")){text=(char*)trim(text+4);decl_is_var=1;}
+    else if(starts(text,"keep ")){text=(char*)trim(text+5);decl_is_var=1;}
+    else if(starts(text,"local ")){text=(char*)trim(text+6);decl_is_var=1;}
+    else if(starts(text,"const ")){text=(char*)trim(text+6);decl_is_const=1;decl_is_var=1;}
     assign=find_assignment(text);
     if(assign>=0){
         char name[128];const char *expr;
         char desugared[512];
-        char op = 0;
+        char op_str[4] = {0, 0, 0, 0};
         size_t n=(size_t)assign;
         while(n&&isspace((unsigned char)text[n-1]))n--;
-        if(n && (text[n-1]=='+' || text[n-1]=='-' || text[n-1]=='*' || text[n-1]=='/' || text[n-1]=='%')) {
-            op = text[n-1];
-            n--;
+        if(n>=2 && ((text[n-2]=='<'&&text[n-1]=='<')||(text[n-2]=='>'&&text[n-1]=='>'))){
+            op_str[0]=text[n-2]; op_str[1]=text[n-1]; n-=2;
+            while(n&&isspace((unsigned char)text[n-1]))n--;
+        } else if(n && (text[n-1]=='+' || text[n-1]=='-' || text[n-1]=='*' || text[n-1]=='/' ||
+                        text[n-1]=='%' || text[n-1]=='&' || text[n-1]=='|' || text[n-1]=='^')) {
+            op_str[0]=text[n-1]; n--;
             while(n&&isspace((unsigned char)text[n-1]))n--;
         }
         if(n==0||n>=sizeof(name)){set_error(c,"invalid assignment target");return 0;}
         snprintf(name,sizeof(name),"%.*s",(int)n,text);
-        if(!op){
+        if(!op_str[0]){
             int parallel=0;
             if(!try_compile_parallel_assign(c,name,trim(text+assign+1),&parallel))return 0;
             if(parallel){(*position)++;return 1;}
+        }
+        {
             int indexed=0;
-            if(!try_compile_indexed_assign(c,name,trim(text+assign+1),&indexed))return 0;
+            if(!try_compile_indexed_assign(c,name,op_str,trim(text+assign+1),&indexed))return 0;
             if(indexed){(*position)++;return 1;}
         }
         {
             int field_done=0;
-            if(!try_compile_field_assign(c,name,op,trim(text+assign+1),&field_done))return 0;
+            if(!try_compile_field_assign(c,name,op_str,trim(text+assign+1),&field_done))return 0;
             if(field_done){(*position)++;return 1;}
         }
         int hint_sid=-1;
-        if(!strip_var_type_hint(c,name,&hint_sid))return 0;
+        char hint_type[32], checked_type[32];
+        if(!strip_var_type_hint(c,name,&hint_sid,hint_type))return 0;
+        {
+            int existing = scope_find(c->scope, name, strlen(name));
+            if (existing >= 0 && c->scope->is_const[existing] && !decl_is_const) {
+                set_error(c,"cannot reassign const variable");return 0;
+            }
+            if (existing >= 0 && c->scope->is_const[existing] && decl_is_const) {
+                set_error(c,"const variable is already defined");return 0;
+            }
+            if (decl_is_const && existing >= 0) {
+                set_error(c,"cannot redeclare existing variable as const");return 0;
+            }
+        }
         expr=trim(text+assign+1);
-        if(op){
-            snprintf(desugared,sizeof(desugared),"%s %c (%s)",name,op,expr);
+        if(op_str[0]){
+            snprintf(desugared,sizeof(desugared),"%s %s (%s)",name,op_str,expr);
             expr=desugared;
         }
+        if(!typecheck_assign(c, hint_type, expr, checked_type)) return 0;
+        (void)decl_is_var;
         {
             int fast_assign = emit_fast_i64_add_assignment(c, name, expr);
             if (fast_assign < 0) return 0;
@@ -396,6 +423,8 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
                 slot=scope_slot(c->scope,name,strlen(name),1);
                 if(slot<0||emit(c,MOP_STORE_LOCAL,slot,0,0)<0)return 0;
                 c->scope->is_i64[slot] = (unsigned char)expr_is_i64_literal(expr);
+                if (decl_is_const) c->scope->is_const[slot] = 1;
+                if (checked_type[0]) snprintf(c->scope->var_type[slot], 32, "%s", checked_type);
                 c->scope->i64_list_len[slot] = expr_i64_list_literal_len(expr);
                 int esid = hint_sid >= 0 ? hint_sid : infer_expr_struct_id(c, expr);
                 if (esid >= 0) c->scope->struct_id[slot] = (int16_t)esid;

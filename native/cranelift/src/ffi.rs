@@ -134,6 +134,12 @@ pub const MOP_I64_SUM_RANGE_STEP1: u8 = 33;
 pub const MOP_I64_BRANCH_MOD2_ACCUM_STEP1: u8 = 34;
 pub const MOP_I64_LIST_MOD_ACCUM_STEP1: u8 = 35;
 pub const MOP_I64_ADD_FUNC_ACCUM_STEP1: u8 = 36;
+pub const MOP_BIT_AND: u8 = 41;
+pub const MOP_BIT_OR: u8 = 42;
+pub const MOP_BIT_XOR: u8 = 43;
+pub const MOP_BIT_NOT: u8 = 44;
+pub const MOP_SHL: u8 = 45;
+pub const MOP_SHR: u8 = 46;
 
 // Compare ops
 pub const MCMP_EQ: i32 = 0;

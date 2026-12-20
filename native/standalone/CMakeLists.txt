@@ -51,6 +51,7 @@ add_library(mellowrt_core STATIC
   src/mellow_runtime.c
   src/mellow_aot.c
   src/mellow_export.c
+  src/mellow_update.c
   src/mellow_cl_rt.c
   src/mellowc.c
   src/mellowc_lexer.c

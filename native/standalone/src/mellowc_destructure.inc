@@ -39,9 +39,10 @@ static int try_compile_parallel_assign(Compiler *c, const char *lhs, const char 
     int slots[16];
     for (int i = 0; i < n_names; ++i) {
         int dummy_sid = -1;
-        if (!strip_var_type_hint(c, names[i], &dummy_sid)) return 0;
+        if (!strip_var_type_hint(c, names[i], &dummy_sid, NULL)) return 0;
         slots[i] = scope_slot(c->scope, names[i], strlen(names[i]), 1);
         if (slots[i] < 0) { set_error(c, "too many variables in scope"); return 0; }
+        if (c->scope->is_const[slots[i]]) { set_error(c, "cannot reassign const variable"); return 0; }
     }
     int n_exprs = split_top_level_commas(rhs, exprs, 16);
     if (n_exprs < 1) { set_error(c, "invalid parallel assignment RHS"); return 0; }

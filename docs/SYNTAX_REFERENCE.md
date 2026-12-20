@@ -1,14 +1,30 @@
-# คู่มือ Syntax Mellow Programming Language v3.1.0
+# คู่มือ Syntax Mellow Programming Language v3.3.0
 
-เอกสารนี้เป็นคู่มือรวม syntax ทั้ง Core, Extended และ Compatibility ที่ compiler
-รองรับ สำหรับข้อกำหนดแบบบังคับและ syntax ที่ล็อกแล้วของ v3 ให้ยึด
-[`LANGUAGE_SPEC_3_0.md`](LANGUAGE_SPEC_3_0.md) เป็นหลัก หากเอกสารสองฉบับขัดกัน
-language specification มีลำดับสูงกว่า
+เอกสารนี้เป็นคู่มือรวม syntax ทั้ง Canonical v3.3.0 (Lua + Python hybrid),
+Core, Extended และ Compatibility ที่ compiler รองรับ สำหรับข้อกำหนดแบบบังคับและ
+syntax ที่ล็อกแล้วของ v3 ให้ยึด [`LANGUAGE_SPEC_3_0.md`](LANGUAGE_SPEC_3_0.md)
+และ [`../spec/mellow-3.3.0-stability.json`](../spec/mellow-3.3.0-stability.json)
 
-> **อ่านก่อนใช้งาน:** คู่มือนี้แยกให้เห็นว่า syntax ไหน *parse ได้* และ syntax
-> ไหน *รันได้จริง* บน engine ใด หัวข้อที่ยังไม่ถูก lower ใน IR pipeline จะมี
-> ป้าย `⚠ parser-only` กำกับ และสรุปทั้งตารางอยู่ที่ [§26](#26-ตารางสรุป-runtime-support)
-> ณ v3.1.0 ยังไม่มี engine ใดรันคู่มือได้ครบทุกหัวข้อ
+## 0. Canonical Syntax มาตรฐานใหม่ (v3.3.0 — Lua + Python Hybrid)
+
+MellowLang 3.3.0 ใช้ **`let` / `const` + `fn`** เป็นมาตรฐานหลัก (`local`, `var`, `keep` และ `def`, `function`, `skill` ทำงานเหมือนกันทุกประการในฐานะ alias เพื่อความเข้ากันได้ย้อนหลัง) และรองรับทั้ง **Python indentation (`:`)** กับ **Lua explicit blocks (`then` / `do` / `elseif` / `else` / `end`)**:
+
+| หัวข้อ | มาตรฐานแนะนำ (v3.3.0) | Alias / รูปแบบที่รองรับเพิ่ม |
+| --- | --- | --- |
+| ตัวแปรเปลี่ยนค่าได้ | `let x = 10` หรือ `let x: int = 10` | `local`, `var`, `keep` (alias เหมือนกัน 100%) |
+| ค่าคงที่ (บังคับตอน compile) | `const PI: float = 3.14` | ห้าม reassign / mutate / `+=` / `arr[i] =` / `p.x =` |
+| ฟังก์ชัน | `fn add(a: int, b: int) -> int` | `def`, `function`, `skill`, `export fn`, `export def` |
+| บล็อก | `then`/`do`/`end` **หรือ** `:` + indent 4 spaces | single-line `if cond then a = 1 else a = 2 end` |
+| Comment | `--` (Lua) หรือ `#` (Python) | `//` |
+| ค่าว่าง / ไม่เท่ากับ | `none`, `!=` | `nil`, `null`, `~=` |
+| Loop & Range | `for i in 0..n`, `for i in 0..=n` | `range(...)`, `for i = 1, 10, 2 do ... end`, `repeat ... until` |
+| Bitwise & Ternary | `&`, `\|`, `^`, `~`, `<<`, `>>`, `a if c else b` | `arr[i] += v`, `arr[i] \|= v`, `arr[i] <<= v` |
+| Membership & Chaining | `x in xs`, `x not in xs` | `a.add(b).len_sq()`, `make_vec(1, 2).y`, `r.origin.x` |
+| Self-update | `mellow update [--check\|--version\|--rollback]` | `self-update`, `upgrade` |
+
+> **ข้อควรทราบ:** `let` และ `local` ทำงานเหมือนกัน 100% — แนะนำให้ใช้ `let` / `const` เป็นหลักเพราะสั้น อ่านง่าย และเป็นมาตรฐานในเอกสาร/ตัวอย่างทั้งหมดของ v3.3.0
+
+---
 
 ## 1. เริ่มต้น
 

@@ -27,19 +27,28 @@ area that matches the task and stay inside it.
 
 ### Language
 
-- `native/standalone/` — the compiler, VM and CLI that produce `mellow`.
+- `native/standalone/` — the primary compiler, VM, self-updater, and CLI that produce `mellow`.
   - `src/mellowc.c`, `src/mellowc_lexer.c`, `src/mellowc_parser.c`,
-    `src/mellowc_modules.c` are the front end; the numbered
-    `mellowc_part*.inc` / `mellowc_loops.inc` / `mellowc_assign.inc` files are
-    statement and expression lowering pulled in by `mellowc.c`.
+    `src/mellowc_modules.c` are the front end; modular `.inc` units cover
+    Lua+Python blocks (`mellowc_lua_blocks.inc`, `mellowc_lua_helpers.inc`),
+    structs/enums (`mellowc_structs.inc`), pattern matching (`mellowc_match.inc`),
+    chaining (`mellowc_chain.inc`), destructuring (`mellowc_destructure.inc`),
+    comprehensions (`mellowc_comp.inc`), lambdas (`mellowc_lambda.inc`),
+    loops/ranges (`mellowc_loops.inc`), assignments (`mellowc_assign.inc`),
+    and static type/const checks (`mellowc_typecheck.inc`).
+  - `src/mellow_update.c` + `src/mellow_update_{cli,net,install,sha}.inc`
+    implement the built-in self-updater (`mellow update`).
   - `src/mellowrt_core*.c` and `src/mellowrt_core_part*.inc` hold the bytecode
-    loop, the exception handler stack and value semantics.
-  - `src/mellowrt_syscalls*.c` plus the `mellowrt_*_part*.inc` families are the
-    built-ins (data, net, save, storage, game, ai, money, ledger, packages).
+    loop, exception handler stack, bitwise ops, and value semantics.
+  - `src/mellowrt_syscalls*.c` plus `mellowrt_std*.inc` (including
+    `mellowrt_std_contains.inc`, `mellowrt_std_raise.inc`,
+    `mellowrt_std_str_slice.inc`) and `mellowrt_*_part*.inc` hold the built-ins.
   - `include/mellowrt.h` is the opcode and syscall contract; a new opcode needs
-    an entry there, a handler in `mellowrt_core_part3.inc`, and a lowering in
-    the compiler.
-- `native/cranelift/` — optional native machine-code backend (`--jit`, `build`).
+    an entry there, a handler in `mellowrt_core_part3.inc`, and lowering in
+    both the compiler and `native/cranelift/`.
+- `native/cranelift/` — Rust Cranelift (`0.138`) native machine-code backend
+  (`--jit`, `mellow build`): `ffi.rs`, `types.rs`, `decode.rs`, `infer.rs`, and
+  `codegen/{mod,runtime,ops,lists,syscalls,fast_math,tco}.rs`.
 - `native/sm/`, `native/melv/`, `native/mmg_gpu/`, `native/mellowllm/` — asset
   codec and optional accelerator libraries.
 - `spec/` — machine-readable syntax locks and conformance material.

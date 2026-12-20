@@ -15,25 +15,28 @@ Experimental surfaces are indexed separately in
 v2.4.0, `tests/native` is also required for releases that claim native C parity
 for the stable core.
 
-## Stable Language Features
+## Stable Language Features (Canonical v3.3.0)
 
-- `let` assignment and reassignment
-- `def` functions and return values
-- `if`, `while`, and `for`
-- `range(...)`
-- list literals and indexing
-- map literals and indexing
-- strings, numbers, booleans, and `none`/`null`
-- basic math/string/list/map/json/money/data/ledger host helpers
+- `let` (mutable) and `const` (compile-time immutable) variable declarations (`local`, `var`, `keep` kept as aliases)
+- `fn` functions with optional type hints and return types (`def`, `function`, `skill` kept as aliases; `export fn` / `export def` for C ABI)
+- Both Python 4-space indentation (`:`) and explicit Lua-style blocks (`then`, `do`, `elseif`, `else`, `end`, `repeat ... until`)
+- `if`/`elif`/`elseif`/`else`, `while`, `for ... in range(...)`, `for i in 0..n` / `0..=n`, and Lua numeric `for i = start, stop[, step] do ... end`
+- `struct`, `enum`, `match`/`case`, `try`/`catch`/`finally`, and `raise`/`throw`
+- List/map literals, list comprehensions, parallel assignment/swap, string slicing, `in`/`not in`, ternary `a if cond else b`, bitwise ops (`&`, `|`, `^`, `~`, `<<`, `>>`), and method/field chaining
+- First-class function values and inline lambdas (`lambda x: ...`, `fn(a, b): ...`)
+- Strings, numbers, booleans, and `none`/`null`/`nil`
+- Built-in math/string/list/map/json/money/data/ledger host helpers
 - `mellow-sdk` OpenAI-compatible provider package (extended host; see `MELLOW_SDK.md`)
 
 ## Stable CLI
 
 - `mellow --version`
-- `mellow run <file>`
+- `mellow run [--jit|--jit-strict] <file>`
+- `mellow jit <file>`
 - `mellow check <file>`
-- `mellow build <file>`
+- `mellow build [--aot-strict|--vm] <file> -o <out>`
 - `mellow export <file>`
+- `mellow update [--check|--version <ver>|--rollback]`
 - `mellow pkg <init|install|list|search|info|update|remove|publish|login|whoami>`
 - `mellow sm <pack|inspect|unpack>`
 - `mellow server serve <file>`
@@ -47,7 +50,7 @@ for the stable core.
 These features are allowed to be missing from a default install and should be reported by `mellow doctor`:
 
 - `net`: websocket/network helpers; HTTPS registry access needs libcurl on POSIX
-- `cranelift`: JIT/AOT backend, built only through CMake
+- `cranelift`: native JIT/AOT machine-code backend (built via `scripts/build-cranelift-linux.sh` on Linux or `-DMELLOW_ENABLE_CRANELIFT=ON` in CMake)
 - `video`: MELV2 native container pack/inspect/validate/extract; common-video
   encode/decode remains an optional bridge
 - `frameworks.mellow_ui`: Python UI framework with an in-memory renderer (tests only)

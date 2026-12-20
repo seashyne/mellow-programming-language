@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "language": "Mellow Programming Language",
+  "version": "3.3.0",
+  "profile": "core",
+  "status": "released",
+  "goal": "Canonical Lua+Python hybrid syntax (let/const standard with optional end/then/do blocks), static type/const checks, bitwise/ternary/in/range operators, method chaining, self-updater, and Cranelift magic-multiplier + TCO native optimizations",
+  "baseline": {
+    "version": "3.0",
+    "manifest": "spec/mellow-3.0-stability.json",
+    "normative_document": "docs/LANGUAGE_SPEC_3_0.md"
+  },
+  "entrypoint": "SPEC.md",
+  "stable_core": "docs/STABLE_CORE.md",
+  "experimental_index": "docs/experimental/README.md",
+  "previous_patch": "spec/mellow-3.2.0-stability.json",
+  "v3_track": "spec/mellow-3.0-stability.json",
+  "canonical_syntax": {
+    "variables": "let (mutable), const (immutable enforced at compile time); local/var/keep remain compatibility aliases",
+    "functions": "fn (canonical), def/function/skill remain compatibility aliases",
+    "blocks": "Both explicit Lua-style blocks (then/do/elseif/else/end) and Python 4-space indentation (:)",
+    "ranges": "0..n (half-open), 0..=n (inclusive), range(...), and Lua numeric for i = start, stop[, step]",
+    "comments": "-- (Lua), # (Python), // (C-style)"
+  },
+  "required_gates": [
+    "tests/native",
+    "native-safety",
+    "native-fuzzer",
+    "native-arm64-ci"
+  ],
+  "new_in_3_3_0": [
+    "Canonical Lua+Python hybrid syntax: let/const primary standard (local kept as exact alias), fn primary function keyword, explicit then/do/elseif/else/end blocks alongside Python indentation, single-line blocks, -- comments, nil alias, and ~= operator",
+    "Ranges & loops: 0..n, 0..=n, and Lua numeric for i = start, stop[, step] do ... end",
+    "Operators & chaining: bitwise (&, |, ^, ~, <<, >>), Python ternary (a if cond else b), membership (in / not in via syscall 335), compound indexed assignment (arr[i] += v, |=, <<=), and chained field/method access (a.add(b).len_sq(), make_vec(...).y, r.origin.x)",
+    "Safety & parser fixes: compile-time const immutability, static type checking for annotated declarations and returns, word-boundary fixes for stop/break/continue/return, and spread detection fix for [2 * 3, 4 * 5]",
+    "Built-in self-updater: mellow update / self-update / upgrade with --check, --version, --rollback, SHA-256 verification, and atomic binary swap",
+    "Cranelift native optimizations: Hacker's Delight magic-multiplier constant modulo (mod_chain 1.06x Rust -O), accumulator tail-call elimination with leaf base-case inlining (fib40 1.27x Rust -O), and preserve_frame_pointers=false"
+  ]
+}

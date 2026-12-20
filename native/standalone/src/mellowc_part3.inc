@@ -109,9 +109,10 @@ static int scan_functions(Compiler *c) {
     int i;
     for(i=0;i<c->line_count;++i){
         char *text=(char*)trim(c->lines[i].text);
-        int is_exp=starts(text,"export def ");
+        int is_exp=starts(text,"export def ")||starts(text,"export fn ");
         int kwlen=0;
-        if(is_exp)kwlen=11;
+        if(starts(text,"export def "))kwlen=11;
+        else if(starts(text,"export fn "))kwlen=10;
         else if(starts(text,"def "))kwlen=4;
         else if(starts(text,"skill "))kwlen=6;
         else if(starts(text,"fn "))kwlen=3;
@@ -192,7 +193,7 @@ int mellow_compile_source(const char *source,const char *source_name,MNativeProg
     if(error&&error_cap)error[0]='\0';
     expanded_source = expand_package_imports(source, source_name ? source_name : "<memory>");
     if(!expanded_source){set_error(&c,"package import expansion failed");goto fail;}
-    if(!split_lines(&c,expanded_source)||!scan_structs_and_enums(&c)||!scan_functions(&c))goto fail;
+    if(!split_lines(&c,expanded_source)||!normalize_lua_blocks(&c)||!scan_structs_and_enums(&c)||!scan_functions(&c))goto fail;
     jump_main=emit(&c,MOP_JUMP,0,0,0);
     for(i=0;i<c.func_count;++i){
         Scope local;Function *fn=&c.funcs[i];memset(&local,0,sizeof(local));
@@ -203,7 +204,7 @@ int mellow_compile_source(const char *source,const char *source_name,MNativeProg
                 if(psid>=0)local.struct_id[pslot]=(int16_t)psid;
             }
         }
-        c.scope=&local;fn->address=(int)c.code_len;pos=fn->line_start+1;
+        c.scope=&local;c.current_func=fn;fn->address=(int)c.code_len;pos=fn->line_start+1;
         if(!compile_block(&c,&pos,fn->line_end,fn->body_indent))goto fail;
         if(pos<fn->line_end){c.current_line=c.lines[pos].number;set_error(&c,"unexpected indentation");goto fail;}
         if(!c.code_len||c.code[c.code_len-1].opcode!=MOP_RETURN){
@@ -212,7 +213,7 @@ int mellow_compile_source(const char *source,const char *source_name,MNativeProg
         fn->local_count=local.len;
         c.consts[fn->const_slot]=mval_func((uint32_t)fn->address,(uint16_t)fn->arity,(uint16_t)fn->local_count,0);
     }
-    c.scope=&c.globals;c.code[jump_main].a=(int32_t)c.code_len;pos=0;
+    c.scope=&c.globals;c.current_func=NULL;c.code[jump_main].a=(int32_t)c.code_len;pos=0;
     if(!compile_block(&c,&pos,c.line_count,0))goto fail;
     emit(&c,MOP_HALT,0,0,0);
     out->code=c.code;out->code_len=c.code_len;out->consts=c.consts;out->const_len=c.const_len;

@@ -235,7 +235,17 @@ static int scan_structs_and_enums(Compiler *c) {
                     char *fc = strchr(lt, ':');
                     size_t flen = fc ? (size_t)(fc - lt) : strlen(lt);
                     while (flen && isspace((unsigned char)lt[flen - 1])) flen--;
-                    snprintf(sd->fields[sd->field_count++], 64, "%.*s", (int)flen, lt);
+                    int fi = sd->field_count++;
+                    snprintf(sd->fields[fi], 64, "%.*s", (int)flen, lt);
+                    sd->field_types[fi][0] = '\0';
+                    if (fc) {
+                        const char *ft = trim(fc + 1);
+                        size_t ftl = strlen(ft);
+                        while (ftl && isspace((unsigned char)ft[ftl - 1])) ftl--;
+                        if (ftl >= 32) ftl = 31;
+                        memcpy(sd->field_types[fi], ft, ftl);
+                        sd->field_types[fi][ftl] = '\0';
+                    }
                 }
                 j++;
             }

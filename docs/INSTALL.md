@@ -1,8 +1,10 @@
-# Installing MellowLang 3.1.0
+# Installing MellowLang 3.3.0
 
-Mellow 3.1.0 ships one runtime: the standalone native `mellow` executable. A
-fresh clone or a `git archive` export builds it with a single C compiler — no
-CMake, no Python, no package manager.
+Mellow 3.3.0 ships one zero-Python runtime: the standalone native `mellow`
+executable (with optional Cranelift JIT/AOT native machine-code backend on
+Linux via `scripts/build-cranelift-linux.sh`, and built-in `mellow update`).
+A fresh clone or a `git archive` export builds the core C binary with a single
+C compiler — no CMake, no Python, no package manager.
 
 Everything below is verified from a clean export of the repository:
 

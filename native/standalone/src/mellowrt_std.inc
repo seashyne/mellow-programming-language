@@ -21,6 +21,7 @@
 #include "mellowrt_std_part8.inc"
 #include "mellowrt_data.inc"
 #include "mellowrt_std_raise.inc"
+#include "mellowrt_std_contains.inc"
 #include "mellowrt_std_part9.inc"
 
 #endif /* MELLOWRT_STD_INC */

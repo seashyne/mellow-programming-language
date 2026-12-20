@@ -122,6 +122,37 @@ pub fn emit_bool_op(builder: &mut FunctionBuilder, op: u8, stack: &mut Vec<SVal>
     Ok(())
 }
 
+pub fn emit_bitwise_op(builder: &mut FunctionBuilder, op: u8, stack: &mut Vec<SVal>) -> Result<(), String> {
+    if op == MOP_BIT_NOT {
+        let a = stack.pop().ok_or("bnot underflow")?;
+        let res = builder.ins().bnot(a.val);
+        stack.push(SVal { ty: Ty::I64, val: res, len: None });
+        return Ok(());
+    }
+    let b = stack.pop().ok_or("bitop underflow")?;
+    let a = stack.pop().ok_or("bitop underflow")?;
+    let val = match op {
+        MOP_BIT_AND => builder.ins().band(a.val, b.val),
+        MOP_BIT_OR => builder.ins().bor(a.val, b.val),
+        MOP_BIT_XOR => builder.ins().bxor(a.val, b.val),
+        MOP_SHL => {
+            let ok = builder.ins().icmp_imm_u(IntCC::UnsignedLessThan, b.val, 64);
+            let shifted = builder.ins().ishl(a.val, b.val);
+            let zero = builder.ins().iconst(types::I64, 0);
+            builder.ins().select(ok, shifted, zero)
+        }
+        MOP_SHR => {
+            let ok = builder.ins().icmp_imm_u(IntCC::UnsignedLessThan, b.val, 64);
+            let shifted = builder.ins().sshr(a.val, b.val);
+            let fill = builder.ins().sshr_imm_s(a.val, 63);
+            builder.ins().select(ok, shifted, fill)
+        }
+        _ => unreachable!(),
+    };
+    stack.push(SVal { ty: Ty::I64, val, len: None });
+    Ok(())
+}
+
 pub fn emit_fast_loop(
     builder: &mut FunctionBuilder,
     ptr_ty: types::Type,

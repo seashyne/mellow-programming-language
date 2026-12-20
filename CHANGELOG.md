@@ -1,5 +1,40 @@
 # Changelog
 
+## 3.3.0 - 2026-12-20
+
+### Added
+- **Canonical Lua + Python Hybrid Syntax** (standardizing `let`/`const` + `fn` as primary):
+  - `let` (mutable) and `const` (compile-time immutable) locked as the primary variable standard; `local`, `var`, and `keep` remain exact compatibility aliases.
+  - Explicit Lua-style blocks (`then`, `do`, `elseif`, `else`, `end`, `repeat ... until`, bare `struct`/`enum`/`fn`/`match`/`try`/`catch`/`finally`) plus single-line forms (`if x > 0 then y = 1 else y = 2 end`, `fn sq(x: int) -> int return x * x end`) alongside Python 4-space indentation (`:`) in `native/standalone/src/mellowc_lua_blocks.inc` and `mellowc_lua_helpers.inc`.
+  - Lua `--` comments (alongside `#` and `//`), `nil` alias of `none`, `~=` alias of `!=`, and `export fn`.
+  - Ranges & Lua numeric loops: `for i in 0..n`, `for i in 0..=n`, and `for i = start, stop[, step] do ... end` with fast `step == 1` codegen in `native/standalone/src/mellowc_loops.inc`.
+- **Expressions, Chaining, and Safety**:
+  - Bitwise operators (`&`, `|`, `^`, `~`, `<<`, `>>`) in both C VM (`MOP_BIT_AND..MOP_SHR`) and Cranelift native JIT/AOT with matching shift-bounds semantics.
+  - Python ternary expression (`a if cond else b`) and membership operator (`in` / `not in`, syscall `335` in `native/standalone/src/mellowrt_std_contains.inc`).
+  - Compound indexed assignment (`arr[i] += v`, `arr[i] |= v`, `arr[i] <<= v`, etc.) in `native/standalone/src/mellowc_assign.inc`.
+  - Chained field and method access (`a.add(b).len_sq()`, `make_vec(5.0, 9.0).y`, `r.origin.x`) in `native/standalone/src/mellowc_chain.inc`.
+  - Compile-time `const` immutability enforcement and lightweight static type checking for annotated declarations and return values in `native/standalone/src/mellowc_typecheck.inc`.
+- **Built-in Self-Updater**:
+  - `mellow update` / `self-update` / `upgrade` (`--check`, `--version`, `--force`, `--rollback`, `--repo`, `--url`, `--target`) with SHA-256 verification and atomic binary swap (`native/standalone/src/mellow_update*.inc`).
+- **Cranelift Native Optimizations** (`native/cranelift/src/codegen/`):
+  - `fast_math.rs`: Hacker's Delight magic-multiplier constant modulo (`mod_chain` improved from 450.4 ms / 1.43× to **365.8 ms / 1.06×** Rust `-O`) and power-of-two bitmask lowering.
+  - `tco.rs`: Accumulator tail-call elimination with leaf base-case inlining (`fib40` improved from 477.2 ms / 1.95× to **298.5 ms / 1.27×** Rust `-O`) plus `preserve_frame_pointers = false`.
+- **Canonical Example & Build Standardization**:
+  - Added `examples/quickstart_v33.mellow`.
+  - Updated `scripts/build-native.sh` to include `mellow_update.c` and `mellow_cl_rt.c` for plain-cc parity with CMake and Cranelift builds.
+  - Updated `docs/PROJECT_STRUCTURE.md`, `docs/SYNTAX_REFERENCE.md`, `docs/STABLE_CORE.md`, `docs/CORE_DOCS.md`, `docs/INSTALL.md`, `SPEC.md`, and `spec/mellow-3.3.0-stability.json`.
+
+### Fixed
+- Word-boundary parsing for `stop`, `break`, `continue`, and `return` so identifiers like `stop_flag`, `break_count`, `continue_flag`, and `return_val` parse as normal names.
+- `list_literal_has_spread` no longer misclassifies multiplication inside list literals (`[2 * 3, 4 * 5]`) as spread `*`.
+- `find_assignment` now accepts `<<=` / `>>=` and excludes `~=`.
+- Static type checker treats unannotated functions (internal `"void"`) as dynamic instead of `"none"`.
+
+### Verification
+- `tests/native`: **264 passed, 59 skipped, 0 failed** (VM + `--jit-strict` + `--aot-strict`), including new `tests/native/test_lua_python_syntax.py` and `tests/native/test_native_self_update.py`.
+- `cargo test --manifest-path native/cranelift/Cargo.toml`: `magic_s64_matches_signed_div` passed.
+- Plain-cc build (`scripts/build-native.sh`) without Cranelift verified clean.
+
 ## 3.2.0 - 2026-12-06
 
 ### Added

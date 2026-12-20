@@ -107,7 +107,14 @@ typedef enum {
     /* v3.2 exception handling */
     MOP_TRY_BEGIN = 38,
     MOP_TRY_END = 39,
-    MOP_RETHROW = 40
+    MOP_RETHROW = 40,
+    /* v3.3 bitwise operators */
+    MOP_BIT_AND = 41,
+    MOP_BIT_OR = 42,
+    MOP_BIT_XOR = 43,
+    MOP_BIT_NOT = 44,
+    MOP_SHL = 45,
+    MOP_SHR = 46
 } MOpcode;
 
 typedef enum {

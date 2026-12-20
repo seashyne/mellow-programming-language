@@ -62,6 +62,7 @@ fn lower_to_ir(prog: &MNativeProgram) -> Result<ProgramIr, String> {
 fn build_native_isa(is_pic: bool) -> Result<std::sync::Arc<dyn cranelift_codegen::isa::TargetIsa>, String> {
     let mut flags = settings::builder();
     flags.set("opt_level", "speed").map_err(|e| format!("opt_level: {}", e))?;
+    flags.set("preserve_frame_pointers", "false").map_err(|e| format!("fp: {}", e))?;
     if is_pic {
         flags.set("is_pic", "true").map_err(|e| format!("is_pic: {}", e))?;
     } else {

@@ -211,6 +211,21 @@ pub fn infer_program_types(ir: &mut ProgramIr) -> Result<(), String> {
                         }
                         stack.push(Ty::F64);
                     }
+                    MOP_BIT_AND | MOP_BIT_OR | MOP_BIT_XOR | MOP_SHL | MOP_SHR => {
+                        let b = stack.pop().ok_or("bitop underflow")?;
+                        let a = stack.pop().ok_or("bitop underflow")?;
+                        if (a != Ty::Unknown && a != Ty::I64) || (b != Ty::Unknown && b != Ty::I64) {
+                            return Err("bitwise op requires i64".into());
+                        }
+                        stack.push(Ty::I64);
+                    }
+                    MOP_BIT_NOT => {
+                        let a = stack.pop().ok_or("bnot underflow")?;
+                        if a != Ty::Unknown && a != Ty::I64 {
+                            return Err("bitwise not requires i64".into());
+                        }
+                        stack.push(Ty::I64);
+                    }
                     MOP_COMPARE => {
                         let b = stack.pop().ok_or("cmp underflow")?;
                         let a = stack.pop().ok_or("cmp underflow")?;
