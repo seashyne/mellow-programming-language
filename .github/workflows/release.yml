@@ -153,6 +153,7 @@ jobs:
       - name: Package VS Code extension
         working-directory: vscode-extension
         run: |
+          mkdir -p ../dist
           npm install
           npx --yes @vscode/vsce package --allow-missing-repository --out "../dist/mellowlang-$VERSION.vsix"
 
