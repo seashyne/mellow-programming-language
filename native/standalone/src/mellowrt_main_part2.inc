@@ -1,5 +1,6 @@
 int main(int argc, char **argv){
     int check_only=0;
+    int check_strict=0;
     int use_jit=0;
     int jit_strict=0;
     int path_index=1;
@@ -13,6 +14,10 @@ int main(int argc, char **argv){
     {
         int i, out=1;
         for(i=1;i<argc;++i){
+            if(!strcmp(argv[i],"--strict")){
+                check_strict=1;
+                continue;
+            }
             if(!strcmp(argv[i],"--jit")){
                 use_jit=1;
                 continue;
@@ -94,7 +99,7 @@ int main(int argc, char **argv){
         return 0;
     }
     if(!strcmp(argv[1],"--version")||!strcmp(argv[1],"-V")||!strcmp(argv[1],"version")){
-        puts("Mellow Programming Language 3.3.0 (Full Native C)");
+        puts("Mellow Programming Language 3.4.0 (Full Native C)");
         return 0;
     }
     if(!strcmp(argv[1],"build")){
@@ -162,7 +167,17 @@ int main(int argc, char **argv){
                 return 1;
             }
             if(check_only){
-                printf("OK %s (native-c, %lu instructions)\n",path,(unsigned long)native.code_len);
+                if(check_strict){
+                    int issues=mellow_check_canonical_file(path);
+                    if(issues!=0){
+                        if(issues>0) fprintf(stderr,"%s: %d canonical syntax issue(s) found\n",path,issues);
+                        mellow_native_program_free(&native);
+                        return 1;
+                    }
+                    printf("OK %s (canonical v3.4.0, %lu instructions)\n",path,(unsigned long)native.code_len);
+                } else {
+                    printf("OK %s (native-c, %lu instructions)\n",path,(unsigned long)native.code_len);
+                }
                 mellow_native_program_free(&native);
                 return 0;
             }

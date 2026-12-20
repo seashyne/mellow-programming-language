@@ -15,17 +15,19 @@ Experimental surfaces are indexed separately in
 v2.4.0, `tests/native` is also required for releases that claim native C parity
 for the stable core.
 
-## Stable Language Features (Canonical v3.3.0)
+## Stable Language Features (Canonical v3.4.0)
 
-- `let` (mutable) and `const` (compile-time immutable) variable declarations (`local`, `var`, `keep` kept as aliases)
-- `fn` functions with optional type hints and return types (`def`, `function`, `skill` kept as aliases; `export fn` / `export def` for C ABI)
-- Both Python 4-space indentation (`:`) and explicit Lua-style blocks (`then`, `do`, `elseif`, `else`, `end`, `repeat ... until`)
-- `if`/`elif`/`elseif`/`else`, `while`, `for ... in range(...)`, `for i in 0..n` / `0..=n`, and Lua numeric `for i = start, stop[, step] do ... end`
-- `struct`, `enum`, `match`/`case`, `try`/`catch`/`finally`, and `raise`/`throw`
-- List/map literals, list comprehensions, parallel assignment/swap, string slicing, `in`/`not in`, ternary `a if cond else b`, bitwise ops (`&`, `|`, `^`, `~`, `<<`, `>>`), and method/field chaining
-- First-class function values and inline lambdas (`lambda x: ...`, `fn(a, b): ...`)
-- Strings, numbers, booleans, and `none`/`null`/`nil`
-- Built-in math/string/list/map/json/money/data/ledger host helpers
+Every construct follows one uniform style (enforced by `mellow check --strict`; legacy aliases remain runnable via `mellow run`):
+
+- `let` (mutable) and `const` (compile-time immutable)
+- `fn` functions and `fn(x): ...` lambdas (`export fn` for C ABI)
+- `:` + 4-space indentation everywhere and `#` comments
+- `if` / `elif` / `else`, `match` / `case`, `while`, `for i in 0..n:` / `0..=n:`, `for x in xs:`, `break`, `continue`
+- `struct` and `enum`
+- `try` / `catch` / `finally` / `raise`
+- `none`, `true`, `false`, `!=`, `and`, `or`, `not`, `in`, `not in`
+- Bitwise ops (`&`, `|`, `^`, `~`, `<<`, `>>`), ternary (`a if cond else b`), list comprehensions, string slicing, parallel assign/swap, and method/field chaining
+- `print(...)`, `list.push(xs, val)`, and built-in math/string/list/map/json/money/data/ledger helpers
 - `mellow-sdk` OpenAI-compatible provider package (extended host; see `MELLOW_SDK.md`)
 
 ## Stable CLI
@@ -33,7 +35,7 @@ for the stable core.
 - `mellow --version`
 - `mellow run [--jit|--jit-strict] <file>`
 - `mellow jit <file>`
-- `mellow check <file>`
+- `mellow check [--strict] <file>`
 - `mellow build [--aot-strict|--vm] <file> -o <out>`
 - `mellow export <file>`
 - `mellow update [--check|--version <ver>|--rollback]`

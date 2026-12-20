@@ -19,3 +19,4 @@
 #include "mellowc_match.inc"
 #include "mellowc_part2.inc"
 #include "mellowc_part3.inc"
+#include "mellowc_canonical.inc"

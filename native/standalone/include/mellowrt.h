@@ -303,6 +303,7 @@ uint64_t mvm_gc_collect_with_marker(MVM *vm, void (*marker)(void *user, MVM *vm)
 
 int mellow_compile_source(const char *source, const char *source_name, MNativeProgram *out, char *error, size_t error_cap);
 int mellow_compile_file(const char *path, MNativeProgram *out, char *error, size_t error_cap);
+int mellow_check_canonical_file(const char *path);
 void mellow_native_program_free(MNativeProgram *program);
 
 #ifdef __cplusplus

@@ -2,20 +2,22 @@
   <img src="docs/assets/mellow-logo.png" alt="Mellow logo" width="96">
 </p>
 
-# Mellow Programming Language 3.3.0
+# Mellow Programming Language 3.4.0
 
-Mellow Programming Language (MellowLang) combines clean **Lua + Python hybrid syntax** (`let` / `const`, `fn`, optional type hints, Python indentation or Lua `then`/`do`/`end` blocks) with a **zero-Python native C runtime + Cranelift JIT/AOT machine-code backend** that produces **~16.7 KB** standalone executables running near Rust `-O` speed.
+Mellow Programming Language (MellowLang) uses one crisp, single-level **Canonical Syntax** built around `let`, `const`, `fn`, `:` + 4-space indentation, and `#` comments — compiled by a **zero-Python native C runtime + Cranelift JIT/AOT backend** into **~16.7 KB** standalone executables running near Rust `-O` speed.
 
-Core standard in **3.3.0**:
+Canonical standard in **3.4.0** (enforced by `mellow check --strict`):
 
-- **`let`** (mutable) and **`const`** (compile-time immutable) as the primary variable standard (`local`, `var`, `keep` remain exact compatibility aliases)
-- **`fn`** functions with optional static type checking (`def`, `function`, `skill` remain aliases; `export fn` / `export def` for C ABI)
-- **Both block styles**: Python 4-space indentation (`:`) **and** Lua explicit blocks (`then`, `do`, `elseif`, `else`, `end`, `repeat ... until`, single-line forms)
-- `struct`, `enum`, `match`/`case`, `try`/`catch`/`finally`, `raise`/`throw`, first-class functions & inline lambdas
-- Ranges `0..n`, `0..=n`, `range(...)`, and Lua numeric `for i = start, stop[, step] do ... end`
-- Bitwise ops (`&`, `|`, `^`, `~`, `<<`, `>>`), ternary (`a if cond else b`), `in`/`not in`, list comprehensions, string slicing, parallel assign/swap, and method/field chaining (`a.add(b).len_sq()`)
-- String/math/list/map/json/money/data/ledger built-ins
-- `mellow run [--jit]`, `mellow build [--aot-strict]`, `mellow export`, `mellow check`, `mellow update`, `mellow pkg`, `mellow sm`, `mellow server`, and `mellow doctor`
+- **Variables & Constants**: `let` (mutable), `const` (compile-time immutable)
+- **Functions & Lambdas**: `fn name(a: int) -> int:`, `fn(x): x * 2`, `export fn`
+- **Blocks & Comments**: `:` + 4-space indentation everywhere, `#` comments
+- **Control Flow**: `if` / `elif` / `else`, `match` / `case`, `while`, `for i in 0..n:` / `0..=n:`, `break`, `continue`
+- **Types & Errors**: `struct`, `enum`, `try` / `catch` / `finally` / `raise`, optional static type checking
+- **Values & Operators**: `none`, `true`, `false`, `!=`, `and` / `or` / `not` / `in` / `not in`, bitwise (`&`, `|`, `^`, `~`, `<<`, `>>`), ternary (`a if cond else b`), chaining (`a.add(b).len_sq()`)
+- **I/O & Collections**: `print(...)`, `list.push(xs, val)`, list comprehensions, string slicing, parallel assign/swap
+- **CLI**: `mellow run [--jit]`, `mellow build [--aot-strict]`, `mellow export`, `mellow check --strict`, `mellow update`, `mellow pkg`, `mellow sm`, `mellow server`, `mellow doctor`
+
+Legacy aliases (`local`, `var`, `keep`, `def`, `function`, `skill`, `lambda`, `then`/`do`/`end`, `--`, `//`, `~=`, `nil`, `null`, `elseif`, `show`, `put ... into`, `throw`, `repeat`/`until`, `loop`) remain runnable via `mellow run` for backward compatibility, and are flagged with exact replacement hints by `mellow check --strict`.
 
 Larger systems such as agents, MMG, desktop bundles, package registries, and MELV video tools are available, but are documented as **experimental** under [`docs/experimental/README.md`](docs/experimental/README.md). Since 3.1.0 the standalone `mellow` executable requires no Python runtime at all.
 
@@ -109,53 +111,56 @@ Full install guide: [`docs/INSTALL.md`](docs/INSTALL.md)
 mellow run tests\fixtures\full_native_core.mellow
 ```
 
-## Example (Canonical v3.3.0)
+## Example (Canonical v3.4.0)
 
 ```mellow
--- Lua+Python hybrid syntax: let/const standard, optional types, end blocks or ':' indentation
-struct Vec2
+# One cohesive canonical style — passes `mellow check --strict`
+struct Vec2:
     x: float
     y: float
 
-    fn add(self, other: Vec2) -> Vec2
+    fn add(self, other: Vec2) -> Vec2:
         return Vec2(self.x + other.x, self.y + other.y)
-    end
 
-    fn len_sq(self) -> float
+    fn len_sq(self) -> float:
         return self.x * self.x + self.y * self.y
-    end
-end
 
-fn sum_even_squares(limit: int) -> int
+enum Mode:
+    Fast
+    Safe
+
+fn mode_code(mode: int) -> int:
+    match mode:
+        case Mode.Fast:
+            return 1
+        case Mode.Safe:
+            return 2
+        case _:
+            return 0
+
+fn sum_even_squares(limit: int) -> int:
     let total: int = 0
-    for i in 0..=limit do
-        if (i & 1) == 0 then
+    for i in 0..=limit:
+        if (i & 1) == 0:
             total += i * i
-        end
-    end
     return total
-end
 
 const SCALE: float = 2.0
 let a: Vec2 = Vec2(3.0, 4.0)
 let b: Vec2 = Vec2(1.0, 2.0)
 let energy: float = a.add(b).len_sq() * SCALE
 let label: int = 1 if energy >= 100.0 else 0
-print(energy, label, sum_even_squares(10))  -- 104 1 220
+print(energy, label, sum_even_squares(10), mode_code(Mode.Fast))  # 104 1 220 1
 ```
 
-Run it (bytecode VM or Cranelift native JIT):
+Validate strictly, run (VM or Cranelift JIT), or build native binary:
 
 ```bash
-mellow run examples/quickstart_v33.mellow
-mellow run --jit-strict examples/quickstart_v33.mellow
-```
-
-Compile to standalone native executable (Cranelift AOT, ~16.7 KB on Linux, zero Python):
-
-```bash
-mellow build --aot-strict examples/quickstart_v33.mellow -o quickstart_v33
-./quickstart_v33
+mellow check --strict examples/quickstart.mellow
+mellow run examples/quickstart.mellow
+mellow run --jit-strict examples/quickstart.mellow
+mellow build --aot-strict examples/quickstart.mellow -o quickstart
+./quickstart
 ```
 
 Money-safe rules:
@@ -231,7 +236,7 @@ Ledger Core is intended for deterministic business rules and audit-friendly prot
 ```bash
 mellow help
 mellow run <file>
-mellow check <file>
+mellow check [--strict] <file>
 mellow update [--check|--version <ver>|--rollback]
 mellow doctor
 mellow status
@@ -305,13 +310,13 @@ is extended coverage and is not part of the gate.
 
 ## Release Process
 
-Mellow 3.3.0 uses a native-first release pipeline. Pushing a tag named `v*`
+Mellow 3.4.0 uses a native-first release pipeline. Pushing a tag named `v*`
 starts `.github/workflows/release.yml`, builds standalone C CLI artifacts for
 Windows, Linux, and macOS, and packages the editor/npm delivery artifacts.
 
 ```bash
-git tag v3.3.0
-git push origin v3.3.0
+git tag v3.4.0
+git push origin v3.4.0
 ```
 
 Expected release assets:
@@ -326,6 +331,7 @@ Expected release assets:
 - Stable core definition: `docs/STABLE_CORE.md`
 - Core docs index: `docs/CORE_DOCS.md`
 - Experimental docs: `docs/experimental/README.md`
+- 3.4.0 stability manifest: `spec/mellow-3.4.0-stability.json`
 - 3.3.0 stability manifest: `spec/mellow-3.3.0-stability.json`
 - 3.2.0 stability manifest: `spec/mellow-3.2.0-stability.json`
 - 3.1.0 stability manifest: `spec/mellow-3.1.0-stability.json`

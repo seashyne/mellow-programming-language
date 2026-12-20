@@ -1,0 +1,37 @@
+# MellowLang canonical quickstart (passes `mellow check --strict`)
+struct Vec2:
+    x: float
+    y: float
+
+    fn add(self, other: Vec2) -> Vec2:
+        return Vec2(self.x + other.x, self.y + other.y)
+
+    fn len_sq(self) -> float:
+        return self.x * self.x + self.y * self.y
+
+enum Mode:
+    Fast
+    Safe
+
+fn mode_code(mode: int) -> int:
+    match mode:
+        case Mode.Fast:
+            return 1
+        case Mode.Safe:
+            return 2
+        case _:
+            return 0
+
+fn sum_even_squares(limit: int) -> int:
+    let total: int = 0
+    for i in 0..=limit:
+        if (i & 1) == 0:
+            total += i * i
+    return total
+
+const SCALE: float = 2.0
+let a: Vec2 = Vec2(3.0, 4.0)
+let b: Vec2 = Vec2(1.0, 2.0)
+let energy: float = a.add(b).len_sq() * SCALE
+let label: int = 1 if energy >= 100.0 else 0
+print(energy, label, sum_even_squares(10), mode_code(Mode.Fast))

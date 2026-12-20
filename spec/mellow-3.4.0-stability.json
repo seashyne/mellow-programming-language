@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "language": "Mellow Programming Language",
+  "version": "3.4.0",
+  "profile": "core",
+  "status": "released",
+  "goal": "Single-level Canonical Syntax specification enforced by `mellow check --strict`: let/const/fn, ':' + 4-space indentation, '#' comments, none, !=, 0..n/0..=n, raise, print(), list.push() — while keeping legacy aliases runnable via `mellow run`",
+  "baseline": {
+    "version": "3.0",
+    "manifest": "spec/mellow-3.0-stability.json",
+    "normative_document": "docs/LANGUAGE_SPEC_3_0.md"
+  },
+  "entrypoint": "SPEC.md",
+  "stable_core": "docs/STABLE_CORE.md",
+  "experimental_index": "docs/experimental/README.md",
+  "previous_patch": "spec/mellow-3.3.0-stability.json",
+  "v3_track": "spec/mellow-3.0-stability.json",
+  "canonical_syntax": {
+    "variables": "let (mutable), const (compile-time immutable)",
+    "functions": "fn name(a: int) -> int:, fn(x): expr, export fn",
+    "types": "struct Name:, enum Name:",
+    "blocks": "':' + 4-space indentation everywhere (no then/do/end)",
+    "control_flow": "if / elif / else / match / case / while / for i in 0..n / 0..=n / break / continue",
+    "errors": "try / catch / finally / raise",
+    "values": "none, true, false, !=",
+    "operators": "and, or, not, in, not in, &, |, ^, ~, <<, >>, a if cond else b",
+    "comments": "# only",
+    "io_and_lists": "print(...), list.push(xs, val)",
+    "enforcer": "mellow check --strict <file>"
+  },
+  "legacy_compatibility_aliases": [
+    "local", "var", "keep",
+    "def", "export def", "function", "skill", "lambda",
+    "check", "also", "elseif",
+    "show", "put ... into", "throw",
+    "nil", "null", "~=",
+    "--", "//",
+    "then", "do", "end", "repeat", "until", "loop", "for i = a, b"
+  ],
+  "required_gates": [
+    "tests/native",
+    "native-safety",
+    "native-fuzzer",
+    "native-arm64-ci"
+  ]
+}

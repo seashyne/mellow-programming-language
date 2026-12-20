@@ -35,7 +35,8 @@ area that matches the task and stay inside it.
     chaining (`mellowc_chain.inc`), destructuring (`mellowc_destructure.inc`),
     comprehensions (`mellowc_comp.inc`), lambdas (`mellowc_lambda.inc`),
     loops/ranges (`mellowc_loops.inc`), assignments (`mellowc_assign.inc`),
-    and static type/const checks (`mellowc_typecheck.inc`).
+    static type/const checks (`mellowc_typecheck.inc`), and canonical v3.4.0
+    strict validation (`mellowc_canonical.inc`).
   - `src/mellow_update.c` + `src/mellow_update_{cli,net,install,sha}.inc`
     implement the built-in self-updater (`mellow update`).
   - `src/mellowrt_core*.c` and `src/mellowrt_core_part*.inc` hold the bytecode

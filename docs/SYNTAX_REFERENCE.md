@@ -1,28 +1,30 @@
-# คู่มือ Syntax Mellow Programming Language v3.3.0
+# คู่มือ Syntax Mellow Programming Language v3.4.0
 
-เอกสารนี้เป็นคู่มือรวม syntax ทั้ง Canonical v3.3.0 (Lua + Python hybrid),
+เอกสารนี้เป็นคู่มือรวม syntax ทั้ง Canonical v3.4.0 (หนึ่งมาตรฐานเดียวทั้งภาษา),
 Core, Extended และ Compatibility ที่ compiler รองรับ สำหรับข้อกำหนดแบบบังคับและ
 syntax ที่ล็อกแล้วของ v3 ให้ยึด [`LANGUAGE_SPEC_3_0.md`](LANGUAGE_SPEC_3_0.md)
-และ [`../spec/mellow-3.3.0-stability.json`](../spec/mellow-3.3.0-stability.json)
+และ [`../spec/mellow-3.4.0-stability.json`](../spec/mellow-3.4.0-stability.json)
 
-## 0. Canonical Syntax มาตรฐานใหม่ (v3.3.0 — Lua + Python Hybrid)
+## 0. Canonical Syntax มาตรฐานเดียว (v3.4.0 — บังคับตรวจได้ด้วย `mellow check --strict`)
 
-MellowLang 3.3.0 ใช้ **`let` / `const` + `fn`** เป็นมาตรฐานหลัก (`local`, `var`, `keep` และ `def`, `function`, `skill` ทำงานเหมือนกันทุกประการในฐานะ alias เพื่อความเข้ากันได้ย้อนหลัง) และรองรับทั้ง **Python indentation (`:`)** กับ **Lua explicit blocks (`then` / `do` / `elseif` / `else` / `end`)**:
+ทุกคำสั่งใน MellowLang v3.4.0 ถูกจัดให้อยู่ใน **ระดับเดียวกันทั้งภาษา** รอบแกน `let` / `const` / `fn` + `:` (4-space indent) + `#`:
 
-| หัวข้อ | มาตรฐานแนะนำ (v3.3.0) | Alias / รูปแบบที่รองรับเพิ่ม |
+| หมวด | Canonical v3.4.0 (หนึ่งแบบเท่านั้น) | Legacy Alias (รันได้ด้วย `mellow run`, ถูก `--strict` เตือน/ปฏิเสธ) |
 | --- | --- | --- |
-| ตัวแปรเปลี่ยนค่าได้ | `let x = 10` หรือ `let x: int = 10` | `local`, `var`, `keep` (alias เหมือนกัน 100%) |
-| ค่าคงที่ (บังคับตอน compile) | `const PI: float = 3.14` | ห้าม reassign / mutate / `+=` / `arr[i] =` / `p.x =` |
-| ฟังก์ชัน | `fn add(a: int, b: int) -> int` | `def`, `function`, `skill`, `export fn`, `export def` |
-| บล็อก | `then`/`do`/`end` **หรือ** `:` + indent 4 spaces | single-line `if cond then a = 1 else a = 2 end` |
-| Comment | `--` (Lua) หรือ `#` (Python) | `//` |
-| ค่าว่าง / ไม่เท่ากับ | `none`, `!=` | `nil`, `null`, `~=` |
-| Loop & Range | `for i in 0..n`, `for i in 0..=n` | `range(...)`, `for i = 1, 10, 2 do ... end`, `repeat ... until` |
-| Bitwise & Ternary | `&`, `\|`, `^`, `~`, `<<`, `>>`, `a if c else b` | `arr[i] += v`, `arr[i] \|= v`, `arr[i] <<= v` |
-| Membership & Chaining | `x in xs`, `x not in xs` | `a.add(b).len_sq()`, `make_vec(1, 2).y`, `r.origin.x` |
-| Self-update | `mellow update [--check\|--version\|--rollback]` | `self-update`, `upgrade` |
+| ตัวแปร / ค่าคงที่ | `let x = 10`, `const PI: float = 3.14` | `local`, `var`, `keep` |
+| ฟังก์ชัน / Lambda | `fn add(a: int, b: int) -> int:`, `fn(x): x * 2`, `export fn` | `def`, `export def`, `function`, `skill`, `lambda` |
+| บล็อก | `:` + 4-space indentation ทุกบล็อก | `then`, `do`, `end`, `repeat`, `until` |
+| Comment | `# comment` | `--`, `//` |
+| เงื่อนไข / Match | `if:` / `elif:` / `else:` / `match:` / `case:` | `check`, `also`, `elseif` |
+| Loop / Range | `for i in 0..n:`, `0..=n:`, `for x in xs:`, `while c:` | `for i = a, b`, `loop` |
+| ค่าว่าง / เปรียบเทียบ | `none`, `true`, `false`, `==`, `!=` | `nil`, `null`, `~=` |
+| Error | `try:` / `catch e:` / `finally:` / `raise` | `throw` |
+| I/O & Lists | `print(...)`, `list.push(xs, val)` | `show`, `put ... into` |
+| Operators | `and`, `or`, `not`, `in`, `not in`, `&`, `\|`, `^`, `~`, `<<`, `>>`, `a if c else b` | — |
 
-> **ข้อควรทราบ:** `let` และ `local` ทำงานเหมือนกัน 100% — แนะนำให้ใช้ `let` / `const` เป็นหลักเพราะสั้น อ่านง่าย และเป็นมาตรฐานในเอกสาร/ตัวอย่างทั้งหมดของ v3.3.0
+```bash
+mellow check --strict examples/quickstart.mellow
+```
 
 ---
 

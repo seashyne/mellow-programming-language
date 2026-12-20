@@ -143,13 +143,13 @@ static void free_run_result(MRunResult *result)
 /* ── entry point ─────────────────────────────────────────────────────────── */
 static void usage(const char *argv0){
     printf(
-        "Mellow Programming Language 3.3.0 (Full Native C)\n"
+        "Mellow Programming Language 3.4.0 (Full Native C)\n"
         "\n"
         "Common:\n"
         "  %s run <file>             Run a .mellow script\n"
         "  %s build <file>           Compile to standalone native executable\n"
         "  %s export <file>          Export to C ABI shared library (.dll)\n"
-        "  %s check <file>           Compile/syntax check a .mellow script\n"
+        "  %s check [--strict] <f>   Syntax check (--strict enforces canonical v3.4.0)\n"
         "  %s doctor                 Show native runtime status\n"
         "  %s status                 Show native runtime status\n"
         "  %s update                 Check and self-update mellow from GitHub Releases\n"
@@ -171,7 +171,7 @@ static void usage(const char *argv0){
 
 static void native_doctor(const char *argv0){
     MRuntimePlatform platform=mellow_runtime_platform();
-    printf("MellowLang 3.3.0 (Full Native C)\n\n");
+    printf("MellowLang 3.4.0 (Full Native C)\n\n");
     printf("Environment\n");
     printf("  Executable    : %s\n",argv0);
     printf("  Runtime       : mellow-c standalone\n");

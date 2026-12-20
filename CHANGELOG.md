@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.4.0 - 2026-12-20
+
+### Added
+- **Single-Level Canonical Syntax (`mellow check --strict`)**:
+  - Locked one uniform canonical style around `let`: `let` / `const`, `fn` / `fn(x):` / `export fn`, `struct`, `enum`, `if` / `elif` / `else`, `match` / `case`, `while`, `for i in 0..n:` / `0..=n:`, `break`, `continue`, `try` / `catch` / `finally` / `raise`, `none`, `true`, `false`, `!=`, `#` comments, `:` + 4-space indentation, `print(...)`, and `list.push(xs, val)`.
+  - Added `native/standalone/src/mellowc_canonical.inc` (139 lines) and `mellow check --strict <file>`, rejecting legacy aliases (`local`, `var`, `keep`, `def`, `export def`, `function`, `skill`, `lambda`, `check`, `also`, `elseif`, `show`, `put ... into`, `throw`, `nil`, `null`, `~=`, `--`, `//`, `then`, `do`, `end`, `repeat`/`until`, `loop`, Lua numeric `for`) with exact line numbers and canonical replacement hints.
+  - Legacy aliases continue to execute unchanged under `mellow run` for backward compatibility.
+- Added canonical showcase `examples/quickstart.mellow` and regression suite `tests/native/test_canonical_syntax.py` (22 tests covering strict pass, string safety, and 20 legacy alias checks + run compatibility).
+- Added `spec/mellow-3.4.0-stability.json` and aligned `SPEC.md`, `README.md`, `docs/SYNTAX_REFERENCE.md`, `docs/STABLE_CORE.md`, `docs/CORE_DOCS.md`, `docs/PROJECT_STRUCTURE.md`, and `docs/INSTALL.md`.
+
 ## 3.3.0 - 2026-12-20
 
 ### Added
