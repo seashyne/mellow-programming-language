@@ -204,6 +204,8 @@ end
 
 ## 8. สรุปตาราง Canonical v3.5.0 เทียบกับ Alias เก่า
 
+*(ดูรายการ alias ครบทุกหมวดรวม Type, Module, Built-in และ Method ได้ที่ [`ALIASES.md`](ALIASES.md))*
+
 `mellow run` ยังรันไฟล์เก่าที่ใช้ alias เหล่านี้ได้ 100% เพื่อไม่ให้โค้ดเดิมพัง — แต่ `mellow check --strict` จะแจ้งบรรทัดและวิธีแก้ให้ตรงมาตรฐานเดียว:
 
 | หมวด | Canonical v3.5.0 (แนะนำใช้ชุดนี้ชุดเดียว) | Legacy Alias (รองรับใน `mellow run` เท่านั้น) |

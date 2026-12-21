@@ -25,6 +25,7 @@ Documents in this index define or support the **stable core** release line.
 
 - [USER_GUIDE.md](USER_GUIDE.md)
 - [`CANONICAL_SYNTAX.md`](CANONICAL_SYNTAX.md) (permanent v3.5.0 Clean `end` standard)
+- [`ALIASES.md`](ALIASES.md) (complete alias & migration reference)
 - [`SYNTAX_REFERENCE.md`](SYNTAX_REFERENCE.md)
 - [`STABLE_CORE.md`](STABLE_CORE.md)
 - [`STABLE_CHECKLIST.md`](STABLE_CHECKLIST.md)
