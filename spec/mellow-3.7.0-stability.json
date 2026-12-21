@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "language": "Mellow Programming Language",
+  "version": "3.7.0",
+  "profile": "core",
+  "status": "released",
+  "goal": "Systems Control & Closures Release: top-level const folding and global let access inside fn, lexical closure capture by value, chained function calls make_linear(3)(7)(4), multi-line bracket-aware mellow fmt (split under 300 lines), and int()/float() builtin aliases",
+  "baseline": {
+    "version": "3.0",
+    "manifest": "spec/mellow-3.0-stability.json",
+    "normative_document": "docs/LANGUAGE_SPEC_3_0.md"
+  },
+  "canonical_guide": "docs/CANONICAL_SYNTAX.md",
+  "entrypoint": "SPEC.md",
+  "stable_core": "docs/STABLE_CORE.md",
+  "experimental_index": "docs/experimental/README.md",
+  "previous_patch": "spec/mellow-3.6.0-stability.json",
+  "v3_track": "spec/mellow-3.0-stability.json",
+  "canonical_edition": "v3.5.0 Clean `end` Edition (`let`/`const`/`fn`)",
+  "added_in_3_7_0": [
+    "Top-level const folding & global let read/write inside fn via MOP_LOAD_GLOBAL/MOP_STORE_GLOBAL (native/standalone/src/mellowc_globals.inc)",
+    "Lexical closure capture by value & nested closures via MOP_BUILD_CLOSURE (native/standalone/src/mellowc_lambda.inc + MHEAP_CLOSURE_CAPTURES)",
+    "Chained callable invocation f(a)(b) in postfix chain (native/standalone/src/mellowc_chain.inc)",
+    "Multi-line []/{}/() indentation preservation in mellow fmt + modular split into mellow_fmt_helpers.inc & mellow_fmt.inc",
+    "Fixed dangling frame pointer after ensure_frames realloc in MOP_CALL / MOP_CALL_VAL",
+    "int() and float() builtin aliases mapped to type.to_int / type.to_float"
+  ],
+  "required_gates": [
+    "tests/native",
+    "native-safety",
+    "native-fuzzer",
+    "native-arm64-ci",
+    "native-macos-x64",
+    "native-macos-arm64",
+    "vscode-extension"
+  ]
+}

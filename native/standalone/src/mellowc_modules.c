@@ -9,7 +9,7 @@ static int builtin_id(const char *name, size_t len) {
     static const struct { const char *name; int id; } builtins[] = {
         {"print",1},{"println",1},{"io.print",1},{"io.println",1},
         {"len",2},{"clock_ms",3},{"time.clock_ms",3},{"getenv",4},{"sys.getenv",4},
-        {"str",5},{"type",6},
+        {"str",5},{"type",6},{"int",259},{"float",260},
         {"abs",7},{"math.abs",7},{"floor",8},{"math.floor",8},{"ceil",9},{"math.ceil",9},
         {"sqrt",10},{"math.sqrt",10},{"min",11},{"math.min",11},{"max",12},{"math.max",12},
         {"clamp",50},{"math.clamp",50},{"lerp",51},{"math.lerp",51},

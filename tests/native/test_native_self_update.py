@@ -139,7 +139,7 @@ def test_self_update_check_verify_install_and_rollback(tmp_path: Path) -> None:
 
         # 4. Rollback using backup restores original real binary
         orig_ver = subprocess.run([str(live_dir / "mellow.bak"), "--version"], capture_output=True, text=True, check=True)
-        assert "3.6.0" in orig_ver.stdout
+        assert "3.7.0" in orig_ver.stdout
         # Test --rollback directly from the real mellow binary pointed at a fresh copy
         live_bin2 = live_dir / "mellow2"
         shutil.copy2(MELLOW, live_bin2)
@@ -151,7 +151,7 @@ def test_self_update_check_verify_install_and_rollback(tmp_path: Path) -> None:
         assert "9.9.9 (Updated)" in ver2.stdout
 
         # 5. --check when already up to date
-        routes["/releases/latest"] = b'{"tag_name": "v3.6.0"}'
+        routes["/releases/latest"] = b'{"tag_name": "v3.7.0"}'
         same = subprocess.run(
             [MELLOW, "update", "--check", "--url", base_url],
             capture_output=True,

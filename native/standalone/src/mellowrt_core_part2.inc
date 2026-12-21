@@ -242,6 +242,25 @@ int mvm_run_at(MVM *vm, const MProgram *program, uint32_t start_pc, MRunResult *
             vm->locals[idx] = pop(vm);
             pc++; break;
         }
+        case MOP_LOAD_GLOBAL: {
+            size_t idx = (size_t)insn->a;
+            MValue cv = mval_none();
+            if (idx < vm->locals_len) {
+                MValue *slot = &vm->locals[idx];
+                cv = mvalue_is_scalar(*slot) ? *slot : mvalue_clone(vm, slot);
+            }
+            if (!push(vm, cv)) { set_error(out, "load_global_failed"); return 0; }
+            pc++; break;
+        }
+        case MOP_STORE_GLOBAL: {
+            size_t idx = (size_t)insn->a;
+            if (!ensure_local_window(vm, idx + 1)) { set_error(out, "store_global_alloc_failed"); return 0; }
+            if (vm->frame_len > 0 && vm->frames[0].local_count < (uint32_t)(idx + 1))
+                vm->frames[0].local_count = (uint32_t)(idx + 1);
+            mvalue_release_temp(&vm->locals[idx]);
+            vm->locals[idx] = pop(vm);
+            pc++; break;
+        }
         case MOP_I64_ADD_LOCAL_CONST: {
             MValue *slot=local_ptr(vm,frame,insn->a);
             if (!slot || slot->tag!=MVAL_I64){set_error(out,"i64_add_local_const_requires_i64");return 0;}

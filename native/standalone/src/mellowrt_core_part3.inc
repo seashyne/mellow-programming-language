@@ -220,6 +220,27 @@
             pc++;
             break;
 
+        case MOP_BUILD_CLOSURE: {
+            size_t fn_idx = (size_t)insn->a;
+            size_t cap_count = (size_t)insn->b;
+            if (fn_idx >= program->const_len || program->const_pool[fn_idx].tag != MVAL_FUNC) {
+                set_error(out, "build_closure_invalid_func"); return 0;
+            }
+            if (vm->stack_len < cap_count) { set_error(out, "build_closure_stack_underflow"); return 0; }
+            MValue cl = program->const_pool[fn_idx];
+            cl.as.func.captures = NULL;
+            cl.as.func.capture_count = 0;
+            if (cap_count > 0) {
+                cl.as.func.captures = (MValue *)heap_alloc(vm, cap_count, sizeof(MValue), MHEAP_CLOSURE_CAPTURES);
+                if (!cl.as.func.captures) { set_error(out, "build_closure_alloc_failed"); return 0; }
+                cl.as.func.capture_count = (uint16_t)cap_count;
+                for (size_t i = cap_count; i > 0; --i)
+                    cl.as.func.captures[i - 1] = pop(vm);
+            }
+            if (!push(vm, cl)) { mvalue_free(&cl); set_error(out, "build_closure_push_failed"); return 0; }
+            pc++; break;
+        }
+
         /* functions */
         case MOP_CALL: {
             /* standalone lowering emits: PUSH arg0..argN-1, PUSH func_ref, CALL N
@@ -228,21 +249,33 @@
             MValue callee = vm->stack[vm->stack_len - 1];  /* func_ref at top */
             if (callee.tag != MVAL_FUNC) { set_error(out,"call_non_function"); return 0; }
             if (!ensure_frames(vm, vm->frame_len+1)) { set_error(out,"call_frame_alloc_failed"); return 0; }
+            frame = vm->frame_len ? &vm->frames[vm->frame_len - 1] : NULL;
             size_t argc = (size_t)insn->a;
+            size_t capc = (size_t)callee.as.func.capture_count;
+            size_t cap_base = (size_t)callee.as.func.arity;
+            size_t min_locals = argc > (cap_base + capc) ? argc : (cap_base + capc);
             size_t args_base = vm->stack_len - 1 - argc;   /* args start below func_ref */
-            size_t local_count = callee.as.func.local_count > argc ? callee.as.func.local_count : argc;
+            size_t local_count = callee.as.func.local_count > min_locals ? callee.as.func.local_count : min_locals;
             size_t lb = frame ? (size_t)frame->local_base + (size_t)frame->local_count : vm->locals_len;
             if (!ensure_local_window(vm, lb + local_count)) { set_error(out,"call_local_alloc_failed"); return 0; }
             for (size_t i = 0; i < argc; ++i) vm->locals[lb+i] = vm->stack[args_base+i];
             for (size_t i = argc; i < local_count; ++i) vm->locals[lb+i] = mval_none();
+            if (capc > 0 && callee.as.func.captures) {
+                for (size_t i = 0; i < capc; ++i)
+                    vm->locals[lb + cap_base + i] = mvalue_clone(vm, &callee.as.func.captures[i]);
+            }
             vm->locals_len = lb + local_count;
             vm->stack_len = args_base;   /* pop args + func_ref */
+            MFunctionRef fn_ref = callee.as.func;
+            fn_ref.captures = NULL;
+            fn_ref.capture_count = 0;
+            mvalue_release_temp(&callee);
             vm->frames[vm->frame_len++] = (MFrame){
                 .frame_id=(uint32_t)vm->frame_len, .return_pc=pc+1,
                 .base=(uint32_t)vm->stack_len, .local_base=(uint32_t)lb,
-                .local_count=(uint32_t)local_count, .function=callee.as.func
+                .local_count=(uint32_t)local_count, .function=fn_ref
             };
-            pc = callee.as.func.address; break;
+            pc = fn_ref.address; break;
         }
 
         /* v2.3.4: CALL_VAL — first-class function value on stack */
@@ -252,16 +285,28 @@
             MValue callee=vm->stack[vm->stack_len-1-argc];
             if (callee.tag!=MVAL_FUNC){set_error(out,"call_val_non_function");return 0;}
             if (!ensure_frames(vm,vm->frame_len+1)){set_error(out,"call_val_frame_alloc_failed");return 0;}
+            frame = vm->frame_len ? &vm->frames[vm->frame_len - 1] : NULL;
+            size_t capc = (size_t)callee.as.func.capture_count;
+            size_t cap_base = (size_t)callee.as.func.arity;
+            size_t min_locals = argc > (cap_base + capc) ? argc : (cap_base + capc);
             size_t args_base=vm->stack_len-argc;
-            size_t local_count=callee.as.func.local_count>argc?callee.as.func.local_count:argc;
+            size_t local_count=callee.as.func.local_count>min_locals?callee.as.func.local_count:min_locals;
             size_t lb=frame?(size_t)frame->local_base+(size_t)frame->local_count:vm->locals_len;
             if (!ensure_local_window(vm,lb+local_count)){set_error(out,"call_val_local_alloc_failed");return 0;}
             for(size_t i=0;i<argc;++i) vm->locals[lb+i]=vm->stack[args_base+i];
             for(size_t i=argc;i<local_count;++i) vm->locals[lb+i]=mval_none();
+            if (capc > 0 && callee.as.func.captures) {
+                for (size_t i = 0; i < capc; ++i)
+                    vm->locals[lb + cap_base + i] = mvalue_clone(vm, &callee.as.func.captures[i]);
+            }
             vm->locals_len=lb+local_count;
             vm->stack_len=args_base-1;
-            vm->frames[vm->frame_len++]=(MFrame){.frame_id=(uint32_t)vm->frame_len,.return_pc=pc+1,.base=(uint32_t)vm->stack_len,.local_base=(uint32_t)lb,.local_count=(uint32_t)local_count,.function=callee.as.func};
-            pc=callee.as.func.address; break;
+            MFunctionRef fn_ref = callee.as.func;
+            fn_ref.captures = NULL;
+            fn_ref.capture_count = 0;
+            mvalue_release_temp(&callee);
+            vm->frames[vm->frame_len++]=(MFrame){.frame_id=(uint32_t)vm->frame_len,.return_pc=pc+1,.base=(uint32_t)vm->stack_len,.local_base=(uint32_t)lb,.local_count=(uint32_t)local_count,.function=fn_ref};
+            pc=fn_ref.address; break;
         }
 
         case MOP_RETURN: {

@@ -10,6 +10,7 @@
 #include "mellowc_part1.inc"
 #include "mellowc_lua_blocks.inc"
 #include "mellowc_structs.inc"
+#include "mellowc_globals.inc"
 #include "mellowc_typecheck.inc"
 #include "mellowc_assign.inc"
 #include "mellowc_destructure.inc"

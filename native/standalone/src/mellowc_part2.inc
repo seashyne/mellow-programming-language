@@ -395,6 +395,9 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
         if(!strip_var_type_hint(c,name,&hint_sid,hint_type))return 0;
         {
             int existing = scope_find(c->scope, name, strlen(name));
+            if (c->scope == &c->globals && find_top_const(c, name, strlen(name), NULL, NULL) >= 0 && !decl_is_const) {
+                set_error(c,"cannot reassign const variable");return 0;
+            }
             if (existing >= 0 && c->scope->is_const[existing] && !decl_is_const) {
                 set_error(c,"cannot reassign const variable");return 0;
             }
@@ -403,6 +406,24 @@ static int compile_statement(Compiler *c, int *position, int end, int indent) {
             }
             if (decl_is_const && existing >= 0) {
                 set_error(c,"cannot redeclare existing variable as const");return 0;
+            }
+            if (!decl_is_var && existing < 0 && c->scope != &c->globals) {
+                int gslot = scope_find(&c->globals, name, strlen(name));
+                if (gslot >= 0) {
+                    if (c->globals.is_const[gslot] || find_top_const(c, name, strlen(name), NULL, NULL) >= 0) {
+                        set_error(c,"cannot reassign const variable");return 0;
+                    }
+                    expr = trim(text + assign + 1);
+                    if (op_str[0]) {
+                        snprintf(desugared, sizeof(desugared), "%s %s (%s)", name, op_str, expr);
+                        expr = desugared;
+                    }
+                    if (!compile_expr(c, expr)) return 0;
+                    c->uses_globals = 1;
+                    if (emit(c, MOP_STORE_GLOBAL, gslot, 0, 0) < 0) return 0;
+                    (*position)++;
+                    return 1;
+                }
             }
         }
         expr=trim(text+assign+1);

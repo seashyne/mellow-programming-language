@@ -66,6 +66,22 @@ static int chain_emit_method_call(Expr *e, int sid, int cur_type, const char *mn
 static int parse_postfix_chain(Expr *e, int cur_sid, int cur_type) {
     Compiler *c = e->compiler;
     for (;;) {
+        if (e->lexer.token.kind == TK_LP) {
+            int argc = 0;
+            lex_next(&e->lexer);
+            while (e->lexer.token.kind != TK_RP && e->lexer.token.kind != TK_EOF) {
+                if (!parse_expression(e, 0)) return 0;
+                argc++;
+                if (e->lexer.token.kind != TK_COMMA) break;
+                lex_next(&e->lexer);
+                if (e->lexer.token.kind == TK_RP) break;
+            }
+            if (!expect(e, TK_RP, "expected ')' after arguments")) return 0;
+            if (emit(c, MOP_CALL_VAL, argc, 0, 0) < 0) return 0;
+            cur_sid = -1;
+            cur_type = MTYPE_UNKNOWN;
+            continue;
+        }
         if (e->lexer.token.kind == TK_LB) {
             int have_start = 0, have_stop = 0;
             lex_next(&e->lexer);

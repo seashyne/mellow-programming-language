@@ -35,10 +35,13 @@ area that matches the task and stay inside it.
     chaining (`mellowc_chain.inc`), destructuring (`mellowc_destructure.inc`),
     comprehensions (`mellowc_comp.inc`), lambdas (`mellowc_lambda.inc`),
     loops/ranges (`mellowc_loops.inc`), assignments (`mellowc_assign.inc`),
-    static type/const checks (`mellowc_typecheck.inc`), canonical v3.5.0
-    strict validation (`mellowc_canonical.inc`), auto-formatter
-    (`mellow_fmt.inc`), Rust-style caret diagnostics (`mellowc_diag.inc`), and
-    ergonomic `list`/`str` method syntax (`mellowc_methods.inc`).
+    static type/const checks (`mellowc_typecheck.inc`), top-level globals &
+    constant folding (`mellowc_globals.inc`), lexical closures
+    (`mellowc_lambda.inc`), canonical v3.5.0 strict validation
+    (`mellowc_canonical.inc`), auto-formatter (`mellow_fmt.inc`,
+    `mellow_fmt_helpers.inc`), Rust-style caret diagnostics
+    (`mellowc_diag.inc`), and ergonomic `list`/`str` method syntax
+    (`mellowc_methods.inc`).
   - `src/mellow_update.c` + `src/mellow_update_{cli,net,install,sha}.inc`
     implement the built-in self-updater (`mellow update`).
   - `src/mellowrt_core*.c` and `src/mellowrt_core_part*.inc` hold the bytecode

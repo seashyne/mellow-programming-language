@@ -324,6 +324,7 @@ static int parse_primary(Expr *e) {
                 }
             }
             int call_val_slot = -1;
+            int call_val_is_global = 0;
             if (!id && sid < 0 && !fn && method_obj_slot < 0) {
                 Function *pkg_fn = resolve_package_function(c, token.start, token.len);
                 if (pkg_fn) {
@@ -333,12 +334,17 @@ static int parse_primary(Expr *e) {
                     if (!try_compile_builtin_method_call(e, &token, &bm_handled, &bm_ret)) return 0;
                     if (bm_handled) return parse_postfix_chain(e, -1, bm_ret);
                     int vslot = scope_find(c->scope, token.start, token.len);
-                    if (vslot < 0 && c->scope != &c->globals) vslot = scope_find(&c->globals, token.start, token.len);
-                    if (vslot >= 0) call_val_slot = vslot;
+                    if (vslot >= 0) {
+                        call_val_slot = vslot;
+                    } else if (c->scope != &c->globals) {
+                        vslot = scope_find(&c->globals, token.start, token.len);
+                        if (vslot >= 0) { call_val_slot = vslot; call_val_is_global = 1; }
+                    }
                 }
             }
             if (call_val_slot >= 0) {
-                if (emit(c, MOP_LOAD_LOCAL, call_val_slot, 0, 0) < 0) return 0;
+                if (call_val_is_global) c->uses_globals = 1;
+                if (emit(c, call_val_is_global ? MOP_LOAD_GLOBAL : MOP_LOAD_LOCAL, call_val_slot, 0, 0) < 0) return 0;
             }
             if (method_obj_slot >= 0) {
                 if (emit(c, MOP_LOAD_LOCAL, method_obj_slot, 0, 0) < 0) return 0;
@@ -405,13 +411,34 @@ static int parse_primary(Expr *e) {
             }
         }
         slot = scope_find(c->scope, token.start, token.len);
-        if (slot < 0 && c->scope != &c->globals) slot = scope_find(&c->globals, token.start, token.len);
-        if (slot < 0 && c->scope != &c->globals) slot = scope_slot(&c->globals, token.start, token.len, 1);
+        if (slot < 0) {
+            int tc_slot = -1;
+            if (find_top_const(c, token.start, token.len, NULL, &tc_slot) >= 0 && tc_slot >= 0) {
+                if (emit(c, MOP_PUSH_CONST, tc_slot, 0, 0) < 0) return 0;
+                return parse_postfix_chain(e, -1, MTYPE_UNKNOWN);
+            }
+        }
+        if (slot < 0 && c->scope != &c->globals) {
+            int gslot = scope_find(&c->globals, token.start, token.len);
+            if (gslot >= 0) {
+                c->uses_globals = 1;
+                if (emit(c, MOP_LOAD_GLOBAL, gslot, 0, 0) < 0) return 0;
+                return parse_postfix_chain(e, c->globals.struct_id[gslot], MTYPE_UNKNOWN);
+            }
+            Function *fn = find_function(c, token.start, token.len);
+            if (fn) return emit(c, MOP_PUSH_CONST, fn->const_slot, 0, 0) >= 0;
+            gslot = scope_slot(&c->globals, token.start, token.len, 1);
+            if (gslot >= 0) {
+                c->uses_globals = 1;
+                if (emit(c, MOP_LOAD_GLOBAL, gslot, 0, 0) < 0) return 0;
+                return parse_postfix_chain(e, -1, MTYPE_UNKNOWN);
+            }
+        }
         if (slot < 0) {
             Function *fn = find_function(c, token.start, token.len);
             if (fn) return emit(c, MOP_PUSH_CONST, fn->const_slot, 0, 0) >= 0;
         }
-        if (slot < 0) { set_error(c, "unknown variable"); return 0; }
+        if (slot < 0) { set_error_expr(e, "unknown variable"); return 0; }
         if (emit(c, MOP_LOAD_LOCAL, slot, 0, 0) < 0) return 0;
         return parse_postfix_chain(e, c->scope->struct_id[slot], method_type_from_scope(c, slot));
     }

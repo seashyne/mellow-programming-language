@@ -68,6 +68,12 @@ typedef struct {
 } EnumDef;
 
 typedef struct {
+    char name[128];
+    MValue value;
+    int const_slot;
+} TopConst;
+
+typedef struct {
     char alias[64];
     char module[32];
 } ModuleAlias;
@@ -102,6 +108,9 @@ typedef struct {
     int struct_count;
     EnumDef enums[32];
     int enum_count;
+    TopConst top_consts[64];
+    int top_const_count;
+    int uses_globals;
     ModuleAlias module_aliases[32];
     int module_alias_count;
     int loop_depth;
@@ -147,6 +156,7 @@ Function *find_function(Compiler *c, const char *name, size_t len);
 int find_struct(Compiler *c, const char *name, size_t len);
 int struct_field_index(const StructDef *sd, const char *field, size_t len);
 int find_enum_value(Compiler *c, const char *full, size_t len, int64_t *out);
+int find_top_const(Compiler *c, const char *name, size_t len, MValue *out, int *out_slot);
 int infer_expr_struct_id(Compiler *c, const char *expr);
 
 int resolve_builtin_id(Compiler *c, const char *name, size_t len);

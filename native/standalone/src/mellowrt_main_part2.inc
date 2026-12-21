@@ -99,7 +99,7 @@ int main(int argc, char **argv){
         return 0;
     }
     if(!strcmp(argv[1],"--version")||!strcmp(argv[1],"-V")||!strcmp(argv[1],"version")){
-        puts("Mellow Programming Language 3.6.0 (Full Native C)");
+        puts("Mellow Programming Language 3.7.0 (Full Native C)");
         return 0;
     }
     if(!strcmp(argv[1],"build")){

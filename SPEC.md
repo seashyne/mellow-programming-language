@@ -75,12 +75,12 @@ The suite drives the compiled binary, so build it first
 (`scripts/build-native.sh --out bin/mellow`). `tests/e2e` is extended coverage,
 not part of the gate.
 
-## Current Release 3.6.0
+## Current Release 3.7.0
 
-- Release manifest: `spec/mellow-3.6.0-stability.json`
-- Previous stability manifest: `spec/mellow-3.5.0-stability.json`
-- Canonical Syntax Guide: `docs/CANONICAL_SYNTAX.md` (Clean `end` Edition v3.5.0)
-- DX Tooling (v3.6.0): `mellow fmt [--write|-w|--check]`, Rust-style caret syntax diagnostics (`mellowc_diag.inc`), and ergonomic `list`/`str` method syntax (`xs.push(x)`, `xs.len()`, `s.trim().upper()`).
+- Release manifest: `spec/mellow-3.7.0-stability.json`
+- Previous stability manifest: `spec/mellow-3.6.0-stability.json`
+- Canonical Syntax Guide: `docs/CANONICAL_SYNTAX.md` (Clean `end` Edition: `let`, `const`, `fn`)
+- Systems & DX (v3.6.0–v3.7.0): top-level `const` folding and global `let` access inside `fn`, lexical closure capture (`MOP_BUILD_CLOSURE`), chained calls `f(a)(b)`, multi-line bracket-aware `mellow fmt`, caret diagnostics, `list`/`str` method syntax, and `int()`/`float()` aliases.
 - Core docs index: `docs/CORE_DOCS.md`
 - Experimental docs index: `docs/experimental/README.md`
 

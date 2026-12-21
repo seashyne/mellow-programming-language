@@ -193,7 +193,7 @@ int mellow_compile_source(const char *source,const char *source_name,MNativeProg
     if(error&&error_cap)error[0]='\0';
     expanded_source = expand_package_imports(source, source_name ? source_name : "<memory>");
     if(!expanded_source){set_error(&c,"package import expansion failed");goto fail;}
-    if(!split_lines(&c,expanded_source)||!normalize_lua_blocks(&c)||!scan_structs_and_enums(&c)||!scan_functions(&c))goto fail;
+    if(!split_lines(&c,expanded_source)||!normalize_lua_blocks(&c)||!scan_structs_and_enums(&c)||!scan_top_level_globals_and_consts(&c)||!scan_functions(&c))goto fail;
     jump_main=emit(&c,MOP_JUMP,0,0,0);
     for(i=0;i<c.func_count;++i){
         Scope local;Function *fn=&c.funcs[i];memset(&local,0,sizeof(local));
@@ -218,6 +218,11 @@ int mellow_compile_source(const char *source,const char *source_name,MNativeProg
         c.consts[fn->const_slot]=mval_func((uint32_t)fn->address,(uint16_t)fn->arity,(uint16_t)fn->local_count,0);
     }
     c.scope=&c.globals;c.current_func=NULL;c.code[jump_main].a=(int32_t)c.code_len;pos=0;
+    if (c.uses_globals && c.globals.len > 0) {
+        int none_ci = add_const(&c, mval_none());
+        if (none_ci < 0 || emit(&c, MOP_PUSH_CONST, none_ci, 0, 0) < 0 ||
+            emit(&c, MOP_STORE_LOCAL, c.globals.len - 1, 0, 0) < 0) goto fail;
+    }
     if(!compile_block(&c,&pos,c.line_count,0))goto fail;
     emit(&c,MOP_HALT,0,0,0);
     out->code=c.code;out->code_len=c.code_len;out->consts=c.consts;out->const_len=c.const_len;

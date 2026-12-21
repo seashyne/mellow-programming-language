@@ -47,6 +47,8 @@ typedef struct {
     uint16_t arity;
     uint16_t local_count;
     uint16_t flags;
+    uint16_t capture_count;
+    MValue *captures;
 } MFunctionRef;
 
 struct MValue {
@@ -114,7 +116,11 @@ typedef enum {
     MOP_BIT_XOR = 43,
     MOP_BIT_NOT = 44,
     MOP_SHL = 45,
-    MOP_SHR = 46
+    MOP_SHR = 46,
+    /* v3.7 globals and lexical closures */
+    MOP_LOAD_GLOBAL = 47,
+    MOP_STORE_GLOBAL = 48,
+    MOP_BUILD_CLOSURE = 49
 } MOpcode;
 
 typedef enum {

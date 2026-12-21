@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.7.0 - 2026-12-21
+
+### Added
+- **Top-Level `const` Folding & Global `let` Access (`native/standalone/src/mellowc_globals.inc`)**:
+  - Pre-scans and evaluates top-level `const` expressions (`1 << 0`, bitwise/arithmetic masks, enums, literals) so functions read them at zero runtime cost in both VM and Cranelift.
+  - Added `MOP_LOAD_GLOBAL` (`47`) and `MOP_STORE_GLOBAL` (`48`) so functions can read and update top-level `let` variables cleanly with global slot reservation.
+- **Lexical Closure Capture & Chained Calls (`native/standalone/src/mellowc_lambda.inc`, `mellowc_chain.inc`)**:
+  - Added `MOP_BUILD_CLOSURE` (`49`) with GC-tracked `MHEAP_CLOSURE_CAPTURES` so closures capture free variables by value (`make_adder(5)(10) == 15`, nested `make_linear(3)(7)(4) == 19`).
+  - Added postfix chained call `(...)` handling in `mellowc_chain.inc`.
+- **Formatter & Builtins**:
+  - Split `mellow_fmt.inc` into `mellow_fmt_helpers.inc` + `mellow_fmt.inc` (both under 300 lines) and added bracket-depth tracking for multi-line `[...]`, `{...}`, and `(...)` literals.
+  - Added `int(...)` and `float(...)` builtin aliases mapping to `type.to_int` / `type.to_float`.
+- **Tests**:
+  - Added `tests/native/test_v37_systems.py`.
+
+### Fixed
+- Re-fetched `frame` pointer after `ensure_frames` reallocation in `MOP_CALL` / `MOP_CALL_VAL` to eliminate a heap-use-after-free on deep call stacks (caught by ASan).
+
 ## 3.6.0 - 2026-12-20
 
 ### Added

@@ -51,6 +51,13 @@ static void heap_mark_value(MVM *vm, const MValue *value) {
             heap_mark_value(vm, &value->as.map.values[i]);
         }
         break;
+    case MVAL_FUNC:
+        if (value->as.func.captures) {
+            heap_mark_ptr(vm, value->as.func.captures);
+            for (i = 0; i < value->as.func.capture_count; ++i)
+                heap_mark_value(vm, &value->as.func.captures[i]);
+        }
+        break;
     default:
         break;
     }
@@ -156,6 +163,15 @@ void mvalue_free(MValue *v) {
     if (!v) return;
     if (v->tag == MVAL_LIST) mlist_free(&v->as.list);
     else if (v->tag == MVAL_MAP) mmap_free(&v->as.map);
+    else if (v->tag == MVAL_FUNC && v->as.func.captures) {
+        if (!heap_find(v->as.func.captures)) {
+            for (size_t i = 0; i < v->as.func.capture_count; ++i)
+                mvalue_free(&v->as.func.captures[i]);
+            free(v->as.func.captures);
+        }
+        v->as.func.captures = NULL;
+        v->as.func.capture_count = 0;
+    }
     else if ((v->tag == MVAL_STR || v->tag == MVAL_BYTES) && (v->flags & 1u) && v->as.str.ptr && !heap_find(v->as.str.ptr)) free((void *)v->as.str.ptr);
     *v = mval_none();
 }
@@ -250,6 +266,17 @@ MValue mvalue_clone(MVM *vm, const MValue *src) {
         }
         return v;
     }
+    case MVAL_FUNC:
+        if (src->as.func.capture_count > 0 && src->as.func.captures) {
+            MValue v = *src;
+            size_t n = (size_t)src->as.func.capture_count;
+            v.as.func.captures = (MValue *)heap_alloc(vm, n, sizeof(MValue), MHEAP_CLOSURE_CAPTURES);
+            if (!v.as.func.captures) { v.as.func.capture_count = 0; return v; }
+            for (size_t i = 0; i < n; ++i)
+                v.as.func.captures[i] = mvalue_clone(vm, &src->as.func.captures[i]);
+            return v;
+        }
+        return *src;
     default: return *src;
     }
 }
@@ -269,6 +296,7 @@ static int mvalue_is_scalar(MValue v) {
         case MVAL_I64:
         case MVAL_F64:
         case MVAL_FUNC:
+            return v.as.func.capture_count == 0;
         case MVAL_NATIVE:
             return 1;
         default:

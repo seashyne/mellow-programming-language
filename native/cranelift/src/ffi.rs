@@ -140,6 +140,12 @@ pub const MOP_BIT_XOR: u8 = 43;
 pub const MOP_BIT_NOT: u8 = 44;
 pub const MOP_SHL: u8 = 45;
 pub const MOP_SHR: u8 = 46;
+#[allow(dead_code)]
+pub const MOP_LOAD_GLOBAL: u8 = 47;
+#[allow(dead_code)]
+pub const MOP_STORE_GLOBAL: u8 = 48;
+#[allow(dead_code)]
+pub const MOP_BUILD_CLOSURE: u8 = 49;
 
 // Compare ops
 pub const MCMP_EQ: i32 = 0;

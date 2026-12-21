@@ -12,7 +12,8 @@ typedef enum {
     MHEAP_STR = 1,
     MHEAP_LIST_ITEMS = 2,
     MHEAP_MAP_KEYS = 3,
-    MHEAP_MAP_VALUES = 4
+    MHEAP_MAP_VALUES = 4,
+    MHEAP_CLOSURE_CAPTURES = 5
 } MHeapKind;
 
 typedef struct MHeapBlock {
