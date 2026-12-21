@@ -37,6 +37,7 @@
                     size_t cap_base = (size_t)fref.arity;
                     MValue *caps_ptr = fref.captures;
                     size_t min_locals = argc > (cap_base + capc) ? argc : (cap_base + capc);
+                    if (vm->frame_len >= 1024) { set_error(out, "max_recursion_depth_exceeded"); return 0; }
                     if (!ensure_frames(vm, vm->frame_len + 1)) { set_error(out, "call_val_frame_alloc_failed"); return 0; }
                     frame = vm->frame_len ? &vm->frames[vm->frame_len - 1] : NULL;
                     size_t args_base = vm->stack_len - argc;

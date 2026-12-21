@@ -5,6 +5,14 @@
 #include <string.h>
 
 #define MELLOW_FUZZ_MAX_SOURCE (64u * 1024u)
+#define MELLOW_FUZZ_MAX_STEPS  100000u
+
+static int fuzz_step_limit(void *user, const MDebugSnapshot *snap)
+{
+    uint32_t *steps = (uint32_t *)user;
+    (void)snap;
+    return ++(*steps) <= MELLOW_FUZZ_MAX_STEPS;
+}
 
 static int fuzz_syscall(
     void *user,
@@ -46,9 +54,12 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         };
         MRunResult result;
         MVM vm;
+        uint32_t steps = 0;
         memset(&result, 0, sizeof(result));
         mvm_init(&vm);
         vm.syscall.fn = fuzz_syscall;
+        vm.debug.user = &steps;
+        vm.debug.on_before_instruction = fuzz_step_limit;
         (void)mvm_run(&vm, &program, &result);
         mvm_free(&vm);
     }

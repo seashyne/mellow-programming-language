@@ -248,6 +248,7 @@
             if (vm->stack_len < (size_t)insn->a + 1) { set_error(out,"call_stack_underflow"); return 0; }
             MValue callee = vm->stack[vm->stack_len - 1];  /* func_ref at top */
             if (callee.tag != MVAL_FUNC) { set_error(out,"call_non_function"); return 0; }
+            if (vm->frame_len >= 1024) { set_error(out,"max_recursion_depth_exceeded"); return 0; }
             if (!ensure_frames(vm, vm->frame_len+1)) { set_error(out,"call_frame_alloc_failed"); return 0; }
             frame = vm->frame_len ? &vm->frames[vm->frame_len - 1] : NULL;
             size_t argc = (size_t)insn->a;
@@ -284,6 +285,7 @@
             if (vm->stack_len<=argc){set_error(out,"call_val_stack_underflow");return 0;}
             MValue callee=vm->stack[vm->stack_len-1-argc];
             if (callee.tag!=MVAL_FUNC){set_error(out,"call_val_non_function");return 0;}
+            if (vm->frame_len >= 1024) { set_error(out,"max_recursion_depth_exceeded"); return 0; }
             if (!ensure_frames(vm,vm->frame_len+1)){set_error(out,"call_val_frame_alloc_failed");return 0;}
             frame = vm->frame_len ? &vm->frames[vm->frame_len - 1] : NULL;
             size_t capc = (size_t)callee.as.func.capture_count;
