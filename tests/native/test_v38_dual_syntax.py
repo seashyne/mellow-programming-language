@@ -127,3 +127,70 @@ def test_ai_roundtrip_preserves_lambda_body_vars_matching_type_names(tmp_path: P
         res = _run_mellow("run", str(path))
         assert res.returncode == 0, f"{path}: {res.stderr}\n{dec.stdout}"
         assert res.stdout.strip() == "29 1 10 ok!"
+
+
+def test_ai_long_statement_no_truncation_and_kz_boundary(tmp_path: Path) -> None:
+    import json
+
+    items = [f"\"k{i}\":{i}" for i in range(260)]
+    big_map_expr = "{" + ", ".join(items) + "}"
+    assert len(big_map_expr) > 2000
+
+    human = tmp_path / "big.mellow"
+    human.write_text(
+        f"let m = {big_map_expr}\n"
+        "function Key()\n"
+        "    return m[\"k259\"]\n"
+        "end\n"
+        "function Zero()\n"
+        "    return m[\"k0\"]\n"
+        "end\n"
+        "print(Key(), Zero())\n",
+        encoding="utf-8",
+    )
+    enc = _run_mellow("fmt", "--to-ai", str(human))
+    assert enc.returncode == 0, enc.stderr
+    assert "\"k259\":259" in enc.stdout
+
+    ai_file = tmp_path / "big.mai"
+    ai_file.write_text(
+        enc.stdout + "\n?true{L t=1}Key()\n?true{L z=0}Zero()\n",
+        encoding="utf-8",
+    )
+    dec = _run_mellow("fmt", "--to-human", str(ai_file))
+    assert dec.returncode == 0, dec.stderr
+    assert "k259" in dec.stdout
+    run_ai = _run_mellow("run", str(ai_file))
+    assert run_ai.returncode == 0, f"{run_ai.stderr}\n{dec.stdout}"
+    assert run_ai.stdout.strip() == "259 0"
+
+    # Error line number must map back to the real `.mai` line (line 4), not decoded line.
+    bad_ai = tmp_path / "bad_map.mai"
+    bad_ai.write_text(
+        "@mai1\n"
+        "F ok(x:i)->i{?x>0{R x}:{R 0}}\n"
+        "L a=ok(5)\n"
+        "P(1 + (2 * 3)\n",
+        encoding="utf-8",
+    )
+    chk = _run_mellow("check", "--json", str(bad_ai))
+    assert chk.returncode == 1
+    data = json.loads(chk.stdout)
+    assert data["ok"] is False
+    assert data["diagnostics"][0]["line"] == 4, data
+
+    # LSP publishDiagnostics on `.mai` also reports line 4 (0-indexed: 3).
+    uri = bad_ai.as_uri()
+    def _enc(payload: dict) -> bytes:
+        raw = json.dumps(payload).encode("utf-8")
+        return f"Content-Length: {len(raw)}\r\n\r\n".encode("ascii") + raw
+
+    lsp_in = _enc({
+        "jsonrpc": "2.0",
+        "method": "textDocument/didOpen",
+        "params": {"textDocument": {"uri": uri, "languageId": "mellow", "version": 1, "text": bad_ai.read_text(encoding="utf-8")}},
+    }) + _enc({"jsonrpc": "2.0", "method": "exit"})
+    lsp_proc = subprocess.run([str(BIN), "lsp"], input=lsp_in, capture_output=True, check=False)
+    body_start = lsp_proc.stdout.find(b"\r\n\r\n") + 4
+    diag_msg = json.loads(lsp_proc.stdout[body_start:].decode("utf-8"))
+    assert diag_msg["params"]["diagnostics"][0]["range"]["start"]["line"] == 3, diag_msg

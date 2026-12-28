@@ -314,6 +314,8 @@ int mellow_format_source(const char *source, char **out_text, size_t *out_len);
 int mellow_is_ai_source(const char *src, const char *path);
 int mellow_encode_ai_source(const char *human_src, char **out_text, size_t *out_len);
 int mellow_decode_ai_source(const char *ai_src, char **out_text, size_t *out_len);
+int mellow_decode_ai_source_mapped(const char *ai_src, char **out_text, size_t *out_len,
+                                   int **out_line_map, size_t *out_line_count);
 int mellow_fmt_cli(int argc, char **argv);
 int mellow_check_json_file(const char *path, int strict);
 int mellow_lsp_cli(int argc, char **argv);

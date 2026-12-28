@@ -127,6 +127,9 @@ typedef struct {
     int current_col;
     const char *source_name;
     const char *source_text;
+    const char *ai_source_text;
+    const int *ai_line_map;
+    size_t ai_line_count;
     char *error;
     size_t error_cap;
 } Compiler;

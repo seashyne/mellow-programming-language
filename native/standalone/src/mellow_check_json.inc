@@ -89,9 +89,14 @@ static void diag_parse_compile_error(const char *err, MDiagList *list) {
 static int canon_collect_source(const char *source, const char *path, MDiagList *list) {
     if (!source) return -1;
     char *decoded = NULL;
+    int *ai_map = NULL;
+    size_t ai_map_len = 0;
     if (mellow_is_ai_source(source, path)) {
         size_t dlen = 0;
-        if (!mellow_decode_ai_source(source, &decoded, &dlen) || !decoded) return -1;
+        if (!mellow_decode_ai_source_mapped(source, &decoded, &dlen, &ai_map, &ai_map_len) || !decoded) {
+            free(ai_map);
+            return -1;
+        }
         source = decoded;
     }
     int issues = 0, line_num = 1;
@@ -106,7 +111,9 @@ static int canon_collect_source(const char *source, const char *path, MDiagList 
             if (len >= sizeof(line)) len = sizeof(line) - 1;
             memcpy(line, start, len);
             line[len] = '\0';
-            canon_check_line(path ? path : "<memory>", line_num, line, &issues);
+            int rep_line = (ai_map && line_num >= 1 && (size_t)line_num <= ai_map_len)
+                               ? ai_map[line_num - 1] : line_num;
+            canon_check_line(path ? path : "<memory>", rep_line, line, &issues);
             if (*p == '\0') break;
             start = ++p;
             line_num++;
@@ -115,6 +122,7 @@ static int canon_collect_source(const char *source, const char *path, MDiagList 
         p++;
     }
     g_canon_collector = saved;
+    free(ai_map);
     free(decoded);
     return issues;
 }

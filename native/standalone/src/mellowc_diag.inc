@@ -54,13 +54,19 @@ void set_error_at(Compiler *c, int line, int col, const char *message) {
     if (!c || !c->error || !c->error_cap || c->error[0]) return;
     if (line < 1) line = 1;
     if (col < 1) col = 1;
+    const char *snippet_src = c->source_text;
+    if (c->ai_line_map && line >= 1 && (size_t)line <= c->ai_line_count) {
+        line = c->ai_line_map[line - 1];
+        col = 1;
+        if (c->ai_source_text) snippet_src = c->ai_source_text;
+    }
     const char *name = c->source_name ? c->source_name : "<memory>";
     int written = snprintf(c->error, c->error_cap, "%s:%d:%d: syntax error: %s",
                            name, line, col, message);
     if (written < 0 || (size_t)written >= c->error_cap) return;
 
     char line_buf[180];
-    if (!diag_extract_line(c->source_text, line, line_buf, sizeof(line_buf))) return;
+    if (!diag_extract_line(snippet_src, line, line_buf, sizeof(line_buf))) return;
 
     char num_str[16];
     int nw = snprintf(num_str, sizeof(num_str), "%d", line);

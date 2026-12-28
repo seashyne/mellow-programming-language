@@ -189,20 +189,28 @@ int mellow_compile_source(const char *source,const char *source_name,MNativeProg
     Compiler c;int i,pos,jump_main;
     char *expanded_source = NULL;
     char *decoded_ai = NULL;
+    int *ai_line_map = NULL;
+    size_t ai_line_count = 0;
     memset(&c,0,sizeof(c));memset(out,0,sizeof(*out));
     c.error=error;c.error_cap=error_cap;c.scope=&c.globals;c.current_line=1;c.current_col=0;c.source_name=source_name;c.source_text=source;
     if(error&&error_cap)error[0]='\0';
     if(mellow_is_ai_source(source, source_name)){
         size_t dlen = 0;
-        if(!mellow_decode_ai_source(source, &decoded_ai, &dlen)){
+        const char *orig_ai = source;
+        if(!mellow_decode_ai_source_mapped(source, &decoded_ai, &dlen, &ai_line_map, &ai_line_count)){
             set_error(&c,"failed to decode AI compact source");
             goto fail;
         }
         source = decoded_ai;
         c.source_text = decoded_ai;
+        c.ai_source_text = orig_ai;
     }
     expanded_source = expand_package_imports(source, source_name ? source_name : "<memory>");
     if(!expanded_source){set_error(&c,"package import expansion failed");goto fail;}
+    if(ai_line_map && strcmp(expanded_source, decoded_ai) == 0){
+        c.ai_line_map = ai_line_map;
+        c.ai_line_count = ai_line_count;
+    }
     if(!split_lines(&c,expanded_source)||!normalize_lua_blocks(&c)||!scan_structs_and_enums(&c)||!scan_top_level_globals_and_consts(&c)||!scan_functions(&c))goto fail;
     jump_main=emit(&c,MOP_JUMP,0,0,0);
     for(i=0;i<c.func_count;++i){
@@ -260,10 +268,18 @@ int mellow_compile_source(const char *source,const char *source_name,MNativeProg
             }
         }
     }
+    if (c.ai_line_map) {
+        for (size_t s = 0; s < c.span_len; ++s) {
+            uint32_t sl = c.spans[s].start_line, el = c.spans[s].end_line;
+            if (sl >= 1 && (size_t)sl <= c.ai_line_count) c.spans[s].start_line = (uint32_t)c.ai_line_map[sl - 1];
+            if (el >= 1 && (size_t)el <= c.ai_line_count) c.spans[s].end_line = (uint32_t)c.ai_line_map[el - 1];
+        }
+    }
     for(i=0;i<c.line_count;++i)free(c.lines[i].text);
     free(c.lines);
     free(expanded_source);
     free(decoded_ai);
+    free(ai_line_map);
     return 1;
 fail:
     for(i=0;i<c.line_count;++i)free(c.lines[i].text);
@@ -272,6 +288,7 @@ fail:
     free(c.consts);free(c.code);free(c.spans);
     free(expanded_source);
     free(decoded_ai);
+    free(ai_line_map);
     return 0;
 }
 

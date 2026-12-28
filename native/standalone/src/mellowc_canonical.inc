@@ -139,12 +139,14 @@ int mellow_check_canonical_file(const char *path) {
         fprintf(stderr, "cannot open %s\n", path ? path : "<null>");
         return -1;
     }
+    int *ai_map = NULL;
+    size_t ai_map_len = 0;
     if (mellow_is_ai_source(source, path)) {
         char *decoded = NULL;
         size_t dlen = 0;
-        int ok = mellow_decode_ai_source(source, &decoded, &dlen);
+        int ok = mellow_decode_ai_source_mapped(source, &decoded, &dlen, &ai_map, &ai_map_len);
         free(source);
-        if (!ok || !decoded) return -1;
+        if (!ok || !decoded) { free(ai_map); return -1; }
         source = decoded;
     }
     int issues = 0, line_num = 1;
@@ -157,7 +159,9 @@ int mellow_check_canonical_file(const char *path) {
             if (len >= sizeof(line)) len = sizeof(line) - 1;
             memcpy(line, start, len);
             line[len] = '\0';
-            canon_check_line(path, line_num, line, &issues);
+            int rep_line = (ai_map && line_num >= 1 && (size_t)line_num <= ai_map_len)
+                               ? ai_map[line_num - 1] : line_num;
+            canon_check_line(path, rep_line, line, &issues);
             if (*p == '\0') break;
             start = ++p;
             line_num++;
@@ -165,6 +169,7 @@ int mellow_check_canonical_file(const char *path) {
         }
         p++;
     }
+    free(ai_map);
     free(source);
     return issues;
 }

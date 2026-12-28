@@ -25,6 +25,7 @@
 #include "mellowc_part3.inc"
 #include "mellowc_canonical.inc"
 #include "mellow_fmt.inc"
+#include "mellow_ai_helpers.inc"
 #include "mellow_ai_encode.inc"
 #include "mellow_ai_decode.inc"
 #include "mellow_check_json.inc"

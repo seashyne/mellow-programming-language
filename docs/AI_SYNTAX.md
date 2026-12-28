@@ -1,4 +1,4 @@
-# MellowLang AI Compact Mode Guide (`@mai1` / `.mai`, v3.8.0)
+# MellowLang AI Compact Mode Guide (`@mai1` / `.mai`, v3.9.0)
 
 **AI Compact Mode** คือ syntax แบบที่สองของ MellowLang ที่ออกแบบมาสำหรับ **AI / Agent / Tool** เขียนและอ่านด้วยจำนวนตัวอักษรและ token ที่สั้นที่สุด โดยไม่มีปัญหา indentation — **ใช้ compiler, bytecode VM, และ Cranelift JIT/AOT ชุดเดียวกับโหมดมนุษย์ (`Clean end`) 100%** และแปลงไป-กลับได้แบบไม่เสียความหมาย:
 
@@ -138,27 +138,41 @@ P(classify(-1),classify(0),classify(3),state_name(State.Ok),cfg["env"],acc,i)
 # แปลง Human -> AI Compact (แสดงออก stdout หรือเขียนไฟล์)
 mellow fmt --to-ai examples/quickstart.mellow > /tmp/quickstart.mai
 
-# รัน ตรวจ และคอมไพล์เป็น Cranelift native binary ได้ตรง ๆ จาก .mai!
-mellow check --strict /tmp/quickstart.mai
+# รัน ตรวจแบบ JSON, เทส, และคอมไพล์เป็น Cranelift native binary ได้ตรง ๆ จาก .mai!
+# (ตั้งแต่ v3.9.0+ ข้อความ error ชี้กลับเลขบรรทัดจริงของไฟล์ .mai และรองรับ statement ยาวไม่จำกัด 1,024 bytes)
+mellow check --strict --json /tmp/quickstart.mai
+mellow test --json tests/
 mellow run /tmp/quickstart.mai
 mellow run --jit-strict /tmp/quickstart.mai
 mellow build --aot-strict /tmp/quickstart.mai -o /tmp/quickstart
 
 # แปลงกลับ AI Compact -> Human Clean `end` (พร้อมเก็บเข้า Git ให้คนรีวิว)
 mellow fmt --to-human /tmp/quickstart.mai > /tmp/quickstart_human.mellow
-mellow check --strict /tmp/quickstart_human.mellow
+mellow check --strict --json /tmp/quickstart_human.mellow
 ```
 
 ---
 
-## 5. System Prompt สำเร็จรูป (ก็อปปี้ไปให้ AI Agent ใช้ได้เลย)
+## 5. ข้อดีและข้อควรระวัง (v3.9.0)
+
+- **Source Map อัตโนมัติ**: `mellow check [--json]`, `mellow lsp` และ runtime error บน `.mai` รายงานเลขบรรทัดจริงของไฟล์ `.mai` ไม่ใช่บรรทัดหลัง decode (ยกเว้นไฟล์ที่มี `import` ขยายบรรทัดเพิ่มจาก package)
+- **Dynamic Buffers**: `mellow_ai_encode.inc` และ `mellow_ai_decode.inc` ใช้ `FmtBuf` ทั้งหมด — รองรับ map/list หรือ statement ยาวหลาย KB โดยไม่ถูกตัดที่ 1,024 bytes
+- **Safe `K`/`Z` continuation**: `K` (`catch`) และ `Z` (`finally`) หลัง `}` จะถูกนับเป็น continuation เฉพาะเมื่อตามด้วยช่องว่าง, `{`, tab หรือจบไฟล์ จึงไม่ชนกับชื่อฟังก์ชันอย่าง `Key()` หรือ `Zero()`
+- **ขอบเขตที่ยังแชร์กับ `.mellow`**: ซ้อน block ลึกสุด 64 ชั้น, closures capture by value, และยังแนะนำให้เก็บโค้ดหลักใน Git เป็น `.mellow`
+
+---
+
+## 6. System Prompt สำเร็จรูป (ก็อปปี้ไปให้ AI Agent ใช้ได้เลย)
 
 ```text
 Write MellowLang in AI Compact Mode (@mai1):
-Start with `@mai1`. Separate statements with `;`. Blocks use `{}` (no indentation).
+Start with `@mai1`. Separate top-level items by newlines and inner statements with `;`.
+Blocks use `{}` (no indentation).
 Keywords: F=function, EF=export function, S=struct, E=enum, L=let, C=const,
 R=return, ?=if, |=elif, :=else, @=for, W=while, M=match, ==case (close match with }}),
 T=try, K=catch, Z=finally, !=raise (space after !), B=break, N=continue, P=print.
 Types after `:` or `->`: i=int, f=float, s=str, b=bool, n=none, a=any, ls=list, mp=map.
+Put `# comment` on its own line.
+Verify with `mellow check --strict --json <file.mai>` and `mellow test --json`.
 Always convert to human mode with `mellow fmt --to-human` before committing to git.
 ```
