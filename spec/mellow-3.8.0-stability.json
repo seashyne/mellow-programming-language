@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "language": "Mellow Programming Language",
+  "version": "3.8.0",
+  "profile": "core",
+  "status": "released",
+  "goal": "Dual Syntax Release: `function` full canonical declaration with `fn` shorthand alias, plus lossless bi-directional AI Compact Mode (`@mai1` / `.mai`) sharing the exact same compiler, VM, and Cranelift JIT/AOT backend",
+  "baseline": {
+    "version": "3.0",
+    "manifest": "spec/mellow-3.0-stability.json",
+    "normative_document": "docs/LANGUAGE_SPEC_3_0.md"
+  },
+  "canonical_guide": "docs/CANONICAL_SYNTAX.md",
+  "ai_syntax_guide": "docs/AI_SYNTAX.md",
+  "alias_guide": "docs/ALIASES.md",
+  "entrypoint": "SPEC.md",
+  "stable_core": "docs/STABLE_CORE.md",
+  "experimental_index": "docs/experimental/README.md",
+  "previous_patch": "spec/mellow-3.7.0-stability.json",
+  "v3_track": "spec/mellow-3.0-stability.json",
+  "canonical_edition": "Clean `end` Edition (`let`/`const`/`function`, shorthand `fn`)",
+  "added_in_3_8_0": [
+    "`function` full canonical form + `fn` sanctioned shorthand alias (both pass `mellow check --strict`)",
+    "AI Compact Mode (`@mai1` / `.mai`): lossless Human <-> AI codec (`mellow_ai_encode.inc`, `mellow_ai_decode.inc`)",
+    "Direct `mellow run`, `check`, `jit`, and `build --aot-strict` support on `.mai` and `@mai1` files",
+    "`mellow fmt --to-ai` / `--ai` and `--to-human` / `--human` CLI flags",
+    "Complete Thai+code documentation (`docs/AI_SYNTAX.md`) and updated guides"
+  ],
+  "required_gates": [
+    "tests/native",
+    "native-safety",
+    "native-fuzzer",
+    "native-arm64-ci",
+    "native-macos-x64",
+    "native-macos-arm64",
+    "vscode-extension"
+  ]
+}

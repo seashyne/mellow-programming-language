@@ -208,6 +208,8 @@ static int scan_structs_and_enums(Compiler *c) {
                 if (!*lt) { j++; continue; }
                 int kwlen = 0;
                 if (starts(lt, "def ")) kwlen = 4;
+                else if (starts(lt, "function ")) kwlen = 9;
+                else if (starts(lt, "skill ")) kwlen = 6;
                 else if (starts(lt, "fn ")) kwlen = 3;
                 if (c->lines[j].indent == 4 && kwlen) {
                     if (c->func_count >= 128) {

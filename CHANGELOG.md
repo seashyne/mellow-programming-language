@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.8.0 - 2026-12-28
+
+### Added
+- **Dual Syntax: Human Clean `end` ↔ AI Compact Mode (`@mai1` / `.mai`)**:
+  - Added `native/standalone/src/mellow_ai_encode.inc` and `native/standalone/src/mellow_ai_decode.inc` for lossless, indentation-free, token-minimal AI Compact Mode sharing the exact same compiler, VM, and Cranelift JIT/AOT backend.
+  - Added `mellow fmt --to-ai` (`--ai`) and `mellow fmt --to-human` (`--human`) CLI conversion flags.
+  - Compiler (`mellow_compile_source`) and `mellow check --strict` automatically decode `.mai` files and `@mai1`-prefixed sources.
+  - Added `.mai` extension to `vscode-extension/package.json`.
+  - Added `docs/AI_SYNTAX.md` (grammar, examples, CLI workflow, and ready-to-paste system prompt) and `tests/native/test_v38_dual_syntax.py`.
+
+### Changed
+- **`function` Canonical + `fn` Shorthand Alias**:
+  - `function` / `export function` are now the full canonical forms (updated `examples/quickstart.mellow`, `mellowc_canonical.inc`, and `mellow_fmt_helpers.inc` so `def`/`skill` → `function` and `export def` → `export function`).
+  - `fn` / `export fn` and inline `fn(x):` remain sanctioned shorthand aliases passing `mellow check --strict`.
+
 ## 3.7.0 - 2026-12-21
 
 ### Added

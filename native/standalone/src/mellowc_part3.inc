@@ -188,9 +188,19 @@ static int scan_functions(Compiler *c) {
 int mellow_compile_source(const char *source,const char *source_name,MNativeProgram *out,char *error,size_t error_cap){
     Compiler c;int i,pos,jump_main;
     char *expanded_source = NULL;
+    char *decoded_ai = NULL;
     memset(&c,0,sizeof(c));memset(out,0,sizeof(*out));
     c.error=error;c.error_cap=error_cap;c.scope=&c.globals;c.current_line=1;c.current_col=0;c.source_name=source_name;c.source_text=source;
     if(error&&error_cap)error[0]='\0';
+    if(mellow_is_ai_source(source, source_name)){
+        size_t dlen = 0;
+        if(!mellow_decode_ai_source(source, &decoded_ai, &dlen)){
+            set_error(&c,"failed to decode AI compact source");
+            goto fail;
+        }
+        source = decoded_ai;
+        c.source_text = decoded_ai;
+    }
     expanded_source = expand_package_imports(source, source_name ? source_name : "<memory>");
     if(!expanded_source){set_error(&c,"package import expansion failed");goto fail;}
     if(!split_lines(&c,expanded_source)||!normalize_lua_blocks(&c)||!scan_structs_and_enums(&c)||!scan_top_level_globals_and_consts(&c)||!scan_functions(&c))goto fail;
@@ -253,6 +263,7 @@ int mellow_compile_source(const char *source,const char *source_name,MNativeProg
     for(i=0;i<c.line_count;++i)free(c.lines[i].text);
     free(c.lines);
     free(expanded_source);
+    free(decoded_ai);
     return 1;
 fail:
     for(i=0;i<c.line_count;++i)free(c.lines[i].text);
@@ -260,6 +271,7 @@ fail:
     for(i=0;i<(int)c.const_len;++i)mvalue_free(&c.consts[i]);
     free(c.consts);free(c.code);free(c.spans);
     free(expanded_source);
+    free(decoded_ai);
     return 0;
 }
 

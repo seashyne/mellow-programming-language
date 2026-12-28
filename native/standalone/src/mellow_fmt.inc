@@ -17,7 +17,7 @@ static int fmt_header_kind(const char *t) {
     if (fmt_word_starts(t, "match")) return 2;
     if (fmt_word_starts(t, "if")) return 4;
     if (strcmp(t, "try") == 0) return 5;
-    if (fmt_word_starts(t, "fn") || fmt_word_starts(t, "export") ||
+    if (fmt_word_starts(t, "function") || fmt_word_starts(t, "fn") || fmt_word_starts(t, "export") ||
         fmt_word_starts(t, "struct") || fmt_word_starts(t, "enum") ||
         fmt_word_starts(t, "for") || fmt_word_starts(t, "while")) return 1;
     return 0;
@@ -162,20 +162,37 @@ fail:
 }
 
 int mellow_fmt_cli(int argc, char **argv) {
-    int write_in_place = 0, check_only = 0;
+    int write_in_place = 0, check_only = 0, mode = 0; /* 0=human, 1=to-ai, 2=to-human */
     const char *path = NULL;
     for (int i = 2; i < argc; ++i) {
         if (!strcmp(argv[i], "--write") || !strcmp(argv[i], "-w")) write_in_place = 1;
         else if (!strcmp(argv[i], "--check")) check_only = 1;
+        else if (!strcmp(argv[i], "--to-ai") || !strcmp(argv[i], "--ai")) mode = 1;
+        else if (!strcmp(argv[i], "--to-human") || !strcmp(argv[i], "--human")) mode = 2;
         else if (!path) path = argv[i];
-        else { fprintf(stderr, "usage: %s fmt [--write|-w|--check] <file>\n", argv[0]); return 1; }
+        else { fprintf(stderr, "usage: %s fmt [--write|-w|--check] [--to-ai|--to-human] <file>\n", argv[0]); return 1; }
     }
-    if (!path) { fprintf(stderr, "usage: %s fmt [--write|-w|--check] <file>\n", argv[0]); return 1; }
+    if (!path) { fprintf(stderr, "usage: %s fmt [--write|-w|--check] [--to-ai|--to-human] <file>\n", argv[0]); return 1; }
     char *src = read_text_file(path);
     if (!src) { fprintf(stderr, "cannot open %s\n", path); return 1; }
     char *formatted = NULL;
     size_t flen = 0;
-    if (!mellow_format_source(src, &formatted, &flen)) {
+    int ok = 0;
+    if (mode == 1) {
+        if (mellow_is_ai_source(src, path)) ok = mellow_decode_ai_source(src, &formatted, &flen) && (formatted ? 1 : 0);
+        if (ok) {
+            char *tmp = formatted; formatted = NULL; flen = 0;
+            ok = mellow_encode_ai_source(tmp, &formatted, &flen);
+            free(tmp);
+        } else {
+            ok = mellow_encode_ai_source(src, &formatted, &flen);
+        }
+    } else if (mode == 2 || mellow_is_ai_source(src, path)) {
+        ok = mellow_decode_ai_source(src, &formatted, &flen);
+    } else {
+        ok = mellow_format_source(src, &formatted, &flen);
+    }
+    if (!ok) {
         free(src);
         fprintf(stderr, "failed to format %s\n", path);
         return 1;

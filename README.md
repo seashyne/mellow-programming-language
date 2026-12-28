@@ -2,16 +2,17 @@
   <img src="docs/assets/mellow-logo.png" alt="Mellow logo" width="96">
 </p>
 
-# Mellow Programming Language 3.7.0
+# Mellow Programming Language 3.8.0
 
 Mellow Programming Language (MellowLang) uses one permanent, copy-paste-safe **Canonical Syntax (Clean `end` Edition)** built around `let`, `const`, `fn`, clean `end` blocks (no `:`, no `then`, no `do`, no `{}` or `;`), and `#` comments — compiled by a **zero-Python native C runtime + Cranelift JIT/AOT backend** into **~16.7 KB** standalone executables running near Rust `-O` speed.
 
-Full canonical language guide: [`docs/CANONICAL_SYNTAX.md`](docs/CANONICAL_SYNTAX.md)
+Full canonical language guide: [`docs/CANONICAL_SYNTAX.md`](docs/CANONICAL_SYNTAX.md) · AI Compact Mode (`@mai1` / `.mai`): [`docs/AI_SYNTAX.md`](docs/AI_SYNTAX.md) · Aliases: [`docs/ALIASES.md`](docs/ALIASES.md)
 
-Canonical standard (**Clean `end` Edition v3.5.0 — `let`/`const`/`fn`**) with **3.7.0** systems tooling:
+Canonical standard (**Clean `end` Edition — `let`/`const`/`function`, shorthand `fn`**) with **3.8.0** Dual Syntax:
 
 - **Variables & Constants**: `let` (mutable), `const` (compile-time immutable) — optional type annotations (`: int`, `: float`, `: str`, `: bool`, structs)
-- **Functions & Lambdas**: `fn name(a) -> ret ... end`, `fn(x): x * 2`, `export fn ... end`
+- **Functions & Lambdas**: `function name(a) -> ret ... end` (`export function ... end`), sanctioned shorthand `fn` and inline `fn(x): x * 2`
+- **Dual Syntax — AI Compact Mode (3.8.0)**: lossless `@mai1` / `.mai` brace dialect (`mellow fmt --to-ai` ↔ `--to-human`), directly runnable with `mellow run` / `check --strict` / `build --aot-strict`
 - **Clean Blocks & Comments**: bare headers closed with `end` (copy-paste safe even if indentation shifts!), `#` comments
 - **Control Flow**: `if` / `elif` / `else` / `match` / `case` / `while` / `for i in 0..n` / `0..=n` / `break` / `continue` ... `end`
 - **Types & Errors**: `struct ... end`, `enum ... end`, `try` / `catch` / `finally` / `raise` ... `end`

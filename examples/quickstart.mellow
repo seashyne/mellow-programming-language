@@ -3,11 +3,11 @@ struct Vec2
     x: float
     y: float
 
-    fn add(self, other: Vec2) -> Vec2
+    function add(self, other: Vec2) -> Vec2
         return Vec2(self.x + other.x, self.y + other.y)
     end
 
-    fn len_sq(self) -> float
+    function len_sq(self) -> float
         return self.x * self.x + self.y * self.y
     end
 end
@@ -17,7 +17,7 @@ enum Mode
     Safe
 end
 
-fn mode_code(mode: int) -> int
+function mode_code(mode: int) -> int
     match mode
         case Mode.Fast
             return 1
@@ -28,7 +28,7 @@ fn mode_code(mode: int) -> int
     end
 end
 
-fn sum_even_squares(limit: int) -> int
+function sum_even_squares(limit: int) -> int
     let total: int = 0
     for i in 0..=limit
         if (i & 1) == 0

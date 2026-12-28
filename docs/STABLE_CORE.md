@@ -20,7 +20,8 @@ for the stable core.
 Every construct follows one copy-paste-safe style documented in [`CANONICAL_SYNTAX.md`](CANONICAL_SYNTAX.md) and enforced by `mellow check --strict` (legacy aliases remain runnable via `mellow run`):
 
 - `let` (mutable) and `const` (compile-time immutable) — optional type hints (`: int`, `: float`, `: str`, `: bool`, structs)
-- `fn` functions (`export fn` for C ABI) and `fn(x): ...` inline lambdas
+- `function` functions (`export function` for C ABI), sanctioned shorthand `fn`, and `fn(x): ...` inline lambdas
+- AI Compact Mode (`@mai1` / `.mai`) lossless dual syntax via `mellow fmt --to-ai` / `--to-human` (see [`AI_SYNTAX.md`](AI_SYNTAX.md))
 - Clean `end` blocks everywhere (no `:`, no `then`, no `do`) and `#` comments
 - `if` / `elif` / `else`, `match` / `case`, `while`, `for i in 0..n` / `0..=n`, `for x in xs`, `break`, `continue` ... `end`
 - `struct` and `enum`

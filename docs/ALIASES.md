@@ -19,8 +19,8 @@ mellow fmt --write file.mellow      # แปลง alias และโครง�
 | --- | --- | --- | --- | --- |
 | ตัวแปร (เปลี่ยนค่าได้) | `let x = 10` | `local`, `var`, `keep` | แจ้งเตือน | ✅ → `let` |
 | ค่าคงที่ | `const MAX = 100` | *(ใช้ `const` ตัวเดียว)* | ผ่าน | คงเดิม |
-| ฟังก์ชัน | `fn add(a, b)` | `def`, `function`, `skill` | แจ้งเตือน | ✅ → `fn` |
-| ฟังก์ชัน export (C ABI) | `export fn add(a, b)` | `export def` | แจ้งเตือน | ✅ → `export fn` |
+| ฟังก์ชัน | `function add(a, b)` *(ตัวย่อ `fn` ใช้ผ่าน `--strict` ได้)* | `def`, `skill` | แจ้งเตือน | ✅ → `function` (`fn` คงเป็นตัวย่อ) |
+| ฟังก์ชัน export (C ABI) | `export function add(a, b)` *(ตัวย่อ `export fn`)* | `export def` | แจ้งเตือน | ✅ → `export function` |
 | Lambda (inline) | `fn(x): x * 2` | `lambda x: x * 2`, `skill(x): x * 2` | แจ้งเตือน (`lambda`) | คงเดิม |
 | เงื่อนไข | `if`, `elif`, `else` | `check`, `also`, `elseif` | แจ้งเตือน | ✅ → `if` / `elif` |
 | จบเงื่อนไข / ลูป | หัวบล็อกเปล่า + `end` | `:` + indent, `then`, `do` | แจ้งเตือน | ✅ ตัด `:`, `then`, `do` และเติม `end` |
@@ -103,5 +103,6 @@ mellow fmt --write file.mellow      # แปลง alias และโครง�
 ---
 
 ## 5. แนวทางใช้งานแนะนำ
-- **โปรเจกต์ใหม่**: ใช้ชุด **Canonical Clean `end`** (`let`, `const`, `fn`, `#`, `none`, `!=`, `print()`, `xs.push()`, `end`) ชุดเดียวทั้งทีม และรัน `mellow check --strict` ใน CI
+- **โหมดมนุษย์ (เก็บใน Git)**: ใช้ชุด **Canonical Clean `end`** (`let`, `const`, `function` / ตัวย่อ `fn`, `#`, `none`, `!=`, `print()`, `xs.push()`, `end`) และรัน `mellow check --strict` ใน CI
+- **โหมด AI (`.mai` / `@mai1`)**: ดูคู่มือ [`AI_SYNTAX.md`](AI_SYNTAX.md) ใช้ `mellow fmt --to-ai` / `mellow fmt --to-human` แปลงไป-กลับได้ 100%
 - **ย้ายโค้ดเก่า**: รัน `mellow fmt --write old_script.mellow` แล้วเช็กซ้ำด้วย `mellow check --strict old_script.mellow`

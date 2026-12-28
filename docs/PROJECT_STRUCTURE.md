@@ -39,7 +39,8 @@ area that matches the task and stay inside it.
     constant folding (`mellowc_globals.inc`), lexical closures
     (`mellowc_lambda.inc`), canonical v3.5.0 strict validation
     (`mellowc_canonical.inc`), auto-formatter (`mellow_fmt.inc`,
-    `mellow_fmt_helpers.inc`), Rust-style caret diagnostics
+    `mellow_fmt_helpers.inc`), AI Compact Mode codec (`mellow_ai_encode.inc`,
+    `mellow_ai_decode.inc`), Rust-style caret diagnostics
     (`mellowc_diag.inc`), and ergonomic `list`/`str` method syntax
     (`mellowc_methods.inc`).
   - `src/mellow_update.c` + `src/mellow_update_{cli,net,install,sha}.inc`

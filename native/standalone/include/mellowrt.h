@@ -311,6 +311,9 @@ int mellow_compile_source(const char *source, const char *source_name, MNativePr
 int mellow_compile_file(const char *path, MNativeProgram *out, char *error, size_t error_cap);
 int mellow_check_canonical_file(const char *path);
 int mellow_format_source(const char *source, char **out_text, size_t *out_len);
+int mellow_is_ai_source(const char *src, const char *path);
+int mellow_encode_ai_source(const char *human_src, char **out_text, size_t *out_len);
+int mellow_decode_ai_source(const char *ai_src, char **out_text, size_t *out_len);
 int mellow_fmt_cli(int argc, char **argv);
 void mellow_native_program_free(MNativeProgram *program);
 

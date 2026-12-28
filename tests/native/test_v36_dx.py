@@ -34,7 +34,7 @@ def test_fmt_normalizes_legacy_and_zero_indent_to_canonical(tmp_path: Path) -> N
     assert write_res.returncode == 0, write_res.stderr
 
     formatted = src.read_text(encoding="utf-8")
-    assert "fn greet(name: str) -> str\n" in formatted
+    assert "function greet(name: str) -> str\n" in formatted
     assert "    let msg = none # fallback\n" in formatted
     assert "    if name != ''\n" in formatted
     assert "    else\n" in formatted

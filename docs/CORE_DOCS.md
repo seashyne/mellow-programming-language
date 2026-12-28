@@ -1,4 +1,4 @@
-# Core Documentation Index (3.7.0)
+# Core Documentation Index (3.8.0)
 
 Documents in this index define or support the **stable core** release line.
 
@@ -8,6 +8,7 @@ Documents in this index define or support the **stable core** release line.
 - [`LANGUAGE_SPEC_3_0.md`](LANGUAGE_SPEC_3_0.md) (normative v3)
 - [`LANGUAGE_SPEC_2_9.md`](LANGUAGE_SPEC_2_9.md) (frozen 2.9 baseline)
 - [`../spec/mellow-3.0-stability.json`](../spec/mellow-3.0-stability.json)
+- [`../spec/mellow-3.8.0-stability.json`](../spec/mellow-3.8.0-stability.json)
 - [`../spec/mellow-3.7.0-stability.json`](../spec/mellow-3.7.0-stability.json)
 - [`../spec/mellow-3.6.0-stability.json`](../spec/mellow-3.6.0-stability.json)
 - [`../spec/mellow-3.5.0-stability.json`](../spec/mellow-3.5.0-stability.json)
@@ -24,7 +25,8 @@ Documents in this index define or support the **stable core** release line.
 ## Language and runtime
 
 - [USER_GUIDE.md](USER_GUIDE.md)
-- [`CANONICAL_SYNTAX.md`](CANONICAL_SYNTAX.md) (permanent v3.5.0 Clean `end` standard)
+- [`CANONICAL_SYNTAX.md`](CANONICAL_SYNTAX.md) (Clean `end` standard: `let`/`const`/`function`, shorthand `fn`)
+- [`AI_SYNTAX.md`](AI_SYNTAX.md) (AI Compact Mode `@mai1` / `.mai` dual-syntax guide)
 - [`ALIASES.md`](ALIASES.md) (complete alias & migration reference)
 - [`SYNTAX_REFERENCE.md`](SYNTAX_REFERENCE.md)
 - [`STABLE_CORE.md`](STABLE_CORE.md)

@@ -172,9 +172,9 @@ static void fmt_rewrite_expr_tokens(const char *in, char *out, size_t cap) {
 
 static void fmt_rewrite_stmt_prefix(char *buf, size_t cap) {
     static const struct { const char *from; const char *to; } map[] = {
-        {"export def ", "export fn "}, {"local ", "let "}, {"var ", "let "},
-        {"keep ", "let "}, {"def ", "fn "}, {"function ", "fn "},
-        {"skill ", "fn "}, {"check ", "if "}, {"also ", "elif "},
+        {"export def ", "export function "}, {"local ", "let "}, {"var ", "let "},
+        {"keep ", "let "}, {"def ", "function "},
+        {"skill ", "function "}, {"check ", "if "}, {"also ", "elif "},
         {"elseif ", "elif "}, {"throw ", "raise "}
     };
     for (size_t i = 0; i < sizeof(map) / sizeof(map[0]); ++i) {

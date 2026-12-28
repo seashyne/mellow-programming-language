@@ -1,9 +1,10 @@
-# MellowLang Canonical Syntax Guide (v3.5.0 Clean `end` Edition — v3.6.0 Tooling)
+# MellowLang Canonical Syntax Guide (v3.8.0 — Clean `end` Edition)
 
 คู่มือฉบับหลักของ **MellowLang** ที่ล็อก **หนึ่งมาตรฐานเดียวทั้งภาษา** โดยออกแบบให้:
 - **มนุษย์อ่านและเขียนง่าย**: ไม่มี `;`, ไม่มี `{}` รก, ไม่มี `then`/`do`/`:` บนหัวบล็อก, และไม่บังคับเขียน type ทุกบรรทัด
 - **Copy-paste ไม่มีวันพัง**: ทุกบล็อกปิดด้วย `end` ชัดเจน ต่อให้วางโค้ดในแชทแล้ว indentation หายก็ยังคอมไพล์และทำงานเหมือนเดิม
-- **ระดับเดียวกันทั้งภาษา**: `let` / `const` / `fn` / `struct` / `enum` / `match` / `if` / `elif` / `else` / `for` / `while` / `try` / `catch` / `finally` / `raise` / `end`
+- **ระดับเดียวกันทั้งภาษา**: `let` / `const` / `function` *(ตัวย่อ `fn`)* / `struct` / `enum` / `match` / `if` / `elif` / `else` / `for` / `while` / `try` / `catch` / `finally` / `raise` / `end`
+- **Dual Syntax (v3.8.0)**: ภาษาเดียวกันมีโหมด AI กะทัดรัด (`@mai1` / `.mai`) ที่แปลงไป-กลับได้ 100% ดู [`AI_SYNTAX.md`](AI_SYNTAX.md)
 - **เร็วระดับ native**: คอมไพล์ผ่าน Cranelift JIT/AOT เป็นไฟล์ executable ~16.7 KB ใกล้ `rustc -O` (ไม่ต้องมี Python)
 
 ตรวจสอบความตรงตามมาตรฐานได้ด้วย:
@@ -38,15 +39,15 @@ hp -= 25
 ## 2. ฟังก์ชัน และ Lambda
 
 ```mellow
-fn greet(user)
+function greet(user)
     return "Hello " + user
 end
 
-fn add(a: int, b: int) -> int
+function add(a: int, b: int) -> int
     return a + b
 end
 
-# Inline lambda (ใช้ fn ให้ระดับเดียวกับฟังก์ชันปกติ)
+# Inline lambda และตัวย่อ fn (ใช้เป็น shorthand alias ได้ตลอด)
 let double = fn(x): x * 2
 
 print(greet("Mali"), add(2, 3), double(21))
@@ -55,7 +56,7 @@ print(greet("Mali"), add(2, 3), double(21))
 สำหรับสร้าง shared library (C ABI) ด้วย `mellow export`:
 
 ```mellow
-export fn scale(x: int) -> int
+export function scale(x: int) -> int
     return x * 10
 end
 ```
@@ -211,7 +212,7 @@ end
 | หมวด | Canonical v3.5.0 (แนะนำใช้ชุดนี้ชุดเดียว) | Legacy Alias (รองรับใน `mellow run` เท่านั้น) |
 | --- | --- | --- |
 | ตัวแปร / ค่าคงที่ | `let x = 10`, `const PI = 3.14` | `local`, `var`, `keep` |
-| ฟังก์ชัน / Lambda | `fn f(a)`, `fn(x): x * 2`, `export fn` | `def`, `export def`, `function`, `skill`, `lambda` |
+| ฟังก์ชัน / Lambda | `function f(a)`, `export function`, ตัวย่อ `fn` / `fn(x): x * 2` | `def`, `export def`, `skill`, `lambda` |
 | บล็อก | เปิดธรรมดา (ไม่มี `:`, `then`, `do`) ปิดด้วย `end` | `:` + indent, `then`, `do`, `repeat`/`until` |
 | Comment | `# comment` | `--`, `//` |
 | เงื่อนไข / Match | `if` / `elif` / `else` / `match` / `case` ... `end` | `check`, `also`, `elseif` |
@@ -226,6 +227,8 @@ end
 
 ```bash
 mellow fmt --write messy.mellow                    # จัดรูปแบบและอัปเกรดโค้ดเก่าเป็น Clean `end`
+mellow fmt --to-ai examples/quickstart.mellow      # แปลงเป็น AI Compact Mode (`@mai1`)
+mellow fmt --to-human app.mai                      # แปลงกลับเป็น Human Clean `end`
 mellow fmt --check examples/quickstart.mellow      # ตรวจ format (CI-friendly)
 mellow check --strict examples/quickstart.mellow   # ตรวจมาตรฐานเดียวทั้งไฟล์ (มี caret `^` เมื่อผิด syntax)
 mellow run examples/quickstart.mellow              # รันบน Native C VM

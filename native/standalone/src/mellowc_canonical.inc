@@ -1,7 +1,7 @@
 /* Canonical syntax validator for `mellow check --strict`.
  * Enforces the permanent Mellow Canonical Syntax (v3.5.0 — Clean `end` Edition):
- *   let / const / fn / struct / enum / if / elif / else / match / case /
- *   for .. in 0..n / while / try / catch / finally / raise / end /
+ *   let / const / function (or fn) / struct / enum / if / elif / else / match /
+ *   case / for .. in 0..n / while / try / catch / finally / raise / end /
  *   none / != / '#' comments / print() / list.push().
  * No trailing ':' on block headers, no 'then', no 'do', no '{}' or ';'.
  * Legacy compatibility aliases remain runnable via `mellow run`. */
@@ -66,7 +66,8 @@ static void canon_report(const char *path, int line, const char *msg, int *issue
 }
 
 static int canon_is_block_header(const char *t) {
-    return canon_word_starts(t, "fn") || canon_word_starts(t, "export") ||
+    return canon_word_starts(t, "function") || canon_word_starts(t, "fn") ||
+           canon_word_starts(t, "export") ||
            canon_word_starts(t, "struct") || canon_word_starts(t, "enum") ||
            canon_word_starts(t, "if") || canon_word_starts(t, "elif") ||
            strcmp(t, "else:") == 0 || canon_word_starts(t, "for") ||
@@ -94,10 +95,9 @@ static void canon_check_line(const char *path, int line_num, const char *raw, in
     if (canon_word_starts(t, "local")) canon_report(path, line_num, "use 'let' instead of 'local'", issues);
     else if (canon_word_starts(t, "var")) canon_report(path, line_num, "use 'let' instead of 'var'", issues);
     else if (canon_word_starts(t, "keep")) canon_report(path, line_num, "use 'let' (or 'const') instead of 'keep'", issues);
-    else if (canon_word_starts(t, "def")) canon_report(path, line_num, "use 'fn' instead of 'def'", issues);
-    else if (starts(t, "export def ")) canon_report(path, line_num, "use 'export fn' instead of 'export def'", issues);
-    else if (canon_word_starts(t, "function")) canon_report(path, line_num, "use 'fn' instead of 'function'", issues);
-    else if (canon_word_starts(t, "skill")) canon_report(path, line_num, "use 'fn' instead of 'skill'", issues);
+    else if (canon_word_starts(t, "def")) canon_report(path, line_num, "use 'function' (or 'fn') instead of 'def'", issues);
+    else if (starts(t, "export def ")) canon_report(path, line_num, "use 'export function' (or 'export fn') instead of 'export def'", issues);
+    else if (canon_word_starts(t, "skill")) canon_report(path, line_num, "use 'function' (or 'fn') instead of 'skill'", issues);
     else if (canon_word_starts(t, "check")) canon_report(path, line_num, "use 'if' instead of 'check'", issues);
     else if (canon_word_starts(t, "also")) canon_report(path, line_num, "use 'elif' instead of 'also'", issues);
     else if (canon_word_starts(t, "elseif")) canon_report(path, line_num, "use 'elif' instead of 'elseif'", issues);
@@ -136,6 +136,14 @@ int mellow_check_canonical_file(const char *path) {
     if (!source) {
         fprintf(stderr, "cannot open %s\n", path ? path : "<null>");
         return -1;
+    }
+    if (mellow_is_ai_source(source, path)) {
+        char *decoded = NULL;
+        size_t dlen = 0;
+        int ok = mellow_decode_ai_source(source, &decoded, &dlen);
+        free(source);
+        if (!ok || !decoded) return -1;
+        source = decoded;
     }
     int issues = 0, line_num = 1;
     const char *p = source, *start = source;
