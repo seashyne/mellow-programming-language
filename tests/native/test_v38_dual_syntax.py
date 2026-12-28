@@ -92,3 +92,38 @@ def test_ai_compact_all_control_flow_and_map_literals(tmp_path: Path) -> None:
     assert run.returncode == 0, f"{run.stderr}\nDECODED:\n{dec.stdout}"
     lines = run.stdout.strip().splitlines()
     assert lines == ["boom", "done", "neg zero pos ok prod 8 2"]
+
+
+def test_ai_roundtrip_preserves_lambda_body_vars_matching_type_names(tmp_path: Path) -> None:
+    human = tmp_path / "lam.mellow"
+    human.write_text(
+        "const BASE = 10\n"
+        "let hits = 0\n"
+        "function make_linear(a: int)\n"
+        "    return fn(b): fn(x): a * x + b\n"
+        "end\n"
+        "function hit(v: int) -> int\n"
+        "    hits += 1\n"
+        "    return v + BASE\n"
+        "end\n"
+        "let f = make_linear(3)(7)\n"
+        "let g = fn(i: int): i * 2\n"
+        "let h = lambda s: s + \"!\"\n"
+        "print(hit(f(4)), hits, g(5), h(\"ok\"))\n",
+        encoding="utf-8",
+    )
+    enc = _run_mellow("fmt", "--to-ai", str(human))
+    assert enc.returncode == 0, enc.stderr
+    ai_file = tmp_path / "lam.mai"
+    ai_file.write_text(enc.stdout, encoding="utf-8")
+
+    dec = _run_mellow("fmt", "--to-human", str(ai_file))
+    assert dec.returncode == 0, dec.stderr
+    rt_file = tmp_path / "lam_rt.mellow"
+    rt_file.write_text(dec.stdout, encoding="utf-8")
+
+    assert "any * x + b" not in dec.stdout
+    for path in (human, ai_file, rt_file):
+        res = _run_mellow("run", str(path))
+        assert res.returncode == 0, f"{path}: {res.stderr}\n{dec.stdout}"
+        assert res.stdout.strip() == "29 1 10 ok!"

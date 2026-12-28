@@ -47,7 +47,7 @@ static void ai_expand_types(const char *in, char *out, size_t cap) {
         if (ch == '{' || ch == '[') { map_or_idx++; out[w++] = ch; i++; continue; }
         if ((ch == '}' || ch == ']') && map_or_idx > 0) { map_or_idx--; out[w++] = ch; i++; continue; }
         int is_arrow = (ch == '-' && in[i + 1] == '>');
-        if (map_or_idx == 0 && (is_arrow || ch == ':')) {
+        if (map_or_idx == 0 && (is_arrow || (ch == ':' && !ai_is_lambda_colon(in, i)))) {
             if (is_arrow) {
                 if (w > 0 && out[w - 1] != ' ') out[w++] = ' ';
                 out[w++] = '-'; out[w++] = '>'; out[w++] = ' '; i += 2;
