@@ -8,7 +8,7 @@ static void upd_usage(void) {
         "  mellow self-update [options]\n\n"
         "Options:\n"
         "  --check             Check for a newer version without installing\n"
-        "  --version <ver>     Install a specific version (e.g. 3.8.0 or v3.8.0)\n"
+        "  --version <ver>     Install a specific version (e.g. 3.9.0 or v3.9.0)\n"
         "  --force             Reinstall even if already on the target version\n"
         "  --rollback          Restore previous binary from <mellow>.bak\n"
         "  --repo <owner/repo> GitHub repo (default: seashyne/mellow-programming-language)\n"

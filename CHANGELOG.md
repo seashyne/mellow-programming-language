@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.9.0 - 2026-12-28
+
+### Added
+- **Native Language Server (`mellow lsp`, `native/standalone/src/mellow_lsp.inc`)**:
+  - JSON-RPC 2.0 over stdio (`Content-Length` framing) connecting directly to the VS Code extension (`vscode-extension`).
+  - Provides live compile + canonical `publishDiagnostics`, full-document formatting (`textDocument/formatting`), and Clean `end` keyword/builtin/method completion (`textDocument/completion`).
+- **Zero-Python Built-in Test Runner (`mellow test [--json] [path...]`, `native/standalone/src/mellow_test.inc`)**:
+  - Discovers `test_*.mellow`, `*_test.mellow`, `test_*.mai`, and `*_test.mai` recursively (cross-platform POSIX/Win32).
+  - Executes top-level `test_*()` functions independently (or whole files) with PASS/FAIL timing and optional `--json` output.
+- **Structured JSON Diagnostics (`mellow check --json [--strict] <file>`, `native/standalone/src/mellow_check_json.inc`)**:
+  - Emits machine-readable `{ok, file, instructions, mode, diagnostics}` JSON for editors, CI, and AI agents.
+- **Tests**:
+  - Added `tests/native/test_v39_tooling.py` covering `check --json`, stdio `mellow lsp`, and `mellow test`.
+
+### Fixed
+- Includes the AI Compact Mode lambda-colon fix (`2dbb7e2b`) and moves `ai_is_lambda_colon` into `mellow_fmt_helpers.inc` so all `.inc` modules stay cleanly under 300 lines.
+
 ## 3.8.0 - 2026-12-28
 
 ### Added

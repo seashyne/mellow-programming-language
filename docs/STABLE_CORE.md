@@ -36,8 +36,10 @@ Every construct follows one copy-paste-safe style documented in [`CANONICAL_SYNT
 - `mellow --version`
 - `mellow run [--jit|--jit-strict] <file>`
 - `mellow jit <file>`
-- `mellow check [--strict] <file>`
-- `mellow fmt [--write|-w|--check] <file>`
+- `mellow check [--strict|--json] <file>`
+- `mellow fmt [--write|-w|--check] [--to-ai|--to-human] <file>`
+- `mellow test [--json] [path...]`
+- `mellow lsp`
 - `mellow build [--aot-strict|--vm] <file> -o <out>`
 - `mellow export <file>`
 - `mellow update [--check|--version <ver>|--rollback]`

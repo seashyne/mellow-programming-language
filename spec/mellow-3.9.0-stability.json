@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "language": "Mellow Programming Language",
+  "version": "3.9.0",
+  "profile": "core",
+  "status": "released",
+  "goal": "Native Tooling Suite: built-in `mellow lsp` (JSON-RPC 2.0 stdio language server), zero-Python `mellow test [--json]`, structured `mellow check --json`, and lambda-colon AI codec fix",
+  "baseline": {
+    "version": "3.0",
+    "manifest": "spec/mellow-3.0-stability.json",
+    "normative_document": "docs/LANGUAGE_SPEC_3_0.md"
+  },
+  "canonical_guide": "docs/CANONICAL_SYNTAX.md",
+  "ai_syntax_guide": "docs/AI_SYNTAX.md",
+  "alias_guide": "docs/ALIASES.md",
+  "entrypoint": "SPEC.md",
+  "stable_core": "docs/STABLE_CORE.md",
+  "experimental_index": "docs/experimental/README.md",
+  "previous_patch": "spec/mellow-3.8.0-stability.json",
+  "v3_track": "spec/mellow-3.0-stability.json",
+  "added_in_3_9_0": [
+    "Native C JSON-RPC 2.0 Language Server (`mellow lsp`) with live diagnostics, formatting, and completion (mellow_lsp.inc)",
+    "Zero-Python built-in test runner (`mellow test [--json] [path...]`) supporting .mellow and .mai tests (mellow_test.inc)",
+    "Structured JSON diagnostics (`mellow check --json [--strict]`) (mellow_check_json.inc)",
+    "Included v3.8.x fix preventing AI codec from rewriting lambda body variables matching type shorthands"
+  ],
+  "required_gates": [
+    "tests/native",
+    "native-safety",
+    "native-fuzzer",
+    "native-arm64-ci",
+    "native-macos-x64",
+    "native-macos-arm64",
+    "vscode-extension"
+  ]
+}

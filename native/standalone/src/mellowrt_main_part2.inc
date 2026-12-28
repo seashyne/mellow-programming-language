@@ -99,7 +99,7 @@ int main(int argc, char **argv){
         return 0;
     }
     if(!strcmp(argv[1],"--version")||!strcmp(argv[1],"-V")||!strcmp(argv[1],"version")){
-        puts("Mellow Programming Language 3.8.0 (Full Native C)");
+        puts("Mellow Programming Language 3.9.0 (Full Native C)");
         return 0;
     }
     if(!strcmp(argv[1],"build")){
@@ -110,6 +110,12 @@ int main(int argc, char **argv){
     }
     if(!strcmp(argv[1],"fmt")||!strcmp(argv[1],"format")){
         return mellow_fmt_cli(argc,argv);
+    }
+    if(!strcmp(argv[1],"lsp")){
+        return mellow_lsp_cli(argc,argv);
+    }
+    if(!strcmp(argv[1],"test")){
+        return mellow_test_cli(argc,argv);
     }
     if(!strcmp(argv[1],"update")||!strcmp(argv[1],"self-update")||!strcmp(argv[1],"upgrade")){
         return mellow_update_cli(argc,argv);
@@ -143,9 +149,16 @@ int main(int argc, char **argv){
         return 0;
     }
     if(!strcmp(argv[1],"check")){
-        if(argc<3){usage(argv[0]);return 1;}
+        int json_mode=0;
+        const char *target=NULL;
+        for(int i=2;i<argc;++i){
+            if(!strcmp(argv[i],"--json")) json_mode=1;
+            else if(!target) target=argv[i];
+        }
+        if(!target){usage(argv[0]);return 1;}
+        if(json_mode) return mellow_check_json_file(target,check_strict);
         check_only=1;
-        path_index=2;
+        for(int i=2;i<argc;++i) if(argv[i]==target){path_index=i;break;}
     } else if(!strcmp(argv[1],"run")||!strcmp(argv[1],"r")){
         if(argc<3){usage(argv[0]);return 1;}
         path_index=2;

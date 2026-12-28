@@ -58,11 +58,13 @@ static void canon_strip_strings_and_comment(const char *src, char *out, size_t c
     out[w] = '\0';
 }
 
+typedef struct MDiagList MDiagList;
+static MDiagList *g_canon_collector = NULL;
+
+static void canon_report_diag(const char *path, int line, const char *msg, int *issues);
+
 static void canon_report(const char *path, int line, const char *msg, int *issues) {
-    if (*issues < 50) {
-        fprintf(stderr, "%s:%d:1: canonical error: %s\n", path, line, msg);
-    }
-    (*issues)++;
+    canon_report_diag(path, line, msg, issues);
 }
 
 static int canon_is_block_header(const char *t) {

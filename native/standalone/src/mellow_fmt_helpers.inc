@@ -30,6 +30,10 @@ static int fb_putc(FmtBuf *b, char ch) {
     return fb_putn(b, &ch, 1);
 }
 
+static int fb_puts(FmtBuf *b, const char *s) {
+    return s ? fb_putn(b, s, strlen(s)) : 1;
+}
+
 static int fb_put_indent(FmtBuf *b, int depth) {
     int spaces = depth * 4;
     if (!fb_reserve(b, (size_t)spaces)) return 0;
@@ -194,4 +198,33 @@ static void fmt_rewrite_stmt_prefix(char *buf, size_t cap) {
         snprintf(tmp, sizeof(tmp), "print(%s)", arg);
         snprintf(buf, cap, "%s", tmp);
     }
+}
+
+/* True when ':' separates a lambda parameter list from its body expression. */
+static int ai_is_lambda_colon(const char *in, size_t colon_pos) {
+    size_t k = colon_pos;
+    while (k > 0 && (in[k - 1] == ' ' || in[k - 1] == '\t')) k--;
+    if (k > 0 && in[k - 1] == ')') {
+        int depth = 0;
+        size_t j = k;
+        while (j > 0) {
+            j--;
+            if (in[j] == ')') depth++;
+            else if (in[j] == '(') { depth--; if (depth == 0) break; }
+        }
+        if (depth == 0) {
+            while (j > 0 && (in[j - 1] == ' ' || in[j - 1] == '\t')) j--;
+            size_t we = j;
+            while (j > 0 && (isalnum((unsigned char)in[j - 1]) || in[j - 1] == '_')) j--;
+            size_t wl = we - j;
+            if ((wl == 2 && memcmp(in + j, "fn", 2) == 0) ||
+                (wl == 5 && memcmp(in + j, "skill", 5) == 0) ||
+                (wl == 8 && memcmp(in + j, "function", 8) == 0)) return 1;
+        }
+    }
+    size_t j = k;
+    while (j > 0 && (isalnum((unsigned char)in[j - 1]) || in[j - 1] == '_' ||
+                     in[j - 1] == ',' || in[j - 1] == ' ' || in[j - 1] == '\t')) j--;
+    while (j < k && (in[j] == ' ' || in[j] == '\t')) j++;
+    return (k - j >= 7) && memcmp(in + j, "lambda", 6) == 0 && (in[j + 6] == ' ' || in[j + 6] == '\t');
 }

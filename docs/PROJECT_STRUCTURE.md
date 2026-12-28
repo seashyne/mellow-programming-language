@@ -41,8 +41,10 @@ area that matches the task and stay inside it.
     (`mellowc_canonical.inc`), auto-formatter (`mellow_fmt.inc`,
     `mellow_fmt_helpers.inc`), AI Compact Mode codec (`mellow_ai_encode.inc`,
     `mellow_ai_decode.inc`), Rust-style caret diagnostics
-    (`mellowc_diag.inc`), and ergonomic `list`/`str` method syntax
-    (`mellowc_methods.inc`).
+    (`mellowc_diag.inc`), ergonomic `list`/`str` method syntax
+    (`mellowc_methods.inc`), JSON diagnostics (`mellow_check_json.inc`),
+    native stdio LSP (`mellow_lsp.inc`), and built-in test runner
+    (`mellow_test.inc`).
   - `src/mellow_update.c` + `src/mellow_update_{cli,net,install,sha}.inc`
     implement the built-in self-updater (`mellow update`).
   - `src/mellowrt_core*.c` and `src/mellowrt_core_part*.inc` hold the bytecode

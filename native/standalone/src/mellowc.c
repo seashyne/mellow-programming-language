@@ -1,4 +1,6 @@
 #include "mellowc_internal.h"
+#include "mellowrt_syscalls.h"
+#include "mellow_update.h"
 
 #include <ctype.h>
 #include <limits.h>
@@ -6,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 
 #include "mellowc_part1.inc"
 #include "mellowc_lua_blocks.inc"
@@ -24,3 +27,7 @@
 #include "mellow_fmt.inc"
 #include "mellow_ai_encode.inc"
 #include "mellow_ai_decode.inc"
+#include "mellow_check_json.inc"
+#include "mellow_lsp_json.inc"
+#include "mellow_lsp.inc"
+#include "mellow_test.inc"
