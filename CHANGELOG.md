@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.9.1 - 2026-12-29
+
+### Added
+- **AI Compact Mode (`.mai` / `@mai1`) Shorthands (`native/standalone/src/mellow_ai_shorthands.inc`)**:
+  - `import`/`use`/`need ... as ...` → `I <mod> as <alias>`.
+  - Single-expression functions (`F f(x:i)->i=>x*2`, `EF ...=>...`) with `smap` expansion and `=>{k:v}` protection.
+  - Inline lambda shorthand `(params)=>body`.
+  - Inline `# comment` preservation on the same line (including inside multi-line brackets).
+- **Dynamic Buffers & Exact Source Maps (`cb45a98d`)**:
+  - Replaced fixed `1,024`-byte buffers with dynamic `FmtBuf` in `mellow_ai_helpers.inc` / `mellow_ai_encode.inc` / `mellow_ai_decode.inc`.
+  - Added `mellow_decode_ai_source_mapped()` mapping `decoded_line -> ai_line` across `check --json`, `lsp`, and runtime `MSourceSpan`.
+- **BPE Token-Aware Whitespace Compaction**:
+  - Added `ai_compact_spaces_fb` (preserving `@mai1` backward compatibility), saving `-85` additional Qwen2.5-Coder BPE tokens across the 10-file `.mellow` corpus (`-15.3%` tokens, `-26.7%` bytes vs `.mellow`).
+- **Tests**:
+  - Added `tests/native/test_v38_ai_shorthands.py` (11 tests) and extended `tests/native/test_v38_dual_syntax.py`.
+
+### Fixed
+- Fixed `is_cont` after `}` via `ai_is_cont_after_close()` so identifiers like `Key()` / `Zero()` never swallow `end`.
+
 ## 3.9.0 - 2026-12-28
 
 ### Added

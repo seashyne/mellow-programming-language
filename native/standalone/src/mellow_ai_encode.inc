@@ -103,6 +103,16 @@ static int ai_encode_stmt_line(FmtBuf *out, const char *code_raw, int *stack, in
         ok = fb_putc(out, 'B');
     } else if (strcmp(code_raw, "continue") == 0) {
         ok = fb_putc(out, 'N');
+    } else if (starts(code_raw, "import ") || starts(code_raw, "use ") || starts(code_raw, "need ")) {
+        const char *rest = starts(code_raw, "import ") ? code_raw + 7 :
+                           starts(code_raw, "use ") ? code_raw + 4 : code_raw + 5;
+        const char *ts = NULL; size_t tn = 0;
+        ai_trim_slice(rest, strlen(rest), &ts, &tn);
+        if (ai_has_top_as(ts, tn)) {
+            ok = fb_putn(out, "I ", 2) && fb_putn(out, ts, tn);
+        } else {
+            ok = fb_puts(out, code_raw);
+        }
     } else if (starts(code_raw, "print(")) {
         ok = ai_emit_prefixed(out, "P", code_raw + 5, NULL);
     } else {
@@ -122,6 +132,42 @@ static int ai_encode_stmt_line(FmtBuf *out, const char *code_raw, int *stack, in
     return 1;
 }
 
+static int ai_flush_pending_fn(PendingFn *pf, FmtBuf *out, int *stack, int *sp, int *need_semi) {
+    if (pf->state == 0) return 1;
+    if (*need_semi && !fb_putc(out, ';')) return 0;
+    if (!ai_emit_prefixed(out, pf->is_exp ? "EF " : "F ", pf->hdr.data, "{")) return 0;
+    if (*sp < 64) stack[(*sp)++] = 1;
+    *need_semi = 0;
+    if (pf->state == 2) {
+        if (!ai_emit_prefixed(out, "R ", pf->ret_expr.data, NULL)) return 0;
+        *need_semi = 1;
+        if (pf->ret_cmt.len > 0 && !ai_emit_inline_cmt(out, pf->ret_cmt.data, need_semi)) return 0;
+    }
+    ai_pending_reset(pf);
+    return 1;
+}
+
+static int ai_emit_folded_fn(PendingFn *pf, FmtBuf *out, int sp, int *need_semi) {
+    FmtBuf body = {0};
+    int ok = (!*need_semi || fb_putc(out, ';')) &&
+             ai_emit_prefixed(out, pf->is_exp ? "EF " : "F ", pf->hdr.data, "=>") &&
+             ai_compact_expr_fb(pf->ret_expr.data, &body) &&
+             fb_putn(out, body.data, body.len);
+    free(body.data);
+    if (!ok) return 0;
+    if (pf->ret_cmt.len > 0) {
+        if (!fb_putc(out, ' ') || !fb_putn(out, pf->ret_cmt.data, pf->ret_cmt.len) || !fb_putc(out, '\n')) return 0;
+        *need_semi = 0;
+    } else if (sp > 0) {
+        *need_semi = 1;
+    } else {
+        if (!fb_putc(out, '\n')) return 0;
+        *need_semi = 0;
+    }
+    ai_pending_reset(pf);
+    return 1;
+}
+
 int mellow_encode_ai_source(const char *human_src, char **out_text, size_t *out_len) {
     if (!human_src || !out_text) return 0;
     char *norm = NULL;
@@ -135,6 +181,7 @@ int mellow_encode_ai_source(const char *human_src, char **out_text, size_t *out_
     }
 
     FmtBuf out = {0};
+    PendingFn pf = {0};
     int stack[64];
     int sp = 0, need_semi = 0, bracket_depth = 0;
     const char *p = norm, *start = norm;
@@ -149,6 +196,9 @@ int mellow_encode_ai_source(const char *human_src, char **out_text, size_t *out_
             if (!code.data[0] && !cmt.data[0]) {
                 /* Skip blank lines in compact AI output. */
             } else if (!code.data[0]) {
+                if (!ai_flush_pending_fn(&pf, &out, stack, &sp, &need_semi)) {
+                    free(code.data); free(cmt.data); goto fail;
+                }
                 if (out.len > 0 && out.data[out.len - 1] != '\n' && !fb_putc(&out, '\n')) {
                     free(code.data); free(cmt.data); goto fail;
                 }
@@ -163,16 +213,50 @@ int mellow_encode_ai_source(const char *human_src, char **out_text, size_t *out_
                 if (!ok) { free(code.data); free(cmt.data); goto fail; }
                 bracket_depth += fmt_bracket_delta(code.data);
                 if (bracket_depth < 0) bracket_depth = 0;
-                if (bracket_depth == 0) need_semi = 1;
-            } else {
-                if (!ai_encode_stmt_line(&out, code.data, stack, &sp, &need_semi, &bracket_depth)) {
-                    free(code.data); free(cmt.data); goto fail;
-                }
                 if (cmt.data[0]) {
-                    if (!fb_putc(&out, '\n') || !fb_putn(&out, cmt.data, cmt.len) || !fb_putc(&out, '\n')) {
+                    if (!ai_emit_inline_cmt(&out, cmt.data, &need_semi)) {
                         free(code.data); free(cmt.data); goto fail;
                     }
-                    need_semi = 0;
+                } else if (bracket_depth == 0) {
+                    need_semi = 1;
+                }
+            } else {
+                int handled = 0;
+                if (pf.state == 1 && starts(code.data, "return ") && fmt_bracket_delta(code.data) == 0) {
+                    const char *rs = NULL; size_t rn = 0;
+                    ai_trim_slice(code.data + 7, strlen(code.data + 7), &rs, &rn);
+                    if (rn > 0) {
+                        if (!fb_putn(&pf.ret_expr, rs, rn) ||
+                            (cmt.data[0] && !fb_putn(&pf.ret_cmt, cmt.data, cmt.len))) {
+                            free(code.data); free(cmt.data); goto fail;
+                        }
+                        pf.state = 2;
+                        handled = 1;
+                    }
+                } else if (pf.state == 2 && strcmp(code.data, "end") == 0 && !cmt.data[0]) {
+                    if (!ai_emit_folded_fn(&pf, &out, sp, &need_semi)) {
+                        free(code.data); free(cmt.data); goto fail;
+                    }
+                    handled = 1;
+                }
+                if (!handled) {
+                    int is_exp = 0; const char *hdr = NULL;
+                    if (!ai_flush_pending_fn(&pf, &out, stack, &sp, &need_semi)) {
+                        free(code.data); free(cmt.data); goto fail;
+                    }
+                    if (!cmt.data[0] && fmt_bracket_delta(code.data) == 0 &&
+                        ai_match_fn_header(code.data, &is_exp, &hdr)) {
+                        pf.is_exp = is_exp;
+                        if (!fb_puts(&pf.hdr, hdr)) {
+                            free(code.data); free(cmt.data); goto fail;
+                        }
+                        pf.state = 1;
+                    } else {
+                        if (!ai_encode_stmt_line(&out, code.data, stack, &sp, &need_semi, &bracket_depth) ||
+                            !ai_emit_inline_cmt(&out, cmt.data, &need_semi)) {
+                            free(code.data); free(cmt.data); goto fail;
+                        }
+                    }
                 }
             }
             free(code.data);
@@ -183,12 +267,15 @@ int mellow_encode_ai_source(const char *human_src, char **out_text, size_t *out_
         }
         p++;
     }
+    if (!ai_flush_pending_fn(&pf, &out, stack, &sp, &need_semi)) goto fail;
     if (out.len > 0 && out.data[out.len - 1] != '\n' && !fb_putc(&out, '\n')) goto fail;
+    ai_pending_free(&pf);
     if (owns_norm) free(norm);
     *out_text = out.data;
     if (out_len) *out_len = out.len;
     return 1;
 fail:
+    ai_pending_free(&pf);
     if (owns_norm) free(norm);
     free(out.data);
     return 0;

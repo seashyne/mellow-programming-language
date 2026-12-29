@@ -75,14 +75,14 @@ The suite drives the compiled binary, so build it first
 (`scripts/build-native.sh --out bin/mellow`). `tests/e2e` is extended coverage,
 not part of the gate.
 
-## Current Release 3.9.0
+## Current Release 3.9.1
 
-- Release manifest: `spec/mellow-3.9.0-stability.json`
-- Previous stability manifest: `spec/mellow-3.8.0-stability.json`
+- Release manifest: `spec/mellow-3.9.1-stability.json`
+- Previous stability manifest: `spec/mellow-3.9.0-stability.json`
 - Canonical Syntax Guide: `docs/CANONICAL_SYNTAX.md` (Clean `end` Edition: `let`, `const`, `function`, shorthand `fn`)
 - AI Compact Mode Guide: `docs/AI_SYNTAX.md` (`@mai1` / `.mai` lossless dual syntax)
 - Alias Reference Guide: `docs/ALIASES.md`
-- Native Tooling Suite (v3.9.0): `mellow lsp`, `mellow test [--json]`, and `mellow check --json [--strict]`
+- Native Tooling Suite (v3.9.0) + AI Compact Mode Upgrade (v3.9.1): `mellow lsp`, `mellow test [--json]`, `mellow check --json [--strict]`, dynamic `.mai` buffers, exact source maps, and 4 new `@mai1` shorthands
 - Core docs index: `docs/CORE_DOCS.md`
 - Experimental docs index: `docs/experimental/README.md`
 

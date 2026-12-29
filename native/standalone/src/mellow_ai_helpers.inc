@@ -42,7 +42,7 @@ static int ai_split_line_dyn(const char *raw, size_t len, FmtBuf *code, FmtBuf *
     size_t i = 0;
     while (i < len && (raw[i] == ' ' || raw[i] == '\t')) i++;
     char quote = 0;
-    int depth = 0, cmt_skip = 0;
+    int cmt_skip = 0;
     size_t code_end = len, cmt_start = len;
     for (size_t k = i; k < len; ++k) {
         char ch = raw[k];
@@ -52,13 +52,11 @@ static int ai_split_line_dyn(const char *raw, size_t len, FmtBuf *code, FmtBuf *
             continue;
         }
         if (ch == '"' || ch == '\'') { quote = ch; continue; }
-        if (ch == '(' || ch == '[' || ch == '{') { depth++; continue; }
-        if ((ch == ')' || ch == ']' || ch == '}') && depth > 0) { depth--; continue; }
-        if (depth == 0 && ch == '#') { cmt_start = k; cmt_skip = 1; code_end = k; break; }
-        if (depth == 0 && ch == '-' && k + 1 < len && raw[k + 1] == '-') {
+        if (ch == '#') { cmt_start = k; cmt_skip = 1; code_end = k; break; }
+        if (ch == '-' && k + 1 < len && raw[k + 1] == '-') {
             cmt_start = k; cmt_skip = 2; code_end = k; break;
         }
-        if (depth == 0 && ch == '/' && k + 1 < len && raw[k + 1] == '/') {
+        if (ch == '/' && k + 1 < len && raw[k + 1] == '/') {
             cmt_start = k; cmt_skip = 2; code_end = k; break;
         }
     }
@@ -112,6 +110,10 @@ static int ai_rewrite_types_fb(const char *in, int compact, FmtBuf *out) {
             continue;
         }
         if (ch == '"' || ch == '\'') { quote = ch; if (!fb_putc(out, ch)) return 0; i++; continue; }
+        if (ch == '#') {
+            while (in[i] && in[i] != '\n') { if (!fb_putc(out, in[i++])) return 0; }
+            continue;
+        }
         if (ch == '{' || ch == '[') { map_or_idx++; if (!fb_putc(out, ch)) return 0; i++; continue; }
         if ((ch == '}' || ch == ']') && map_or_idx > 0) { map_or_idx--; if (!fb_putc(out, ch)) return 0; i++; continue; }
         int is_arrow = (ch == '-' && in[i + 1] == '>');
@@ -138,8 +140,8 @@ static int ai_rewrite_types_fb(const char *in, int compact, FmtBuf *out) {
                 const char *rep = in + ts;
                 ai_type_lookup(in + ts, tl, compact, &rep, &rlen);
                 char next = in[i];
-                if (rlen != tl && (next == '\0' || next == ',' || next == ')' ||
-                                   next == '=' || next == ' ' || next == '{')) {
+                if (next == '\0' || next == ',' || next == ')' ||
+                    next == '=' || next == ' ' || next == '{') {
                     if (!compact && !is_arrow && out->len > 0 && out->data[out->len - 1] == ':') {
                         if (!fb_putc(out, ' ')) return 0;
                     }
@@ -158,32 +160,6 @@ static int ai_rewrite_types_fb(const char *in, int compact, FmtBuf *out) {
     return out->data ? 1 : fb_putn(out, "", 0);
 }
 
-static int ai_trim_eq_spaces_fb(const char *in, FmtBuf *out) {
-    char quote = 0;
-    for (size_t i = 0; in[i]; ++i) {
-        char ch = in[i];
-        if (quote) {
-            if (!fb_putc(out, ch)) return 0;
-            if (ch == '\\' && in[i + 1]) { if (!fb_putc(out, in[i + 1])) return 0; i++; }
-            else if (ch == quote) quote = 0;
-            continue;
-        }
-        if (ch == '"' || ch == '\'') { quote = ch; if (!fb_putc(out, ch)) return 0; continue; }
-        if (ch == ' ' && in[i + 1] == '=') continue;
-        if (ch == '=' && out->len > 0 && out->data[out->len - 1] == ' ') out->data[--out->len] = '\0';
-        if (ch == ' ' && out->len > 0 && (out->data[out->len - 1] == '=' || out->data[out->len - 1] == ',')) continue;
-        if (!fb_putc(out, ch)) return 0;
-    }
-    return out->data ? 1 : fb_putn(out, "", 0);
-}
-
-static int ai_compact_expr_fb(const char *in, FmtBuf *out) {
-    FmtBuf tmp = {0};
-    int ok = ai_rewrite_types_fb(in, 1, &tmp) && ai_trim_eq_spaces_fb(tmp.data, out);
-    free(tmp.data);
-    return ok;
-}
-
 /* Only treat K/Z immediately after '}' as catch/finally when delimited, so
  * identifiers like `Key()` or `Zero()` after a block never swallow `end`. */
 static int ai_is_cont_after_close(const char *nx) {
@@ -193,4 +169,53 @@ static int ai_is_cont_after_close(const char *nx) {
         return c == ' ' || c == '{' || c == '\t' || c == '\0';
     }
     return 0;
+}
+
+typedef struct {
+    int state;
+    int is_exp;
+    FmtBuf hdr;
+    FmtBuf ret_expr;
+    FmtBuf ret_cmt;
+} PendingFn;
+
+static void ai_pending_reset(PendingFn *pf) {
+    pf->state = 0;
+    pf->is_exp = 0;
+    pf->hdr.len = 0;
+    if (pf->hdr.data) pf->hdr.data[0] = '\0';
+    pf->ret_expr.len = 0;
+    if (pf->ret_expr.data) pf->ret_expr.data[0] = '\0';
+    pf->ret_cmt.len = 0;
+    if (pf->ret_cmt.data) pf->ret_cmt.data[0] = '\0';
+}
+
+static void ai_pending_free(PendingFn *pf) {
+    free(pf->hdr.data);
+    free(pf->ret_expr.data);
+    free(pf->ret_cmt.data);
+    memset(pf, 0, sizeof(*pf));
+}
+
+static int ai_emit_inline_cmt(FmtBuf *out, const char *cmt, int *need_semi) {
+    if (!cmt || !cmt[0]) return 1;
+    if (out->len > 0 && out->data[out->len - 1] == '\n') out->data[--out->len] = '\0';
+    if (!fb_putc(out, ' ') || !fb_puts(out, cmt) || !fb_putc(out, '\n')) return 0;
+    *need_semi = 0;
+    return 1;
+}
+
+static int ai_match_fn_header(const char *code, int *is_exp, const char **hdr_out) {
+    const char *h = NULL;
+    int exp = 0;
+    if (starts(code, "export function ")) { exp = 1; h = code + 16; }
+    else if (starts(code, "export fn ")) { exp = 1; h = code + 10; }
+    else if (starts(code, "function ")) { h = code + 9; }
+    else if (starts(code, "fn ")) { h = code + 3; }
+    else return 0;
+    while (*h == ' ' || *h == '\t') h++;
+    if (!(isalpha((unsigned char)*h) || *h == '_')) return 0;
+    *is_exp = exp;
+    *hdr_out = h;
+    return 1;
 }

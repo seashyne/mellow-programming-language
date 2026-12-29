@@ -1,4 +1,4 @@
-# MellowLang AI Compact Mode Guide (`@mai1` / `.mai`, v3.9.0)
+# MellowLang AI Compact Mode Guide (`@mai1` / `.mai`, v3.9.1)
 
 **AI Compact Mode** คือ syntax แบบที่สองของ MellowLang ที่ออกแบบมาสำหรับ **AI / Agent / Tool** เขียนและอ่านด้วยจำนวนตัวอักษรและ token ที่สั้นที่สุด โดยไม่มีปัญหา indentation — **ใช้ compiler, bytecode VM, และ Cranelift JIT/AOT ชุดเดียวกับโหมดมนุษย์ (`Clean end`) 100%** และแปลงไป-กลับได้แบบไม่เสียความหมาย:
 
@@ -26,7 +26,10 @@
 | AI Compact (`@mai1`) | Human Mode (Clean `end`) | หมายเหตุ |
 | --- | --- | --- |
 | `F name(a:i,b:i)->i{ ... }` | `function name(a: int, b: int) -> int ... end` | ฟังก์ชันปกติ |
-| `EF name(a:i)->i{ ... }` | `export function name(a: int) -> int ... end` | ฟังก์ชัน export (C ABI) |
+| `F f(x:i)->i=>x*2` | `function f(x: int) -> int\n    return x * 2\nend` | ฟังก์ชันคืนค่าบรรทัดเดียว (`EF ...=>...` ใช้ได้เช่นกัน) |
+| `EF name(a:i)->i{ ... }` | `export fn name(a: int) -> int ... end` | ฟังก์ชัน export (C ABI) |
+| `I mod as alias` | `import mod as alias` | นำเข้าโมดูล/แพ็กเกจ (รองรับ `I "pkg:..." as m`; ตัวแปรชื่อ `I` เช่น `I=10` ไม่ถูกแปลง) |
+| `(params)=>expr` | `fn(params): expr` | Inline lambda (รองรับ `()=>42`, `(x:i)=>x*2`, ซ้อน `(a)=>(b)=>a+b`) |
 | `S Name{x:i;y:i;F m(self){...}}` | `struct Name ... end` | Struct + method |
 | `E Name{Ok=1;Err=2}` | `enum Name ... end` | Enum |
 | `L x=10` / `L x:i=10` | `let x = 10` / `let x: int = 10` | ตัวแปรเปลี่ยนค่าได้ |
@@ -43,7 +46,7 @@
 | `B` / `N` | `break` / `continue` | ควบคุมลูป |
 | `P(a,b)` | `print(a, b)` | แสดงผล |
 | `;` | ขึ้นบรรทัดใหม่ | คั่นคำสั่งภายในบล็อกเดียวกัน |
-| `# comment` | `# comment` | คอมเมนต์ (อยู่บรรทัดแยกของตัวเอง) |
+| `# comment` | `# comment` | คอมเมนต์ทั้งแบบบรรทัดแยก และแบบ **inline ท้ายบรรทัด** (เช่น `L x=1 # note` หรือใน `[...]`/`{...}` หลายบรรทัด) |
 
 ### ตัวย่อชนิดข้อมูล (Type Hints — นอก `{}`/`[]` และ string)
 
@@ -139,7 +142,7 @@ P(classify(-1),classify(0),classify(3),state_name(State.Ok),cfg["env"],acc,i)
 mellow fmt --to-ai examples/quickstart.mellow > /tmp/quickstart.mai
 
 # รัน ตรวจแบบ JSON, เทส, และคอมไพล์เป็น Cranelift native binary ได้ตรง ๆ จาก .mai!
-# (ตั้งแต่ v3.9.0+ ข้อความ error ชี้กลับเลขบรรทัดจริงของไฟล์ .mai และรองรับ statement ยาวไม่จำกัด 1,024 bytes)
+# (ตั้งแต่ v3.9.1+ ข้อความ error ชี้กลับเลขบรรทัดจริงของไฟล์ .mai และรองรับ statement ยาวไม่จำกัด 1,024 bytes)
 mellow check --strict --json /tmp/quickstart.mai
 mellow test --json tests/
 mellow run /tmp/quickstart.mai
@@ -153,8 +156,18 @@ mellow check --strict --json /tmp/quickstart_human.mellow
 
 ---
 
-## 5. ข้อดีและข้อควรระวัง (v3.9.0)
+## 5. ข้อดี, การลด BPE Token และข้อควรระวัง (v3.9.x)
 
+- **ความเข้ากันได้ย้อนหลัง `@mai1`**: ไฟล์ `@mai1` เดิมที่ใช้ `import mod as alias`, `F f(){R x}`, `fn(x): ...`, `lambda x: ...` และ `# comment` บรรทัดแยกยังคงทำงานได้ 100%
+- **Item 4 (Operator & Type Spacing Optimization + Ambiguity Guards)**: ลดช่องว่างรอบตัวดำเนินการ (`+`, `-`, `*`, `/`, `%`, `<`, `>`, `&`, `|`, `^`, `=`, `,`, `:`, `==`, `!=`, `<=`, `>=`, `<<`, `>>`, `**`, `+=`..`>>=`, `->`, `=>`) และช่องว่างหลัง `:` / `->` สำหรับชนิดข้อมูลผู้ใช้ (`a:Vec2`, `->Vec2`) โดยคง string literals ไว้ตามเดิม และมี guard ป้องกันความกำกวม:
+  - `--` comment collision (`a - -1` -> `a- -1`, ไม่รวมเป็น `--`)
+  - `//` comment collision (`a / / b` -> `a/ /b`, ไม่รวมเป็น `//`)
+  - `* *` power collision (`a * *b` -> `a* *b`, ไม่รวมเป็น `**`)
+  - `! ` raise guard (`! "msg"` คงช่องว่างหลัง `!` แยกจาก `!=`)
+  - `..` / `..=` range และช่องว่างหลัง keyword ก่อน unary (`for x in -2..=2`, `[x for x in -2..=2 if -x<0]`)
+- **ผลวัด BPE Token จริง (Qwen2.5-Coder 151k BPE tokenizer, offline)**:
+  - **10-file `.mellow` corpus**: Human `6,200 B / 2,037 tok` -> `.mai` ก่อนปรับ Item 4 `4,720 B (-23.9%) / 1,810 tok (-11.1%)` -> `.mai` หลังปรับ Item 4 `4,547 B (-26.7%) / 1,725 tok (-15.3%)` (ลดเพิ่มอีก **-85 BPE tokens**)
+  - **Synthetic shorthand micro-corpus** (ครอบคลุม `I ... as ...`, `F/EF ...=>...`, `(params)=>body`, inline `# comment`): Human `759 B / 272 tok` -> `.mai` `498 B (-34.4%) / 228 tok (-16.2%)`
 - **Source Map อัตโนมัติ**: `mellow check [--json]`, `mellow lsp` และ runtime error บน `.mai` รายงานเลขบรรทัดจริงของไฟล์ `.mai` ไม่ใช่บรรทัดหลัง decode (ยกเว้นไฟล์ที่มี `import` ขยายบรรทัดเพิ่มจาก package)
 - **Dynamic Buffers**: `mellow_ai_encode.inc` และ `mellow_ai_decode.inc` ใช้ `FmtBuf` ทั้งหมด — รองรับ map/list หรือ statement ยาวหลาย KB โดยไม่ถูกตัดที่ 1,024 bytes
 - **Safe `K`/`Z` continuation**: `K` (`catch`) และ `Z` (`finally`) หลัง `}` จะถูกนับเป็น continuation เฉพาะเมื่อตามด้วยช่องว่าง, `{`, tab หรือจบไฟล์ จึงไม่ชนกับชื่อฟังก์ชันอย่าง `Key()` หรือ `Zero()`
@@ -168,11 +181,12 @@ mellow check --strict --json /tmp/quickstart_human.mellow
 Write MellowLang in AI Compact Mode (@mai1):
 Start with `@mai1`. Separate top-level items by newlines and inner statements with `;`.
 Blocks use `{}` (no indentation).
-Keywords: F=function, EF=export function, S=struct, E=enum, L=let, C=const,
+Keywords: I=import (... as ...), F=function, EF=export fn, S=struct, E=enum, L=let, C=const,
 R=return, ?=if, |=elif, :=else, @=for, W=while, M=match, ==case (close match with }}),
 T=try, K=catch, Z=finally, !=raise (space after !), B=break, N=continue, P=print.
+Shorthands: `F f(x:i)->i=>x*2` (or `EF ...=>...`) for single-expr functions, `(x)=>expr` for lambdas.
 Types after `:` or `->`: i=int, f=float, s=str, b=bool, n=none, a=any, ls=list, mp=map.
-Put `# comment` on its own line.
+`# comment` works on its own line or inline at the end of a line.
 Verify with `mellow check --strict --json <file.mai>` and `mellow test --json`.
 Always convert to human mode with `mellow fmt --to-human` before committing to git.
 ```

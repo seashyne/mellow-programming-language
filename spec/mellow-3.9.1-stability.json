@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "language": "Mellow Programming Language",
+  "version": "3.9.1",
+  "profile": "core",
+  "status": "released",
+  "goal": "AI Compact Mode (.mai / @mai1) upgrade: dynamic buffers, exact source maps, safe K/Z continuations, BPE token-saving compaction, and four new shorthands",
+  "baseline": {
+    "version": "3.0",
+    "manifest": "spec/mellow-3.0-stability.json",
+    "normative_document": "docs/LANGUAGE_SPEC_3_0.md"
+  },
+  "canonical_guide": "docs/CANONICAL_SYNTAX.md",
+  "ai_syntax_guide": "docs/AI_SYNTAX.md",
+  "alias_guide": "docs/ALIASES.md",
+  "entrypoint": "SPEC.md",
+  "stable_core": "docs/STABLE_CORE.md",
+  "experimental_index": "docs/experimental/README.md",
+  "previous_patch": "spec/mellow-3.9.0-stability.json",
+  "v3_track": "spec/mellow-3.0-stability.json",
+  "added_in_3_9_1": [
+    "Dynamic FmtBuf buffers across AI Compact Mode encoder/decoder (removes 1,024-byte statement cap)",
+    "Exact decoded_line -> ai_line source map for .mai diagnostics across check --json, lsp, and runtime MSourceSpan",
+    "Safe K/Z continuation check after '}' (ai_is_cont_after_close) so Key()/Zero() never swallow end",
+    "Four backward-compatible @mai1 shorthands: import alias (I ... as ...), single-expression function (F/EF ...=>...), inline lambda ((params)=>body), and inline # comments",
+    "BPE token-aware whitespace compaction (ai_compact_spaces_fb), cutting Qwen2.5-Coder tokens -15.3% vs .mellow on the 10-file corpus"
+  ],
+  "required_gates": [
+    "tests/native",
+    "native-safety",
+    "native-fuzzer",
+    "native-arm64-ci",
+    "native-macos-x64",
+    "native-macos-arm64",
+    "vscode-extension"
+  ]
+}
