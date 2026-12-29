@@ -1,4 +1,4 @@
-# MellowLang AI Compact Mode Guide (`@mai1` / `.mai`, v3.9.1)
+# MellowLang AI Compact Mode Guide (`@mai1` / `.mai`, v3.10.0)
 
 **AI Compact Mode** คือ syntax แบบที่สองของ MellowLang ที่ออกแบบมาสำหรับ **AI / Agent / Tool** เขียนและอ่านด้วยจำนวนตัวอักษรและ token ที่สั้นที่สุด โดยไม่มีปัญหา indentation — **ใช้ compiler, bytecode VM, และ Cranelift JIT/AOT ชุดเดียวกับโหมดมนุษย์ (`Clean end`) 100%** และแปลงไป-กลับได้แบบไม่เสียความหมาย:
 
@@ -142,7 +142,7 @@ P(classify(-1),classify(0),classify(3),state_name(State.Ok),cfg["env"],acc,i)
 mellow fmt --to-ai examples/quickstart.mellow > /tmp/quickstart.mai
 
 # รัน ตรวจแบบ JSON, เทส, และคอมไพล์เป็น Cranelift native binary ได้ตรง ๆ จาก .mai!
-# (ตั้งแต่ v3.9.1+ ข้อความ error ชี้กลับเลขบรรทัดจริงของไฟล์ .mai และรองรับ statement ยาวไม่จำกัด 1,024 bytes)
+# (ตั้งแต่ v3.10.0+ ข้อความ error ชี้กลับเลขบรรทัดจริงของไฟล์ .mai และรองรับ statement ยาวไม่จำกัด 1,024 bytes)
 mellow check --strict --json /tmp/quickstart.mai
 mellow test --json tests/
 mellow run /tmp/quickstart.mai
@@ -168,7 +168,8 @@ mellow check --strict --json /tmp/quickstart_human.mellow
 - **ผลวัด BPE Token จริง (Qwen2.5-Coder 151k BPE tokenizer, offline)**:
   - **10-file `.mellow` corpus**: Human `6,200 B / 2,037 tok` -> `.mai` ก่อนปรับ Item 4 `4,720 B (-23.9%) / 1,810 tok (-11.1%)` -> `.mai` หลังปรับ Item 4 `4,547 B (-26.7%) / 1,725 tok (-15.3%)` (ลดเพิ่มอีก **-85 BPE tokens**)
   - **Synthetic shorthand micro-corpus** (ครอบคลุม `I ... as ...`, `F/EF ...=>...`, `(params)=>body`, inline `# comment`): Human `759 B / 272 tok` -> `.mai` `498 B (-34.4%) / 228 tok (-16.2%)`
-- **Source Map อัตโนมัติ**: `mellow check [--json]`, `mellow lsp` และ runtime error บน `.mai` รายงานเลขบรรทัดจริงของไฟล์ `.mai` ไม่ใช่บรรทัดหลัง decode (ยกเว้นไฟล์ที่มี `import` ขยายบรรทัดเพิ่มจาก package)
+- **Source Map ระดับ Line + Column และรองรับ `import`**: `mellow check [--json]`, `mellow lsp` และ runtime error บน `.mai` รายงานทั้งเลขบรรทัดและคอลัมน์จริงของคำสั่งย่อยหลัง `;` และยังทำงานได้แม้ไฟล์ `.mai` มีการขยายบรรทัดจาก `import` แพ็กเกจ
+- **Functional List Pipelines**: ใช้คู่กับ lambda ย่อได้โดยตรง เช่น `prices.filter((x)=>x>100).map((x)=>x*1.07).sum()` และ `xs.fold(0,(a,x)=>a+x)`
 - **Dynamic Buffers**: `mellow_ai_encode.inc` และ `mellow_ai_decode.inc` ใช้ `FmtBuf` ทั้งหมด — รองรับ map/list หรือ statement ยาวหลาย KB โดยไม่ถูกตัดที่ 1,024 bytes
 - **Safe `K`/`Z` continuation**: `K` (`catch`) และ `Z` (`finally`) หลัง `}` จะถูกนับเป็น continuation เฉพาะเมื่อตามด้วยช่องว่าง, `{`, tab หรือจบไฟล์ จึงไม่ชนกับชื่อฟังก์ชันอย่าง `Key()` หรือ `Zero()`
 - **ขอบเขตที่ยังแชร์กับ `.mellow`**: ซ้อน block ลึกสุด 64 ชั้น, closures capture by value, และยังแนะนำให้เก็บโค้ดหลักใน Git เป็น `.mellow`

@@ -1,110 +1,3 @@
-static char *read_text_file(const char *path) {
-    FILE *f;
-    long size;
-    char *source;
-    if (!path) return NULL;
-    f = fopen(path, "rb");
-    if (!f) return NULL;
-    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return NULL; }
-    size = ftell(f);
-    if (size < 0) { fclose(f); return NULL; }
-    if (fseek(f, 0, SEEK_SET) != 0) { fclose(f); return NULL; }
-    source = (char *)calloc((size_t)size + 1u, 1u);
-    if (!source) { fclose(f); return NULL; }
-    if (fread(source, 1, (size_t)size, f) != (size_t)size) {
-        free(source);
-        fclose(f);
-        return NULL;
-    }
-    fclose(f);
-    return source;
-}
-
-static int path_already_imported(char imported[][1024], int imported_count, const char *path) {
-    int i;
-    for (i = 0; i < imported_count; ++i)
-        if (strcmp(imported[i], path) == 0) return 1;
-    return 0;
-}
-
-static int append_text(char **out, size_t *len, size_t *cap, const char *text) {
-    size_t n = strlen(text);
-    char *grown;
-    if (*len + n + 2u > *cap) {
-        size_t next = *cap ? *cap * 2u : 4096u;
-        while (*len + n + 2u > next) next *= 2u;
-        grown = (char *)realloc(*out, next);
-        if (!grown) return 0;
-        *out = grown;
-        *cap = next;
-    }
-    memcpy(*out + *len, text, n);
-    *len += n;
-    if (*len == 0 || (*out)[*len - 1] != '\n') (*out)[(*len)++] = '\n';
-    (*out)[*len] = '\0';
-    return 1;
-}
-
-static int expand_package_imports_into(
-    const char *source,
-    const char *source_name,
-    int depth,
-    char imported[][1024],
-    int *imported_count,
-    char **out,
-    size_t *out_len,
-    size_t *out_cap
-) {
-    const char *p = source;
-    const char *start = source;
-    if (depth > 8) return 1;
-    while (1) {
-        if (*p == '\n' || *p == '\0') {
-            size_t n = (size_t)(p - start);
-            char line[512];
-            char module[128];
-            if (n >= sizeof(line)) n = sizeof(line) - 1;
-            memcpy(line, start, n);
-            line[n] = '\0';
-            if (parse_import_module_name(line, module, sizeof(module)) && !line_module_is_builtin(module)) {
-                char resolved[1024];
-                if (mellowrt_resolve_package_entry(source_name, module, resolved, sizeof(resolved)) &&
-                    !path_already_imported(imported, *imported_count, resolved) &&
-                    *imported_count < 32) {
-                    char *pkg_source;
-                    snprintf(imported[*imported_count], 1024, "%s", resolved);
-                    (*imported_count)++;
-                    pkg_source = read_text_file(resolved);
-                    if (pkg_source) {
-                        if (!expand_package_imports_into(pkg_source, resolved, depth + 1, imported, imported_count, out, out_len, out_cap)) {
-                            free(pkg_source);
-                            return 0;
-                        }
-                        free(pkg_source);
-                    }
-                }
-            }
-            if (*p == '\0') break;
-            start = p + 1;
-        }
-        p++;
-    }
-    return append_text(out, out_len, out_cap, source);
-}
-
-static char *expand_package_imports(const char *source, const char *source_name) {
-    char imported[32][1024];
-    int imported_count = 0;
-    char *out = NULL;
-    size_t out_len = 0, out_cap = 0;
-    memset(imported, 0, sizeof(imported));
-    if (!expand_package_imports_into(source, source_name, 0, imported, &imported_count, &out, &out_len, &out_cap)) {
-        free(out);
-        return NULL;
-    }
-    return out;
-}
-
 static int scan_functions(Compiler *c) {
     int i;
     for(i=0;i<c->line_count;++i){
@@ -190,14 +83,16 @@ int mellow_compile_source(const char *source,const char *source_name,MNativeProg
     char *expanded_source = NULL;
     char *decoded_ai = NULL;
     int *ai_line_map = NULL;
+    int *ai_col_map = NULL;
     size_t ai_line_count = 0;
+    int prefix_lines = 0;
     memset(&c,0,sizeof(c));memset(out,0,sizeof(*out));
     c.error=error;c.error_cap=error_cap;c.scope=&c.globals;c.current_line=1;c.current_col=0;c.source_name=source_name;c.source_text=source;
     if(error&&error_cap)error[0]='\0';
     if(mellow_is_ai_source(source, source_name)){
         size_t dlen = 0;
         const char *orig_ai = source;
-        if(!mellow_decode_ai_source_mapped(source, &decoded_ai, &dlen, &ai_line_map, &ai_line_count)){
+        if(!mellow_decode_ai_source_mapped_ex(source, &decoded_ai, &dlen, &ai_line_map, &ai_col_map, &ai_line_count)){
             set_error(&c,"failed to decode AI compact source");
             goto fail;
         }
@@ -205,11 +100,14 @@ int mellow_compile_source(const char *source,const char *source_name,MNativeProg
         c.source_text = decoded_ai;
         c.ai_source_text = orig_ai;
     }
-    expanded_source = expand_package_imports(source, source_name ? source_name : "<memory>");
+    expanded_source = expand_package_imports_with_offset(source, source_name ? source_name : "<memory>", &prefix_lines);
     if(!expanded_source){set_error(&c,"package import expansion failed");goto fail;}
-    if(ai_line_map && strcmp(expanded_source, decoded_ai) == 0){
+    c.source_text = expanded_source;
+    if(ai_line_map){
         c.ai_line_map = ai_line_map;
+        c.ai_col_map = ai_col_map;
         c.ai_line_count = ai_line_count;
+        c.ai_line_offset = prefix_lines;
     }
     if(!split_lines(&c,expanded_source)||!normalize_lua_blocks(&c)||!scan_structs_and_enums(&c)||!scan_top_level_globals_and_consts(&c)||!scan_functions(&c))goto fail;
     jump_main=emit(&c,MOP_JUMP,0,0,0);
@@ -270,9 +168,16 @@ int mellow_compile_source(const char *source,const char *source_name,MNativeProg
     }
     if (c.ai_line_map) {
         for (size_t s = 0; s < c.span_len; ++s) {
-            uint32_t sl = c.spans[s].start_line, el = c.spans[s].end_line;
-            if (sl >= 1 && (size_t)sl <= c.ai_line_count) c.spans[s].start_line = (uint32_t)c.ai_line_map[sl - 1];
-            if (el >= 1 && (size_t)el <= c.ai_line_count) c.spans[s].end_line = (uint32_t)c.ai_line_map[el - 1];
+            int si = (int)c.spans[s].start_line - c.ai_line_offset - 1;
+            int ei = (int)c.spans[s].end_line - c.ai_line_offset - 1;
+            if (si >= 0 && (size_t)si < c.ai_line_count) {
+                c.spans[s].start_line = (uint32_t)c.ai_line_map[si];
+                if (c.ai_col_map) c.spans[s].start_col = (uint32_t)c.ai_col_map[si];
+            }
+            if (ei >= 0 && (size_t)ei < c.ai_line_count) {
+                c.spans[s].end_line = (uint32_t)c.ai_line_map[ei];
+                if (c.ai_col_map) c.spans[s].end_col = (uint32_t)c.ai_col_map[ei];
+            }
         }
     }
     for(i=0;i<c.line_count;++i)free(c.lines[i].text);
@@ -280,6 +185,7 @@ int mellow_compile_source(const char *source,const char *source_name,MNativeProg
     free(expanded_source);
     free(decoded_ai);
     free(ai_line_map);
+    free(ai_col_map);
     return 1;
 fail:
     for(i=0;i<c.line_count;++i)free(c.lines[i].text);
@@ -289,6 +195,7 @@ fail:
     free(expanded_source);
     free(decoded_ai);
     free(ai_line_map);
+    free(ai_col_map);
     return 0;
 }
 

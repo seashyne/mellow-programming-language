@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.10.0 - 2026-12-29
+
+### Added
+- **Functional List Methods (`native/standalone/src/mellowc_hof.inc`, `mellowrt_std_list_sum.inc`)**:
+  - Added `xs.map(fn)`, `xs.filter(fn)`, `xs.fold(init, fn)` / `xs.reduce(init, fn)`, and `xs.sum([start])` (plus `list.map`, `list.filter`, `list.fold`, `list.reduce`, `list.sum`), supporting named functions, inline lambdas, lexical closures, global receivers inside functions, and fluent chaining across `.mellow` and `.mai`.
+- **`mellow lsp` Tier 2 & VS Code `.mai` Grammar (`native/standalone/src/mellow_lsp_nav.inc`, `vscode-extension/syntaxes/mellowlang.tmLanguage.json`)**:
+  - Added `textDocument/hover` and `textDocument/definition` across both `.mellow` and `.mai` documents.
+  - Added `@mai1` directive, `=>`, compact statement prefixes, compact type hints, and method highlighting rules in `mellowlang.tmLanguage.json`.
+- **Column-Accurate & Import-Aware `.mai` Source Maps (`mellow_ai_decode.inc`, `mellowc_imports.inc`, `mellowc_diag.inc`)**:
+  - Added `mellow_decode_ai_source_mapped_ex()` tracking 1-based statement columns (`cmap`) and token-refined error columns on packed `;`-separated `.mai` lines across compile, canonical, LSP, and runtime `MSourceSpan` diagnostics.
+  - Preserved `.mai` line/column source maps even when `expand_package_imports_with_offset()` prepends imported package code.
+- **Tests**:
+  - Added `tests/native/test_v310_tier1.py` covering functional list methods, LSP hover/definition on `.mellow` & `.mai`, column/import `.mai` source maps, and TextMate grammar scopes.
+
 ## 3.9.1 - 2026-12-29
 
 ### Added

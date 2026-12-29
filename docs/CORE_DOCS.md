@@ -1,4 +1,4 @@
-# Core Documentation Index (3.9.1)
+# Core Documentation Index (3.10.0)
 
 Documents in this index define or support the **stable core** release line.
 
@@ -8,7 +8,7 @@ Documents in this index define or support the **stable core** release line.
 - [`LANGUAGE_SPEC_3_0.md`](LANGUAGE_SPEC_3_0.md) (normative v3)
 - [`LANGUAGE_SPEC_2_9.md`](LANGUAGE_SPEC_2_9.md) (frozen 2.9 baseline)
 - [`../spec/mellow-3.0-stability.json`](../spec/mellow-3.0-stability.json)
-- [`../spec/mellow-3.9.1-stability.json`](../spec/mellow-3.9.1-stability.json)
+- [`../spec/mellow-3.10.0-stability.json`](../spec/mellow-3.10.0-stability.json)
 - [`../spec/mellow-3.8.0-stability.json`](../spec/mellow-3.8.0-stability.json)
 - [`../spec/mellow-3.7.0-stability.json`](../spec/mellow-3.7.0-stability.json)
 - [`../spec/mellow-3.6.0-stability.json`](../spec/mellow-3.6.0-stability.json)

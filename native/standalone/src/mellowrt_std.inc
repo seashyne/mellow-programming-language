@@ -13,6 +13,7 @@
 #include "mellowrt_std_part2.inc"
 #include "mellowrt_std_part3.inc"
 #include "mellowrt_std_list_set.inc"
+#include "mellowrt_std_list_sum.inc"
 #include "mellowrt_std_str_slice.inc"
 #include "mellowrt_std_part4.inc"
 #include "mellowrt_std_part5.inc"

@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "language": "Mellow Programming Language",
+  "version": "3.10.0",
+  "profile": "core",
+  "status": "released",
+  "goal": "Functional List Methods (.map/.filter/.fold/.sum), LSP Tier-2 Navigation (hover & go-to-definition + .mai TextMate grammar), and Column-Accurate + Import-Aware .mai Source Maps",
+  "baseline": {
+    "version": "3.0",
+    "manifest": "spec/mellow-3.0-stability.json",
+    "normative_document": "docs/LANGUAGE_SPEC_3_0.md"
+  },
+  "canonical_guide": "docs/CANONICAL_SYNTAX.md",
+  "ai_syntax_guide": "docs/AI_SYNTAX.md",
+  "alias_guide": "docs/ALIASES.md",
+  "entrypoint": "SPEC.md",
+  "stable_core": "docs/STABLE_CORE.md",
+  "experimental_index": "docs/experimental/README.md",
+  "previous_patch": "spec/mellow-3.9.1-stability.json",
+  "v3_track": "spec/mellow-3.0-stability.json",
+  "added_in_3_10_0": [
+    "Functional list methods: xs.map(fn), xs.filter(fn), xs.fold(init, fn) / xs.reduce(init, fn), and xs.sum([start]) (plus list.map / list.filter / list.fold / list.sum)",
+    "LSP Tier-2 navigation (`textDocument/hover` and `textDocument/definition`) supporting both .mellow and .mai documents (mellow_lsp_nav.inc)",
+    "Dedicated @mai1 / .mai and functional method scopes in VS Code TextMate grammar (mellowlang.tmLanguage.json)",
+    "Column-accurate .mai source maps (smap + cmap) across compile, canonical, LSP, and runtime diagnostics, preserved even when .mai imports installed packages"
+  ],
+  "required_gates": [
+    "tests/native",
+    "native-safety",
+    "native-fuzzer",
+    "native-arm64-ci",
+    "native-macos-x64",
+    "native-macos-arm64",
+    "vscode-extension"
+  ]
+}

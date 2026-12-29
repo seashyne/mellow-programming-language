@@ -287,6 +287,7 @@ static int std_list_syscall(MellowRuntimeContext *ctx, int id, const MValue *arg
         *out = std_clone(&args[0]);
         std_list_append(out, std_clone(&args[1]));
         return 1;
+    case 242: return std_list_sum_syscall(args, argc, out);
     default:
         break;
     }

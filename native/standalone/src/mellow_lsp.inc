@@ -106,6 +106,7 @@ static void lsp_send_completions(const char *id) {
         "end", "none", "true", "false", "and", "or", "not", "import", "as",
         "print", "len", "int", "float", "str", "type", "range", "abs", "min", "max",
         "push", "pop", "insert", "remove", "sort", "sorted", "reverse", "reversed",
+        "map", "filter", "fold", "reduce", "sum",
         "contains", "has", "find", "count", "any", "all", "trim", "upper", "lower",
         "split", "join", "replace", "starts_with", "ends_with", NULL
     };
@@ -175,6 +176,8 @@ int mellow_lsp_cli(int argc, char **argv) {
             fb_puts(&b, "{\"jsonrpc\":\"2.0\",\"id\":");
             fb_puts(&b, id);
             fb_puts(&b, ",\"result\":{\"capabilities\":{\"textDocumentSync\":1,"
+                        "\"hoverProvider\":true,"
+                        "\"definitionProvider\":true,"
                         "\"documentFormattingProvider\":true,"
                         "\"completionProvider\":{\"triggerCharacters\":[\".\"]}},"
                         "\"serverInfo\":{\"name\":\"mellow-lsp\",\"version\":\"");
@@ -207,6 +210,14 @@ int mellow_lsp_cli(int argc, char **argv) {
             free(uri);
         } else if (method && strcmp(method, "textDocument/completion") == 0 && has_id) {
             lsp_send_completions(id);
+        } else if (method && strcmp(method, "textDocument/hover") == 0 && has_id) {
+            char *uri = lsp_get_str(msg, "uri");
+            lsp_send_hover(id, uri, msg);
+            free(uri);
+        } else if (method && strcmp(method, "textDocument/definition") == 0 && has_id) {
+            char *uri = lsp_get_str(msg, "uri");
+            lsp_send_definition(id, uri, msg);
+            free(uri);
         } else if (has_id) {
             char buf[128];
             int n = snprintf(buf, sizeof(buf), "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":null}", id);

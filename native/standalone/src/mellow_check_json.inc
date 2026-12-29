@@ -48,10 +48,11 @@ static void diag_push(MDiagList *list, int line, int col,
 }
 
 static void canon_report_diag(const char *path, int line, const char *msg, int *issues) {
+    int col = g_canon_cur_col > 0 ? g_canon_cur_col : 1;
     if (g_canon_collector) {
-        diag_push(g_canon_collector, line, 1, "warning", "canonical", msg);
+        diag_push(g_canon_collector, line, col, "warning", "canonical", msg);
     } else if (*issues < 50) {
-        fprintf(stderr, "%s:%d:1: canonical error: %s\n", path, line, msg);
+        fprintf(stderr, "%s:%d:%d: canonical error: %s\n", path, line, col, msg);
     }
     (*issues)++;
 }
@@ -89,12 +90,13 @@ static void diag_parse_compile_error(const char *err, MDiagList *list) {
 static int canon_collect_source(const char *source, const char *path, MDiagList *list) {
     if (!source) return -1;
     char *decoded = NULL;
-    int *ai_map = NULL;
+    int *ai_map = NULL, *ai_cmap = NULL;
     size_t ai_map_len = 0;
     if (mellow_is_ai_source(source, path)) {
         size_t dlen = 0;
-        if (!mellow_decode_ai_source_mapped(source, &decoded, &dlen, &ai_map, &ai_map_len) || !decoded) {
+        if (!mellow_decode_ai_source_mapped_ex(source, &decoded, &dlen, &ai_map, &ai_cmap, &ai_map_len) || !decoded) {
             free(ai_map);
+            free(ai_cmap);
             return -1;
         }
         source = decoded;
@@ -111,9 +113,11 @@ static int canon_collect_source(const char *source, const char *path, MDiagList 
             if (len >= sizeof(line)) len = sizeof(line) - 1;
             memcpy(line, start, len);
             line[len] = '\0';
-            int rep_line = (ai_map && line_num >= 1 && (size_t)line_num <= ai_map_len)
-                               ? ai_map[line_num - 1] : line_num;
+            int has_m = (ai_map && line_num >= 1 && (size_t)line_num <= ai_map_len);
+            int rep_line = has_m ? ai_map[line_num - 1] : line_num;
+            g_canon_cur_col = (has_m && ai_cmap) ? ai_cmap[line_num - 1] : 1;
             canon_check_line(path ? path : "<memory>", rep_line, line, &issues);
+            g_canon_cur_col = 1;
             if (*p == '\0') break;
             start = ++p;
             line_num++;
@@ -123,6 +127,7 @@ static int canon_collect_source(const char *source, const char *path, MDiagList 
     }
     g_canon_collector = saved;
     free(ai_map);
+    free(ai_cmap);
     free(decoded);
     return issues;
 }

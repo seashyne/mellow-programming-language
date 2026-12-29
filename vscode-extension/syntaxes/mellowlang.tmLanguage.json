@@ -8,6 +8,9 @@
       "include": "#strings"
     },
     {
+      "include": "#ai_compact"
+    },
+    {
       "include": "#numbers"
     },
     {
@@ -15,6 +18,9 @@
     },
     {
       "include": "#builtins"
+    },
+    {
+      "include": "#methods"
     },
     {
       "include": "#modules"
@@ -66,6 +72,34 @@
         }
       ]
     },
+    "ai_compact": {
+      "patterns": [
+        {
+          "name": "keyword.other.directive.mai.mellow",
+          "match": "^\\s*@mai1\\b"
+        },
+        {
+          "name": "keyword.operator.fat-arrow.mellow",
+          "match": "=>"
+        },
+        {
+          "name": "keyword.control.mai.mellow",
+          "match": "(?:^|(?<=[;{}]))\\s*(EF|F|S|E|L|C|R|W|M|T|K|Z|B|N|I)\\b"
+        },
+        {
+          "name": "support.function.builtin.mai.mellow",
+          "match": "(?:^|(?<=[;{}]))\\s*P(?=\\()"
+        },
+        {
+          "name": "keyword.control.branch.mai.mellow",
+          "match": "(?:^|(?<=[;{}]))\\s*(\\?|\\||:|@|!(?=\\s))"
+        },
+        {
+          "name": "storage.type.mai.mellow",
+          "match": "(?<=:|->)\\s*\\b(i|f|s|b|n|a|ls|mp)\\b"
+        }
+      ]
+    },
     "numbers": {
       "patterns": [
         {
@@ -94,7 +128,15 @@
       "patterns": [
         {
           "name": "support.function.builtin.mellow",
-          "match": "\\b(print|println|write|input|readline|read_line|ask|args|argv|cwd|sleep_ms|exit|len|str|type|abs|floor|ceil|sqrt|min|max|range|clock_ms|getenv|gc_collect|gc_stats|spawn|yield|channel|send|recv)\\b(?=\\s*\\()"
+          "match": "\\b(print|println|write|input|readline|read_line|ask|args|argv|cwd|sleep_ms|exit|len|int|float|str|type|abs|floor|ceil|sqrt|min|max|range|clock_ms|getenv|gc_collect|gc_stats|spawn|yield|channel|send|recv)\\b(?=\\s*\\()"
+        }
+      ]
+    },
+    "methods": {
+      "patterns": [
+        {
+          "name": "entity.name.function.method.mellow",
+          "match": "(?<=\\.)\\b(map|filter|fold|reduce|sum|push|pop|insert|remove|sort|sorted|reverse|reversed|contains|has|find|count|any|all|trim|upper|lower|split|join|replace|starts_with|ends_with|len|enumerate|zip)\\b(?=\\s*\\()"
         }
       ]
     },
@@ -102,7 +144,7 @@
       "patterns": [
         {
           "name": "support.module.mellow",
-          "match": "\\b(io|sys|math|time|gc|thread|chan)\\b(?=\\.)"
+          "match": "\\b(io|sys|math|time|gc|thread|chan|list|string|map|json|assert)\\b(?=\\.)"
         }
       ]
     },
@@ -110,7 +152,7 @@
       "patterns": [
         {
           "name": "storage.type.mellow",
-          "match": "\\b(int|float|str|bool|list|map|any|i64|f64|string|number|vec|vec2|vec3|vec4)\\b"
+          "match": "\\b(int|float|str|bool|list|map|any|none|i64|f64|string|number|vec|vec2|vec3|vec4)\\b"
         }
       ]
     }

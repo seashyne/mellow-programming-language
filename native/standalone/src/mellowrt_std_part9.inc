@@ -123,7 +123,7 @@ static int std_misc_syscall(MellowRuntimeContext *ctx, int id, const MValue *arg
 static int mellowrt_std_syscall(MellowRuntimeContext *ctx, int id, const MValue *args,
                                 size_t argc, MValue *out_result) {
     if (id >= 200 && id <= 217) return std_string_syscall(ctx, id, args, argc, out_result);
-    if (id >= 220 && id <= 241) return std_list_syscall(ctx, id, args, argc, out_result);
+    if (id >= 220 && id <= 242) return std_list_syscall(ctx, id, args, argc, out_result);
     if (id >= 245 && id <= 249) return std_map_syscall(ctx, id, args, argc, out_result);
     if (id >= 252 && id <= 263) return std_type_syscall(ctx, id, args, argc, out_result);
     if (id == 266) return std_json_syscall(ctx, id, args, argc, out_result);

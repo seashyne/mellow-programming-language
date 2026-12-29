@@ -50,15 +50,47 @@ int diag_compute_col(Compiler *c, int line_num, const char *expr_text, const cha
     return expr_off > 0 ? expr_off + 1 : 1;
 }
 
+static int diag_refine_ai_col(const char *dec_src, int dec_line, int dec_col,
+                              const char *ai_src, int ai_line, int base_col) {
+    if (base_col < 1) base_col = 1;
+    if (!dec_src || !ai_src || dec_col <= 1) return base_col;
+    char dec_buf[256], ai_buf[512];
+    if (!diag_extract_line(dec_src, dec_line, dec_buf, sizeof(dec_buf)) ||
+        !diag_extract_line(ai_src, ai_line, ai_buf, sizeof(ai_buf))) return base_col;
+    size_t dlen = strlen(dec_buf), alen = strlen(ai_buf);
+    if ((size_t)(dec_col - 1) >= dlen || (size_t)(base_col - 1) >= alen) return base_col;
+    const char *tok = dec_buf + (dec_col - 1);
+    size_t tlen = 0;
+    if (isalpha((unsigned char)*tok) || *tok == '_') {
+        while (isalnum((unsigned char)tok[tlen]) || tok[tlen] == '_') tlen++;
+    } else if (*tok && !isspace((unsigned char)*tok)) {
+        tlen = 1;
+    }
+    if (tlen == 0 || tlen >= 64) return base_col;
+    char needle[64];
+    memcpy(needle, tok, tlen);
+    needle[tlen] = '\0';
+    const char *search = ai_buf + (base_col - 1);
+    const char *semi = strchr(search, ';');
+    const char *hit = strstr(search, needle);
+    if (hit && (!semi || hit < semi)) return (int)(hit - ai_buf) + 1;
+    return base_col;
+}
+
 void set_error_at(Compiler *c, int line, int col, const char *message) {
     if (!c || !c->error || !c->error_cap || c->error[0]) return;
     if (line < 1) line = 1;
     if (col < 1) col = 1;
     const char *snippet_src = c->source_text;
-    if (c->ai_line_map && line >= 1 && (size_t)line <= c->ai_line_count) {
-        line = c->ai_line_map[line - 1];
-        col = 1;
-        if (c->ai_source_text) snippet_src = c->ai_source_text;
+    if (c->ai_line_map) {
+        int idx = line - c->ai_line_offset - 1;
+        if (idx >= 0 && (size_t)idx < c->ai_line_count) {
+            int ai_ln = c->ai_line_map[idx];
+            int base_col = c->ai_col_map ? c->ai_col_map[idx] : 1;
+            col = diag_refine_ai_col(c->source_text, line, col, c->ai_source_text, ai_ln, base_col);
+            line = ai_ln;
+            if (c->ai_source_text) snippet_src = c->ai_source_text;
+        }
     }
     const char *name = c->source_name ? c->source_name : "<memory>";
     int written = snprintf(c->error, c->error_cap, "%s:%d:%d: syntax error: %s",

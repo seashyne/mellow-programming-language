@@ -63,6 +63,7 @@ static int lookup_builtin_method(int recv_type, const char *name, size_t len,
         {"reversed",    237, 0, 0, MTYPE_LIST,    0},
         {"any",         238, 0, 0, MTYPE_UNKNOWN, 0},
         {"all",         239, 0, 0, MTYPE_UNKNOWN, 0},
+        {"sum",         242, 0, 1, MTYPE_UNKNOWN, 0},
         {NULL, 0, 0, 0, 0, 0}
     };
     if (len == 8 && memcmp(name, "contains", 8) == 0) {
@@ -111,6 +112,8 @@ static int emit_builtin_method_call_args(Expr *e, int syscall_id, int min_args, 
     return emit(c, MOP_SYSCALL, syscall_id, argc, 1) >= 0;
 }
 
+#include "mellowc_hof.inc"
+
 static int try_compile_builtin_method_call(Expr *e, const Token *tok, int *handled, int *out_type) {
     Compiler *c = e->compiler;
     *handled = 0;
@@ -121,14 +124,34 @@ static int try_compile_builtin_method_call(Expr *e, const Token *tok, int *handl
     const char *mname = dot + 1;
     size_t mlen = tok->len - root_len - 1;
     if (memchr(mname, '.', mlen)) return 1;
+    int hof_k = lookup_hof_kind(mname, mlen);
     int slot = scope_find(c->scope, tok->start, root_len);
-    if (slot < 0 || c->scope->struct_id[slot] >= 0) return 1;
-    int recv_type = method_type_from_scope(c, slot);
+    int is_global = 0;
+    if (slot < 0 && c->scope != &c->globals) {
+        int gslot = scope_find(&c->globals, tok->start, root_len);
+        if (gslot >= 0) { slot = gslot; is_global = 1; }
+    }
+    if (slot < 0 && hof_k != MHOF_NONE && root_len == 4 && memcmp(tok->start, "list", 4) == 0) {
+        if (!emit_hof_method(e, hof_k, 0, out_type)) return 0;
+        *handled = 1;
+        return 1;
+    }
+    Scope *owner = is_global ? &c->globals : c->scope;
+    if (slot < 0 || owner->struct_id[slot] >= 0) return 1;
+    if (is_global) c->uses_globals = 1;
+    if (hof_k != MHOF_NONE) {
+        if (emit(c, is_global ? MOP_LOAD_GLOBAL : MOP_LOAD_LOCAL, slot, 0, 0) < 0) return 0;
+        if (!emit_hof_method(e, hof_k, 1, out_type)) return 0;
+        *handled = 1;
+        return 1;
+    }
+    int recv_type = is_global ? method_type_from_name(c->globals.var_type[slot])
+                              : method_type_from_scope(c, slot);
     int ret_type = MTYPE_UNKNOWN, min_a = 0, max_a = 0, is_mut = 0;
     int sys_id = lookup_builtin_method(recv_type, mname, mlen, &ret_type, &min_a, &max_a, &is_mut);
     if (!sys_id) return 1;
     (void)is_mut;
-    if (emit(c, MOP_LOAD_LOCAL, slot, 0, 0) < 0) return 0;
+    if (emit(c, is_global ? MOP_LOAD_GLOBAL : MOP_LOAD_LOCAL, slot, 0, 0) < 0) return 0;
     if (!emit_builtin_method_call_args(e, sys_id, min_a, max_a)) return 0;
     *out_type = ret_type;
     *handled = 1;

@@ -60,6 +60,7 @@ static void canon_strip_strings_and_comment(const char *src, char *out, size_t c
 
 typedef struct MDiagList MDiagList;
 static MDiagList *g_canon_collector = NULL;
+static int g_canon_cur_col = 1;
 
 static void canon_report_diag(const char *path, int line, const char *msg, int *issues);
 
@@ -139,14 +140,14 @@ int mellow_check_canonical_file(const char *path) {
         fprintf(stderr, "cannot open %s\n", path ? path : "<null>");
         return -1;
     }
-    int *ai_map = NULL;
+    int *ai_map = NULL, *ai_cmap = NULL;
     size_t ai_map_len = 0;
     if (mellow_is_ai_source(source, path)) {
         char *decoded = NULL;
         size_t dlen = 0;
-        int ok = mellow_decode_ai_source_mapped(source, &decoded, &dlen, &ai_map, &ai_map_len);
+        int ok = mellow_decode_ai_source_mapped_ex(source, &decoded, &dlen, &ai_map, &ai_cmap, &ai_map_len);
         free(source);
-        if (!ok || !decoded) { free(ai_map); return -1; }
+        if (!ok || !decoded) { free(ai_map); free(ai_cmap); return -1; }
         source = decoded;
     }
     int issues = 0, line_num = 1;
@@ -159,9 +160,11 @@ int mellow_check_canonical_file(const char *path) {
             if (len >= sizeof(line)) len = sizeof(line) - 1;
             memcpy(line, start, len);
             line[len] = '\0';
-            int rep_line = (ai_map && line_num >= 1 && (size_t)line_num <= ai_map_len)
-                               ? ai_map[line_num - 1] : line_num;
+            int has_m = (ai_map && line_num >= 1 && (size_t)line_num <= ai_map_len);
+            int rep_line = has_m ? ai_map[line_num - 1] : line_num;
+            g_canon_cur_col = (has_m && ai_cmap) ? ai_cmap[line_num - 1] : 1;
             canon_check_line(path, rep_line, line, &issues);
+            g_canon_cur_col = 1;
             if (*p == '\0') break;
             start = ++p;
             line_num++;
@@ -170,6 +173,7 @@ int mellow_check_canonical_file(const char *path) {
         p++;
     }
     free(ai_map);
+    free(ai_cmap);
     free(source);
     return issues;
 }

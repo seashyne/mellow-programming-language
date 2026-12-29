@@ -27,6 +27,12 @@ static int chain_emit_method_call(Expr *e, int sid, int cur_type, const char *mn
                                   int *out_sid, int *out_type) {
     Compiler *c = e->compiler;
     if (sid < 0 || sid >= c->struct_count) {
+        int hof_k = lookup_hof_kind(mname, mlen);
+        if (hof_k != MHOF_NONE) {
+            if (!emit_hof_method(e, hof_k, 1, out_type)) return 0;
+            *out_sid = -1;
+            return 1;
+        }
         int ret_type = MTYPE_UNKNOWN, min_a = 0, max_a = 0, is_mut = 0;
         int sys_id = lookup_builtin_method(cur_type, mname, mlen, &ret_type, &min_a, &max_a, &is_mut);
         if (!sys_id) {

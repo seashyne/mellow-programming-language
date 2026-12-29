@@ -157,7 +157,9 @@ nums.push(6)                  # หรือ nums = list.push(nums, 6)
 nums[0] += 9
 
 let evens = [n * 2 for n in nums if n % 2 == 0]
-print(evens, nums.len(), 4 in nums, 99 not in nums)
+let piped = nums.filter(fn(x): x % 2 == 0).map(fn(x): x * 2).sum()
+let prod = nums.fold(1, fn(acc, x): acc * x)
+print(evens, piped, prod, nums.len(), 4 in nums, 99 not in nums)
 
 let a, b = 10, 20
 a, b = b, a
