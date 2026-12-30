@@ -47,6 +47,70 @@ static int std_data_sqlite_close_syscall(MellowRuntimeContext *ctx, const MValue
     return 1;
 }
 
+static int std_data_pragma_is_write(const char *sql) {
+    size_t i = 0;
+    int in_single = 0, in_double = 0;
+    /* Skip leading whitespace and the PRAGMA keyword. */
+    while (sql[i] && std_space(sql[i])) ++i;
+    while (sql[i] && !std_space(sql[i])) ++i;
+    while (sql[i] && std_space(sql[i])) ++i;
+    {
+        /* Optional schema prefix "main." before pragma name. */
+        const char *name = sql + i;
+        const char *dot = name;
+        while (*dot && (isalnum((unsigned char)*dot) || *dot == '_')) ++dot;
+        if (*dot == '.') {
+            name = dot + 1;
+        }
+        {
+            static const char *const mutators[] = {
+                "wal_checkpoint", "incremental_vacuum", "shrink_memory", "optimize"
+            };
+            size_t nlen = 0, m;
+            while (name[nlen] && (isalnum((unsigned char)name[nlen]) || name[nlen] == '_')) ++nlen;
+            for (m = 0; m < sizeof(mutators) / sizeof(mutators[0]); ++m) {
+                size_t mlen = strlen(mutators[m]);
+                if (nlen == mlen) {
+                    size_t k;
+                    int eq = 1;
+                    for (k = 0; k < mlen; ++k) {
+                        if (tolower((unsigned char)name[k]) != mutators[m][k]) { eq = 0; break; }
+                    }
+                    if (eq) return 1;
+                }
+            }
+        }
+    }
+    while (sql[i]) {
+        char c = sql[i];
+        if (in_single) {
+            if (c == '\'' && sql[i + 1] == '\'') i += 2;
+            else { if (c == '\'') in_single = 0; ++i; }
+            continue;
+        }
+        if (in_double) {
+            if (c == '"' && sql[i + 1] == '"') i += 2;
+            else { if (c == '"') in_double = 0; ++i; }
+            continue;
+        }
+        if (c == '-' && sql[i + 1] == '-') {
+            while (sql[i] && sql[i] != '\n') ++i;
+            continue;
+        }
+        if (c == '/' && sql[i + 1] == '*') {
+            i += 2;
+            while (sql[i] && !(sql[i] == '*' && sql[i + 1] == '/')) ++i;
+            if (sql[i]) i += 2;
+            continue;
+        }
+        if (c == '\'') { in_single = 1; ++i; continue; }
+        if (c == '"') { in_double = 1; ++i; continue; }
+        if (c == '=') return 1;
+        ++i;
+    }
+    return 0;
+}
+
 static int std_data_sqlite_query_syscall(MellowRuntimeContext *ctx, const MValue *args,
                                          size_t argc, MValue *out) {
     char *sql;
@@ -64,6 +128,10 @@ static int std_data_sqlite_query_syscall(MellowRuntimeContext *ctx, const MValue
         (strcmp(verb, "SELECT") && strcmp(verb, "WITH") && strcmp(verb, "PRAGMA"))) {
         free(sql);
         return std_data_error(ctx, "data.sqlite_query only allows read-only statements");
+    }
+    if (!strcmp(verb, "PRAGMA") && std_data_pragma_is_write(sql)) {
+        free(sql);
+        return std_data_error(ctx, "data.sqlite_query only allows read-only PRAGMA statements");
     }
     limit = std_data_sqlite_limit(ctx, args, argc);
     if (limit < 0) { free(sql); return 0; }

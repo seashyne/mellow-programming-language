@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.11.0 - 2026-12-29
+
+### Added
+- **Default-Deny Dynamic FFI (`--allow-ffi` / `MELLOW_ALLOW_FFI=1`)**:
+  - Dynamic shared-library loading (`ffi.load`/`ffi.bind`) now requires explicit `--allow-ffi` or `MELLOW_ALLOW_FFI=1`.
+- **Exact 128-Bit Integer Decimal Money (`mellowrt_money_u128.inc`, `mellowrt_money_dec.inc`, `mellowrt_money.c`)**:
+  - Replaced floating-point intermediates with portable 128-bit exact decimal arithmetic, overflow checks, and scale-preserving `money_quantize` (`0..8` decimal places).
+- **Incremental 16 KiB Data Streaming & SQLite `PRAGMA` Guard (`mellowrt_data_part1..3,6.inc`, `mellowrt_data_csv.inc`)**:
+  - Incremental `FILE*` streaming for JSONL and RFC4180 CSV, NUL/`..` path-segment sandbox checks, and mutating `PRAGMA` rejection in `data_sqlite_query`.
+- **Ledger, Network & Native Server Hardening (`mellowrt_ledger_part2..4.inc`, `mellowrt_net.inc`, `mellowrt_server.c`, `mellowrt_server_json.inc`)**:
+  - Overflow-checked ledger balance math, strict HTTP allowlist origin/path boundary matching, socket recv timeouts, bounded `Content-Length` parsing, and CR/LF response header sanitization.
+- **Tests**:
+  - Added `tests/native/test_native_builtin_hardening.py` and updated FFI/adversarial suites.
+
 ## 3.10.0 - 2026-12-29
 
 ### Added

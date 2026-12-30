@@ -1,3 +1,9 @@
+static int ledger_checked_add(int64_t a, int64_t b, int64_t *out) {
+    if ((b > 0 && a > INT64_MAX - b) || (b < 0 && a < INT64_MIN - b)) return 0;
+    *out = a + b;
+    return 1;
+}
+
 static int ledger_post(const MValue *args, size_t argc, MValue *out, char *error, size_t cap) {
     const MValue *entries, *postings, *memo_value, *metadata_value;
     MValue entry, new_book, memo, postings_list;
@@ -108,7 +114,12 @@ static int ledger_post(const MValue *args, size_t argc, MValue *out, char *error
             mvalue_free(&postings_list);
             return 0;
         }
-        total += cents;
+        if (!ledger_checked_add(total, cents, &total)) {
+            set_error(error, cap, "ledger: transaction amount overflow");
+            postings_list.as.list.len = i + 1;
+            mvalue_free(&postings_list);
+            return 0;
+        }
     }
     if (total != 0) {
         mellowrt_money_format_cents(total, amount_text);

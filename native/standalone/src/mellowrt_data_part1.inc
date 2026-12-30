@@ -1,9 +1,10 @@
-/* std.data fragment 1: sandboxed paths, file loading, and stream state. */
+/* std.data fragment 1: sandboxed paths, buffered FILE* stream state, and cleanup. */
 
 #define DATA_MAX_OPEN_STREAMS 8
 #define DATA_MAX_BATCH_SIZE 1000
 #define DATA_MAX_RECORD_BYTES 1048576
 #define DATA_DEFAULT_MAX_QUERY_ROWS 5000
+#define DATA_STREAM_BUF_SIZE 16384
 
 #define DATA_KIND_JSONL 1
 #define DATA_KIND_CSV 2
@@ -15,9 +16,15 @@ typedef struct StdDataStream {
     long long batch_size;
     long long rows_read;
     long long line_no;
-    char *text;
-    size_t len;
-    size_t pos;
+    FILE *fp;
+    char *buf;
+    size_t buf_cap;
+    size_t buf_pos;
+    size_t buf_len;
+    int eof_hit;
+    int io_err;
+    char *line_buf;
+    size_t line_cap;
     int header_ready;
     size_t header_count;
     char **headers;
@@ -50,7 +57,9 @@ static StdDataState *std_data_state(MellowRuntimeContext *ctx) {
 static void std_data_stream_free(StdDataStream *stream) {
     size_t i;
     if (!stream) return;
-    free(stream->text);
+    if (stream->fp) fclose(stream->fp);
+    free(stream->buf);
+    free(stream->line_buf);
     for (i = 0; i < stream->header_count; ++i) free(stream->headers[i]);
     free(stream->headers);
     free(stream->header_lens);
@@ -72,13 +81,32 @@ void mellowrt_data_release(MellowRuntimeContext *ctx) {
     ctx->data_state = NULL;
 }
 
-/* Paths follow the host fs sandbox: no absolute paths, no parent traversal. */
+static int std_data_has_parent_segment(const char *path, size_t len) {
+    size_t i = 0;
+    while (i < len) {
+        size_t start;
+        while (i < len && path[i] == '/') ++i;
+        start = i;
+        while (i < len && path[i] != '/') ++i;
+        if (i - start == 2 && path[start] == '.' && path[start + 1] == '.')
+            return 1;
+    }
+    return 0;
+}
+
+/* Paths follow the host fs sandbox: no absolute paths, no NUL bytes, and no
+ * ".." path segment anywhere in the path (leading, middle, or trailing). */
 static char *std_data_resolve_path(MellowRuntimeContext *ctx, const MValue *target) {
     char *text;
     char *clean;
     size_t len = 0, start = 0, end;
     if (!target || target->tag != MVAL_STR) {
         std_data_error(ctx, "data path expects a string");
+        return NULL;
+    }
+    if (target->as.str.len && target->as.str.ptr &&
+        memchr(target->as.str.ptr, '\0', target->as.str.len) != NULL) {
+        std_data_error(ctx, "SANDBOX: fs: invalid path");
         return NULL;
     }
     text = (char *)calloc(target->as.str.len + 2, 1);
@@ -104,10 +132,13 @@ static char *std_data_resolve_path(MellowRuntimeContext *ctx, const MValue *targ
         for (i = 0; i < len; ++i)
             if (clean[i] == '\\') clean[i] = '/';
     }
-    if (!len) snprintf(clean, 2, ".");
+    if (!len) {
+        snprintf(clean, 2, ".");
+        len = 1;
+    }
     if (clean[0] == '/' || (len >= 2 && clean[1] == ':'))
         std_data_error(ctx, "SANDBOX: fs: absolute paths are disabled by default (run with --unsafe-fs for dev)");
-    else if (!strcmp(clean, "..") || !strncmp(clean, "../", 3))
+    else if (std_data_has_parent_segment(clean, len))
         std_data_error(ctx, "SANDBOX: fs: \"..\" traversal is blocked");
     else
         return clean;
@@ -115,27 +146,29 @@ static char *std_data_resolve_path(MellowRuntimeContext *ctx, const MValue *targ
     return NULL;
 }
 
-static int std_data_load_file(MellowRuntimeContext *ctx, const char *path,
-                              char **out_text, size_t *out_len) {
-    FILE *handle = fopen(path, "rb");
-    long size;
-    char *buffer;
-    size_t got;
-    if (!handle) {
-        std_data_error(ctx, "data: cannot open %s", path);
+static int std_data_refill(StdDataStream *stream) {
+    if (!stream || !stream->fp || stream->eof_hit || stream->io_err) return 0;
+    stream->buf_pos = 0;
+    stream->buf_len = fread(stream->buf, 1, stream->buf_cap, stream->fp);
+    if (stream->buf_len == 0) {
+        if (ferror(stream->fp)) stream->io_err = 1;
+        else stream->eof_hit = 1;
         return 0;
     }
-    if (fseek(handle, 0, SEEK_END) != 0) { fclose(handle); std_data_error(ctx, "data: cannot read %s", path); return 0; }
-    size = ftell(handle);
-    if (size < 0) { fclose(handle); std_data_error(ctx, "data: cannot read %s", path); return 0; }
-    rewind(handle);
-    buffer = (char *)calloc((size_t)size + 1, 1);
-    if (!buffer) { fclose(handle); return 0; }
-    got = fread(buffer, 1, (size_t)size, handle);
-    fclose(handle);
-    if (got != (size_t)size) { free(buffer); std_data_error(ctx, "data: cannot read %s", path); return 0; }
-    *out_text = buffer;
-    *out_len = got;
+    return 1;
+}
+
+static int std_data_peek_char(StdDataStream *stream, char *out) {
+    if (stream->buf_pos >= stream->buf_len) {
+        if (!std_data_refill(stream)) return 0;
+    }
+    *out = stream->buf[stream->buf_pos];
+    return 1;
+}
+
+static int std_data_get_char(StdDataStream *stream, char *out) {
+    if (!std_data_peek_char(stream, out)) return 0;
+    stream->buf_pos++;
     return 1;
 }
 

@@ -1,245 +1,254 @@
 #include "mellowrt_money.h"
 
+#include <limits.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-static MValue money_owned_string(const char *src, size_t len){
-    char *buf=(char*)calloc(len+1,1);
-    MValue v=mval_none();
-    if(!buf)return v;
-    if(src&&len)memcpy(buf,src,len);
-    buf[len]='\0';
-    v.tag=MVAL_STR;
-    v.flags=1u;
-    v.as.str.ptr=buf;
-    v.as.str.len=len;
-    return v;
-}
+#include "mellowrt_money_u128.inc"
+#include "mellowrt_money_dec.inc"
 
-static int str_eq(const MValue *value, const char *text){
-    size_t n=strlen(text);
-    return value&&value->tag==MVAL_STR&&value->as.str.len==n&&
-           value->as.str.ptr&&memcmp(value->as.str.ptr,text,n)==0;
-}
-
-static const MValue *map_get_str(const MValue *map, const char *key){
-    size_t i;
-    if(!map||map->tag!=MVAL_MAP)return NULL;
-    for(i=0;i<map->as.map.len;++i)
-        if(str_eq(&map->as.map.keys[i],key))return &map->as.map.values[i];
-    return NULL;
-}
-
-static int is_money_map(const MValue *value){
-    const MValue *type=map_get_str(value,"type");
-    return type&&str_eq(type,"money");
-}
-
-static int currency_from_value(const MValue *value, char out[16]){
-    size_t i,n;
-    if(!value||value->tag==MVAL_NONE){
-        snprintf(out,16,"USD");
-        return 1;
+static int money_parts_decimal(const MValue *value, MDecimal *out, char currency[16]) {
+    if (is_money_map(value)) {
+        const MValue *cur = map_get_str(value, "currency");
+        if (!currency_from_value(cur, currency)) return 0;
+        if (!parse_decimal_value(value, -1, out)) return 0;
+        return out->scale <= MONEY_MAX_SCALE;
     }
-    if(value->tag!=MVAL_STR||!value->as.str.ptr)return 0;
-    n=value->as.str.len;
-    while(n&&value->as.str.ptr[n-1]==' ')n--;
-    if(n==0||n>=16)return 0;
-    for(i=0;i<n;++i){
-        char ch=value->as.str.ptr[i];
-        if(ch>='a'&&ch<='z')ch=(char)(ch-'a'+'A');
-        if(!((ch>='A'&&ch<='Z')||(ch>='0'&&ch<='9')||ch=='_'))return 0;
-        out[i]=ch;
-    }
-    out[n]='\0';
+    snprintf(currency, 16, "USD");
+    if (!parse_decimal_value(value, 2, out)) return 0;
     return 1;
 }
 
-static int parse_cents_string(const char *s, size_t n, int64_t *out){
-    int sign=1;
-    size_t i=0;
-    int64_t units=0;
-    int cents=0;
-    int frac_digits=0;
-    if(!s||!out)return 0;
-    while(i<n&&(s[i]==' '||s[i]=='\t'))i++;
-    if(i<n&&(s[i]=='-'||s[i]=='+')){if(s[i]=='-')sign=-1;i++;}
-    if(i>=n)return 0;
-    while(i<n&&s[i]>='0'&&s[i]<='9'){
-        if(units>INT64_MAX/10)return 0;
-        units=units*10+(int64_t)(s[i]-'0');
-        i++;
-    }
-    if(i<n&&s[i]=='.'){
-        i++;
-        while(i<n&&s[i]>='0'&&s[i]<='9'){
-            int digit=s[i]-'0';
-            if(frac_digits<2)cents=cents*10+digit;
-            else if(frac_digits==2&&digit>=5)cents++;
-            frac_digits++;
-            i++;
+static int same_currency(const char *a, const char *b) {
+    return strcmp(a ? a : "USD", b ? b : "USD") == 0;
+}
+
+static int decimal_align(MDecimal a, MDecimal b, MU128 *ma, MU128 *mb, int *scale) {
+    int target = a.scale > b.scale ? a.scale : b.scale;
+    if (!mu128_scale_up(mu128_from_u64(a.mag), target - a.scale, ma)) return 0;
+    if (!mu128_scale_up(mu128_from_u64(b.mag), target - b.scale, mb)) return 0;
+    *scale = target;
+    return 1;
+}
+
+static int decimal_add_sub(MDecimal a, MDecimal b, int is_sub, MDecimal *out) {
+    MU128 ma, mb, res;
+    int scale = 0, neg = 0;
+    int64_t signed_val = 0;
+    if (is_sub && b.mag != 0) b.neg = !b.neg;
+    if (!decimal_align(a, b, &ma, &mb, &scale)) return 0;
+    if (a.neg == b.neg) {
+        uint64_t carry = 0;
+        res.lo = ma.lo + mb.lo;
+        carry = res.lo < ma.lo ? 1ull : 0ull;
+        if (ma.hi > UINT64_MAX - mb.hi || ma.hi + mb.hi > UINT64_MAX - carry) return 0;
+        res.hi = ma.hi + mb.hi + carry;
+        neg = a.neg;
+    } else {
+        int cmp = mu128_cmp(ma, mb);
+        if (cmp == 0) {
+            res = mu128_from_u64(0);
+            neg = 0;
+        } else if (cmp > 0) {
+            uint64_t borrow = ma.lo < mb.lo ? 1ull : 0ull;
+            res.lo = ma.lo - mb.lo;
+            res.hi = ma.hi - mb.hi - borrow;
+            neg = a.neg;
+        } else {
+            uint64_t borrow = mb.lo < ma.lo ? 1ull : 0ull;
+            res.lo = mb.lo - ma.lo;
+            res.hi = mb.hi - ma.hi - borrow;
+            neg = b.neg;
         }
     }
-    while(frac_digits<2){cents*=10;frac_digits++;}
-    while(i<n&&(s[i]==' '||s[i]=='\t'))i++;
-    if(i!=n)return 0;
-    if(cents>=100){units++;cents-=100;}
-    if(units>(INT64_MAX-cents)/100)return 0;
-    *out=(units*100+(int64_t)cents)*(int64_t)sign;
+    if (!mu128_to_i64(res, neg, &signed_val)) return 0;
+    out->mag = u64_abs_i64(signed_val, &out->neg);
+    out->scale = scale;
     return 1;
 }
 
-int mellowrt_money_cents(const MValue *value, int64_t *out){
-    const MValue *amount;
-    if(is_money_map(value)){
-        amount=map_get_str(value,"amount");
-        return mellowrt_money_cents(amount,out);
-    }
-    if(!value||!out)return 0;
-    if(value->tag==MVAL_STR)return parse_cents_string(value->as.str.ptr,value->as.str.len,out);
-    if(value->tag==MVAL_I64){
-        if(value->as.i64>INT64_MAX/100||value->as.i64<INT64_MIN/100)return 0;
-        *out=value->as.i64*100;
+static int decimal_cmp(MDecimal a, MDecimal b, int *cmp) {
+    MU128 ma, mb;
+    int scale = 0, mag_cmp;
+    if (a.mag == 0) a.neg = 0;
+    if (b.mag == 0) b.neg = 0;
+    if (a.neg != b.neg) {
+        *cmp = a.neg ? -1 : 1;
         return 1;
     }
-    if(value->tag==MVAL_F64&&isfinite(value->as.f64)&&value->as.f64<(double)(INT64_MAX/100)&&value->as.f64>(double)(INT64_MIN/100)){
-        *out=(int64_t)llround(value->as.f64*100.0);
+    if (!decimal_align(a, b, &ma, &mb, &scale)) return 0;
+    mag_cmp = mu128_cmp(ma, mb);
+    *cmp = a.neg ? -mag_cmp : mag_cmp;
+    return 1;
+}
+
+static int decimal_mul(MDecimal a, MDecimal factor, MDecimal *out) {
+    MU128 prod = mu128_mul64(a.mag, factor.mag);
+    MU128 rounded;
+    int64_t signed_val = 0;
+    int neg = (a.neg != factor.neg);
+    if (!mu128_scale_down_round(prod, factor.scale, &rounded)) return 0;
+    if (!mu128_to_i64(rounded, neg, &signed_val)) return 0;
+    out->mag = u64_abs_i64(signed_val, &out->neg);
+    out->scale = a.scale;
+    return 1;
+}
+
+static int decimal_div(MDecimal a, MDecimal divisor, MDecimal *out) {
+    MU128 num, q;
+    uint64_t rem = 0;
+    int64_t signed_val = 0;
+    int neg = (a.neg != divisor.neg);
+    if (divisor.mag == 0) return 0;
+    if (!mu128_scale_up(mu128_from_u64(a.mag), divisor.scale, &num)) return 0;
+    if (!mu128_div_u64(num, divisor.mag, &q, &rem)) return 0;
+    /* Half-away-from-zero without overflowing rem * 2. */
+    if (rem >= divisor.mag - rem) {
+        if (!mu128_add_u64_checked(q, 1ull, &q)) return 0;
+    }
+    if (!mu128_to_i64(q, neg, &signed_val)) return 0;
+    out->mag = u64_abs_i64(signed_val, &out->neg);
+    out->scale = a.scale;
+    return 1;
+}
+
+static int parse_quantize_scale(const MValue *value, int *scale_out) {
+    char tmp[32];
+    size_t n, i;
+    if (!value || value->tag == MVAL_NONE) {
+        *scale_out = 2;
+        return 1;
+    }
+    if (value->tag == MVAL_I64) {
+        if (value->as.i64 >= 0 && value->as.i64 <= MONEY_MAX_SCALE) {
+            *scale_out = (int)value->as.i64;
+            return 1;
+        }
+        return 0;
+    }
+    if (value->tag != MVAL_STR || !value->as.str.ptr) return 0;
+    n = value->as.str.len;
+    if (n == 0 || n >= sizeof(tmp)) return 0;
+    memcpy(tmp, value->as.str.ptr, n);
+    tmp[n] = '\0';
+    if (strcmp(tmp, "1") == 0) { *scale_out = 0; return 1; }
+    if (n >= 3 && tmp[0] == '0' && tmp[1] == '.') {
+        int zeros = 0;
+        for (i = 2; i < n - 1; ++i) {
+            if (tmp[i] != '0') return 0;
+            zeros++;
+        }
+        if (tmp[n - 1] != '1') return 0;
+        if (zeros + 1 > MONEY_MAX_SCALE) return 0;
+        *scale_out = zeros + 1;
         return 1;
     }
     return 0;
 }
 
-void mellowrt_money_format_cents(int64_t cents, char out[64]){
-    int negative=cents<0;
-    uint64_t abs_cents=negative?(uint64_t)(-(cents+1))+1u:(uint64_t)cents;
-    snprintf(out,64,"%s%llu.%02llu",
-             negative?"-":"",
-             (unsigned long long)(abs_cents/100u),
-             (unsigned long long)(abs_cents%100u));
-}
-
-MValue mellowrt_money_make(int64_t cents, const char *currency){
-    MValue v=mval_none();
-    char amount[64];
-    v.tag=MVAL_MAP;
-    v.as.map.len=v.as.map.cap=3;
-    v.as.map.keys=(MValue*)calloc(3,sizeof(MValue));
-    v.as.map.values=(MValue*)calloc(3,sizeof(MValue));
-    if(!v.as.map.keys||!v.as.map.values){
-        free(v.as.map.keys);free(v.as.map.values);return mval_none();
+static int decimal_quantize(MDecimal a, int target_scale, MDecimal *out) {
+    MU128 m = mu128_from_u64(a.mag);
+    int64_t signed_val = 0;
+    if (target_scale > a.scale) {
+        if (!mu128_scale_up(m, target_scale - a.scale, &m)) return 0;
+    } else if (target_scale < a.scale) {
+        if (!mu128_scale_down_round(m, a.scale - target_scale, &m)) return 0;
     }
-    mellowrt_money_format_cents(cents,amount);
-    v.as.map.keys[0]=money_owned_string("type",4);
-    v.as.map.values[0]=money_owned_string("money",5);
-    v.as.map.keys[1]=money_owned_string("currency",8);
-    v.as.map.values[1]=money_owned_string(currency?currency:"USD",strlen(currency?currency:"USD"));
-    v.as.map.keys[2]=money_owned_string("amount",6);
-    v.as.map.values[2]=money_owned_string(amount,strlen(amount));
-    return v;
+    if (!mu128_to_i64(m, a.neg, &signed_val)) return 0;
+    out->mag = u64_abs_i64(signed_val, &out->neg);
+    out->scale = target_scale;
+    return 1;
 }
 
-static int money_parts(const MValue *value, int64_t *cents, char currency[16]){
-    const MValue *cur;
-    if(is_money_map(value)){
-        cur=map_get_str(value,"currency");
-        if(!currency_from_value(cur,currency))return 0;
-        return mellowrt_money_cents(value,cents);
-    }
-    snprintf(currency,16,"USD");
-    return mellowrt_money_cents(value,cents);
-}
-
-static int scalar_value(const MValue *value, double *out){
-    if(!value||!out)return 0;
-    if(value->tag==MVAL_I64){*out=(double)value->as.i64;return 1;}
-    if(value->tag==MVAL_F64&&isfinite(value->as.f64)){*out=value->as.f64;return 1;}
-    if(value->tag==MVAL_STR){
-        char tmp[64];
-        char *endp=NULL;
-        size_t n=value->as.str.len<sizeof(tmp)-1?value->as.str.len:sizeof(tmp)-1;
-        memcpy(tmp,value->as.str.ptr,n);
-        tmp[n]='\0';
-        *out=strtod(tmp,&endp);
-        return endp&&*endp=='\0';
-    }
-    return 0;
-}
-
-static int same_currency(const char *a, const char *b){
-    return strcmp(a? a:"USD",b? b:"USD")==0;
-}
-
-int mellowrt_money_syscall(int32_t id, const MValue *args, size_t argc, MValue *out_result){
-    int64_t a,b;
-    char cur_a[16],cur_b[16];
-    if(!out_result)return 0;
-    switch(id){
+int mellowrt_money_syscall(int32_t id, const MValue *args, size_t argc, MValue *out_result) {
+    MDecimal a, b, r;
+    char cur_a[16], cur_b[16];
+    if (!out_result) return 0;
+    switch (id) {
     case 38:
-        if(argc!=1&&argc!=2)return 0;
-        if(!mellowrt_money_cents(&args[0],&a))return 0;
-        if(argc==2){if(!currency_from_value(&args[1],cur_a))return 0;}
-        else snprintf(cur_a,16,"USD");
-        *out_result=mellowrt_money_make(a,cur_a);
-        return out_result->tag==MVAL_MAP;
+        if (argc != 1 && argc != 2) return 0;
+        if (!parse_decimal_value(&args[0], 2, &a)) return 0;
+        if (argc == 2) {
+            if (!currency_from_value(&args[1], cur_a)) return 0;
+        } else {
+            snprintf(cur_a, 16, "USD");
+        }
+        *out_result = money_make_decimal(a, cur_a);
+        return out_result->tag == MVAL_MAP;
     case 39:
     case 40:
-        if(argc!=2)return 0;
-        if(!money_parts(&args[0],&a,cur_a)||!money_parts(&args[1],&b,cur_b)||!same_currency(cur_a,cur_b))return 0;
-        *out_result=mellowrt_money_make(id==39?a+b:a-b,cur_a);
-        return out_result->tag==MVAL_MAP;
-    case 41:{
-        double factor;
-        if(argc!=2)return 0;
-        if(!money_parts(&args[0],&a,cur_a)||!scalar_value(&args[1],&factor))return 0;
-        *out_result=mellowrt_money_make((int64_t)llround((double)a*factor),cur_a);
-        return out_result->tag==MVAL_MAP;
+        if (argc != 2) return 0;
+        if (!money_parts_decimal(&args[0], &a, cur_a) ||
+            !money_parts_decimal(&args[1], &b, cur_b) ||
+            !same_currency(cur_a, cur_b))
+            return 0;
+        if (!decimal_add_sub(a, b, id == 40, &r)) return 0;
+        *out_result = money_make_decimal(r, cur_a);
+        return out_result->tag == MVAL_MAP;
+    case 41:
+        if (argc != 2) return 0;
+        if (!money_parts_decimal(&args[0], &a, cur_a) ||
+            !parse_decimal_value(&args[1], -1, &b))
+            return 0;
+        if (!decimal_mul(a, b, &r)) return 0;
+        *out_result = money_make_decimal(r, cur_a);
+        return out_result->tag == MVAL_MAP;
+    case 42:
+        if (argc != 2) return 0;
+        if (!money_parts_decimal(&args[0], &a, cur_a) ||
+            !parse_decimal_value(&args[1], -1, &b))
+            return 0;
+        if (!decimal_div(a, b, &r)) return 0;
+        *out_result = money_make_decimal(r, cur_a);
+        return out_result->tag == MVAL_MAP;
+    case 43: {
+        int scale = 2;
+        if (argc != 1 && argc != 2) return 0;
+        if (!money_parts_decimal(&args[0], &a, cur_a)) return 0;
+        if (argc == 2 && !parse_quantize_scale(&args[1], &scale)) return 0;
+        if (!decimal_quantize(a, scale, &r)) return 0;
+        *out_result = money_make_decimal(r, cur_a);
+        return out_result->tag == MVAL_MAP;
     }
-    case 42:{
-        double divisor;
-        if(argc!=2)return 0;
-        if(!money_parts(&args[0],&a,cur_a)||!scalar_value(&args[1],&divisor)||divisor==0.0)return 0;
-        *out_result=mellowrt_money_make((int64_t)llround((double)a/divisor),cur_a);
-        return out_result->tag==MVAL_MAP;
-    }
-    case 43:
-        if(argc!=1&&argc!=2)return 0;
-        if(!money_parts(&args[0],&a,cur_a))return 0;
-        /* Native money currently stores cents, so quantize keeps 2 decimal places. */
-        *out_result=mellowrt_money_make(a,cur_a);
-        return out_result->tag==MVAL_MAP;
-    case 44:{
-        char amount[64],buf[96];
-        if(argc!=1||!money_parts(&args[0],&a,cur_a))return 0;
-        mellowrt_money_format_cents(a,amount);
-        snprintf(buf,sizeof(buf),"%s %s",cur_a,amount);
-        *out_result=money_owned_string(buf,strlen(buf));
+    case 44: {
+        char amount[64], buf[96];
+        if (argc != 1 || !money_parts_decimal(&args[0], &a, cur_a)) return 0;
+        format_decimal(a, amount);
+        snprintf(buf, sizeof(buf), "%s %s", cur_a, amount);
+        *out_result = money_owned_string(buf, strlen(buf));
         return 1;
     }
-    case 45:{
+    case 45: {
         char amount[64];
-        if(argc!=1||!money_parts(&args[0],&a,cur_a))return 0;
+        if (argc != 1 || !money_parts_decimal(&args[0], &a, cur_a)) return 0;
         (void)cur_a;
-        mellowrt_money_format_cents(a,amount);
-        *out_result=money_owned_string(amount,strlen(amount));
+        format_decimal(a, amount);
+        *out_result = money_owned_string(amount, strlen(amount));
         return 1;
     }
     case 46:
-        if(argc!=1||!money_parts(&args[0],&a,cur_a))return 0;
+        if (argc != 1 || !money_parts_decimal(&args[0], &a, cur_a)) return 0;
         (void)a;
-        *out_result=money_owned_string(cur_a,strlen(cur_a));
+        *out_result = money_owned_string(cur_a, strlen(cur_a));
         return 1;
     case 47:
     case 48:
-    case 49:
-        if(argc!=2)return 0;
-        if(!money_parts(&args[0],&a,cur_a)||!money_parts(&args[1],&b,cur_b)||!same_currency(cur_a,cur_b))return 0;
-        if(id==47)*out_result=mval_bool(a==b);
-        else if(id==48)*out_result=mval_bool(a<b);
-        else *out_result=mval_bool(a>b);
+    case 49: {
+        int cmp = 0;
+        if (argc != 2) return 0;
+        if (!money_parts_decimal(&args[0], &a, cur_a) ||
+            !money_parts_decimal(&args[1], &b, cur_b) ||
+            !same_currency(cur_a, cur_b))
+            return 0;
+        if (!decimal_cmp(a, b, &cmp)) return 0;
+        if (id == 47) *out_result = mval_bool(cmp == 0);
+        else if (id == 48) *out_result = mval_bool(cmp < 0);
+        else *out_result = mval_bool(cmp > 0);
         return 1;
+    }
     default:
         return 0;
     }

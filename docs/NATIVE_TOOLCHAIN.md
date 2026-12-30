@@ -135,7 +135,9 @@ int main(void) {
 
 ## 5. Universal C ABI Foreign Function Interface (FFI)
 
-Mellow provides a dynamic FFI loader allowing scripts to interact directly with any standard C ABI shared library (`.dll`, `.so`, or `.dylib`):
+Mellow provides a dynamic FFI loader (deny-by-default; run with `--allow-ffi`
+or set `MELLOW_ALLOW_FFI=1`) allowing scripts to interact directly with any
+standard C ABI shared library (`.dll`, `.so`, or `.dylib`):
 
 ### Dynamic Loading with `ffi.load` and `ffi.bind`
 ```mellow

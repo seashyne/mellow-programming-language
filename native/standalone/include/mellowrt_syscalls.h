@@ -47,6 +47,7 @@ typedef struct {
     void *data_state;
     MellowSaveState save;
     int allow_net;
+    int allow_ffi;
     char net_http_allow[1024];
     char net_ws_allow[1024];
     long long net_max_bytes;

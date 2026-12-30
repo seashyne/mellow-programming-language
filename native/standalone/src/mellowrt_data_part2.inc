@@ -1,27 +1,63 @@
-/* std.data fragment 2: JSONL lines and RFC4180 CSV records. */
+/* std.data fragment 2: streaming JSONL lines and RFC4180 CSV records. */
+
+static int std_data_line_reserve(StdDataStream *stream, size_t need) {
+    char *grown;
+    size_t cap;
+    if (need <= stream->line_cap) return 1;
+    cap = stream->line_cap ? stream->line_cap : 256;
+    while (cap < need) cap *= 2;
+    if (cap > DATA_MAX_RECORD_BYTES + 2) cap = DATA_MAX_RECORD_BYTES + 2;
+    grown = (char *)realloc(stream->line_buf, cap);
+    if (!grown) return 0;
+    stream->line_buf = grown;
+    stream->line_cap = cap;
+    return 1;
+}
 
 /* Python opens text files with universal newlines, so CRLF and lone CR both
- * count as one line break. raw_len mirrors the translated line length that the
- * record-size guard measures. */
-static int std_data_next_line(StdDataStream *stream, const char **line,
-                              size_t *line_len, size_t *raw_len) {
-    size_t start, pos;
-    if (stream->pos >= stream->len) return 0;
-    start = stream->pos;
-    pos = start;
-    while (pos < stream->len && stream->text[pos] != '\n' && stream->text[pos] != '\r') ++pos;
-    *line = stream->text + start;
-    *line_len = pos - start;
-    if (pos < stream->len) {
-        if (stream->text[pos] == '\r' && pos + 1 < stream->len && stream->text[pos + 1] == '\n')
-            stream->pos = pos + 2;
-        else
-            stream->pos = pos + 1;
-        *raw_len = *line_len + 1;
-    } else {
-        stream->pos = pos;
-        *raw_len = *line_len;
+ * count as one line break. Reads incrementally from stream->fp and rejects
+ * lines exceeding DATA_MAX_RECORD_BYTES before allocating unbounded memory. */
+static int std_data_next_line(MellowRuntimeContext *ctx, StdDataStream *stream,
+                              const char **line, size_t *line_len, size_t *raw_len,
+                              int *has_line) {
+    size_t len = 0;
+    int got_any = 0, got_nl = 0;
+    char c;
+    *has_line = 0;
+    while (std_data_get_char(stream, &c)) {
+        got_any = 1;
+        if (c == '\n') {
+            got_nl = 1;
+            break;
+        }
+        if (c == '\r') {
+            char next;
+            if (std_data_peek_char(stream, &next) && next == '\n') {
+                std_data_get_char(stream, &next);
+            } else if (stream->io_err) {
+                return std_data_error(ctx, "data: read error");
+            }
+            got_nl = 1;
+            break;
+        }
+        if (len >= DATA_MAX_RECORD_BYTES) {
+            return std_data_error(ctx, "JSONL record too large at line %lld", stream->line_no + 1);
+        }
+        if (!std_data_line_reserve(stream, len + 2)) {
+            return std_data_error(ctx, "data: out of memory");
+        }
+        stream->line_buf[len++] = c;
     }
+    if (stream->io_err) return std_data_error(ctx, "data: read error");
+    if (!got_any) return 1;
+    if (!std_data_line_reserve(stream, len + 1)) {
+        return std_data_error(ctx, "data: out of memory");
+    }
+    stream->line_buf[len] = '\0';
+    *line = stream->line_buf;
+    *line_len = len;
+    *raw_len = len + (got_nl ? 1u : 0u);
+    *has_line = 1;
     return 1;
 }
 
@@ -36,11 +72,18 @@ static int std_data_strip(const char **text, size_t *len) {
 
 static int std_data_jsonl_row(MellowRuntimeContext *ctx, StdDataStream *stream,
                               MValue *out, int *eof) {
-    const char *line;
-    size_t line_len, raw_len;
+    const char *line = NULL;
+    size_t line_len = 0, raw_len = 0;
     *eof = 0;
-    while (std_data_next_line(stream, &line, &line_len, &raw_len)) {
+    while (1) {
         MValue parsed = mval_none();
+        int has_line = 0;
+        if (!std_data_next_line(ctx, stream, &line, &line_len, &raw_len, &has_line))
+            return 0;
+        if (!has_line) {
+            *eof = 1;
+            return 1;
+        }
         ++stream->line_no;
         if (raw_len > DATA_MAX_RECORD_BYTES) {
             std_data_error(ctx, "JSONL record too large at line %lld", stream->line_no);
@@ -57,111 +100,9 @@ static int std_data_jsonl_row(MellowRuntimeContext *ctx, StdDataStream *stream,
         *out = parsed;
         return 1;
     }
-    *eof = 1;
-    return 1;
 }
 
-typedef struct StdCsvRecord {
-    MValue fields;
-} StdCsvRecord;
-
-static void std_csv_record_free(StdCsvRecord *record) {
-    if (!record) return;
-    mvalue_free(&record->fields);
-    memset(record, 0, sizeof(*record));
-}
-
-static int std_csv_append_field(StdCsvRecord *record, AiTextBuf *buf) {
-    MValue text = ai_strn(buf->ptr ? buf->ptr : "", buf->len);
-    free(buf->ptr);
-    memset(buf, 0, sizeof(*buf));
-    return std_list_append(&record->fields, text);
-}
-
-/* One physical CSV record; an empty line yields an empty field list, which the
- * row reader skips like csv.DictReader does before its header lookup. */
-static int std_data_csv_record(StdDataStream *stream, StdCsvRecord *record, int *eof) {
-    AiTextBuf buf;
-    int in_quotes = 0;
-    memset(record, 0, sizeof(*record));
-    *eof = 0;
-    if (stream->pos >= stream->len) { *eof = 1; return 1; }
-    if (!ai_list_new(&record->fields, 8)) return 0;
-    if (stream->text[stream->pos] == '\n' || stream->text[stream->pos] == '\r') {
-        if (stream->text[stream->pos] == '\r' && stream->pos + 1 < stream->len &&
-            stream->text[stream->pos + 1] == '\n')
-            stream->pos += 2;
-        else
-            ++stream->pos;
-        return 1;
-    }
-    memset(&buf, 0, sizeof(buf));
-    while (stream->pos < stream->len) {
-        char c = stream->text[stream->pos];
-        if (in_quotes) {
-            if (c == '"') {
-                if (stream->pos + 1 < stream->len && stream->text[stream->pos + 1] == '"') {
-                    ai_text_append(&buf, "\"", 1);
-                    stream->pos += 2;
-                    continue;
-                }
-                in_quotes = 0;
-                ++stream->pos;
-                continue;
-            }
-            ai_text_append(&buf, &c, 1);
-            ++stream->pos;
-            continue;
-        }
-        if (c == '"' && buf.len == 0) {
-            in_quotes = 1;
-            ++stream->pos;
-            continue;
-        }
-        if (c == ',') {
-            if (!std_csv_append_field(record, &buf)) { std_csv_record_free(record); return 0; }
-            ++stream->pos;
-            continue;
-        }
-        if (c == '\n' || c == '\r') {
-            if (c == '\r' && stream->pos + 1 < stream->len && stream->text[stream->pos + 1] == '\n')
-                stream->pos += 2;
-            else
-                ++stream->pos;
-            break;
-        }
-        ai_text_append(&buf, &c, 1);
-        ++stream->pos;
-    }
-    if (!std_csv_append_field(record, &buf)) { std_csv_record_free(record); return 0; }
-    return 1;
-}
-
-static int std_data_csv_headers(MellowRuntimeContext *ctx, StdDataStream *stream) {
-    StdCsvRecord record;
-    int eof = 0;
-    size_t i;
-    if (stream->header_ready) return 1;
-    stream->header_ready = 1;
-    if (!std_data_csv_record(stream, &record, &eof)) return 0;
-    if (eof) return 1;
-    stream->header_count = record.fields.as.list.len;
-    stream->headers = (char **)calloc(stream->header_count, sizeof(char *));
-    stream->header_lens = (size_t *)calloc(stream->header_count, sizeof(size_t));
-    if (stream->header_count && (!stream->headers || !stream->header_lens)) {
-        std_csv_record_free(&record);
-        return std_data_error(ctx, "data: out of memory");
-    }
-    for (i = 0; i < stream->header_count; ++i) {
-        const MValue *field = &record.fields.as.list.items[i];
-        stream->headers[i] = (char *)calloc(field->as.str.len + 1, 1);
-        if (!stream->headers[i]) { std_csv_record_free(&record); return 0; }
-        if (field->as.str.len) memcpy(stream->headers[i], field->as.str.ptr, field->as.str.len);
-        stream->header_lens[i] = field->as.str.len;
-    }
-    std_csv_record_free(&record);
-    return 1;
-}
+#include "mellowrt_data_csv.inc"
 
 static int std_data_csv_row(MellowRuntimeContext *ctx, StdDataStream *stream,
                             MValue *out, int *eof) {
@@ -172,7 +113,7 @@ static int std_data_csv_row(MellowRuntimeContext *ctx, StdDataStream *stream,
     while (!done) {
         MValue row = mval_none();
         size_t i, field_count;
-        if (!std_data_csv_record(stream, &record, eof)) return 0;
+        if (!std_data_csv_record(ctx, stream, &record, eof)) return 0;
         if (*eof) return 1;
         if (record.fields.as.list.len == 0) { std_csv_record_free(&record); continue; }
         if (!ai_map_new(&row, stream->header_count + 1)) { std_csv_record_free(&record); return 0; }

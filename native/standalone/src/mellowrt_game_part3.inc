@@ -12,13 +12,13 @@ static int std_game_scene_create_syscall(const MValue *args, size_t argc, MValue
     if (!ai_map_new(&scene, 3)) { free(name); return 0; }
     ai_map_put(&scene, "name", mval_owned_copy(name, strlen(name)));
     free(name);
-    if (!ai_list_new(&size, 2)) return 0;
+    if (!ai_list_new(&size, 2)) { mvalue_free(&scene); return 0; }
     ai_list_push(&size, mval_i64(width));
     ai_list_push(&size, mval_i64(height));
     ai_map_put(&scene, "size", size);
     {
         MValue entities;
-        if (!ai_list_new(&entities, 0)) return 0;
+        if (!ai_list_new(&entities, 0)) { mvalue_free(&scene); return 0; }
         ai_map_put(&scene, "entities", entities);
     }
     *out = scene;
@@ -47,8 +47,10 @@ static int std_game_entity_create_syscall(const MValue *args, size_t argc, MValu
     ai_map_put(&entity, "vel", vel);
     if (argc > 5 && args[5].tag == MVAL_LIST)
         tags = std_clone(&args[5]);
-    else if (!ai_list_new(&tags, 0))
+    else if (!ai_list_new(&tags, 0)) {
+        mvalue_free(&entity);
         return 0;
+    }
     ai_map_put(&entity, "tags", tags);
     *out = entity;
     return 1;
@@ -106,6 +108,12 @@ static int std_game_collide_syscall(const MValue *args, size_t argc, MValue *out
     if (argc != 2) return 0;
     std_game_box(&args[0], &ax, &ay, &aw, &ah);
     std_game_box(&args[1], &bx, &by, &bw, &bh);
+    if (!isfinite(ax) || !isfinite(ay) || !isfinite(aw) || !isfinite(ah) ||
+        !isfinite(bx) || !isfinite(by) || !isfinite(bw) || !isfinite(bh) ||
+        aw < 0.0 || ah < 0.0 || bw < 0.0 || bh < 0.0) {
+        *out = mval_bool(0);
+        return 1;
+    }
     hit = !(ax + aw < bx || bx + bw < ax || ay + ah < by || by + bh < ay);
     *out = mval_bool(hit);
     return 1;

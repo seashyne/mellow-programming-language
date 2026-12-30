@@ -108,8 +108,15 @@ as the single argument, matching the Python VM.
 
 ## Money / decimal-safe rules
 
-Money helpers use Python `Decimal` internally and return a map shaped like
+Money helpers in the native C runtime use exact signed integer decimal
+arithmetic (`uint64_t` magnitude with 128-bit intermediate multiplication and
+division, no `double` drift) and return a map shaped like
 `{"type": "money", "currency": "THB", "amount": "12.34"}`.
+
+- `money(amount, currency="USD")` rounds to 2 decimal places (half away from zero).
+- `money_add` / `money_sub` align scales and reject `int64_t` overflow.
+- `money_mul` / `money_div` use exact decimal arithmetic (no floating-point rounding drift) and reject division by zero or overflow.
+- `money_quantize(a, scale="0.01")` rounds to the requested scale (`"1"`, `"0.1"`, ..., `"0.00000001"`, or integer `0..8`) and preserves that scale for `money_format` / `money_amount`.
 
 ```mellow
 let a = money("0.10", "THB")
@@ -196,15 +203,14 @@ Parameterized SQLite:
 
 Writes require `--data-write`. Query values must use `?` or named placeholders.
 
-The standalone `mellow` executable implements the streaming helpers, the row
-transforms, and SQLite in native C; `tests/native/test_native_data_standalone.py`
-diffs the output against the Python VM, including quoted CSV fields, blank
-lines, missing columns, extra values, parameter binding, DDL row counts, and
-query row limits. Standalone limits mirror the defaults: batch sizes 1-1000, at
-most eight open streams, and 1 MiB per record. Paths obey the `fs` sandbox
-(relative only, no `..`). SQLite uses the vendored amalgamation under
-`native/standalone/vendor/sqlite/`; writes still require `--data-write` and
-`--data-max-rows N` overrides the 5000-row query limit.
+The standalone `mellow` executable streams JSONL and CSV records incrementally
+from a `FILE*` with a 16 KiB buffer (never loading the whole file into memory)
+and runs parameterized SQLite through the vendored amalgamation under
+`native/standalone/vendor/sqlite/`. Defaults cap batch sizes at 1-1000, at most
+eight open streams and eight open databases, and 1 MiB per record. Paths obey
+the `fs` sandbox (relative only, no NUL bytes, no `..` segment anywhere in the
+path). Writes require `--data-write`, `data_sqlite_query` rejects mutating
+`PRAGMA` statements, and `--data-max-rows N` overrides the 5000-row query limit.
 
 ## Interop
 
@@ -377,8 +383,15 @@ print(reply["response"])
 
 The standalone `mellow` executable implements the `std.ai` surface in native C
 with no Python dependency. Calls use either the direct dotted form
-(`ai.train(...)`) or the `call` keyword (`call ai.train(...)`); the Python VM
-reaches the same functions through `get ai.train(...)`.
+(`ai.train(...)`) or the `call` keyword (`call ai.train(...)`).
+
+> **Note:** These built-ins are lightweight offline/prototype helpers, not a
+> production neural inference engine: `ai.llm_*` is a character-level n-gram
+> Markov model (`order <= 8`), `ai.chat` uses keyword-matching reply groups,
+> `ai.embed` / `ai.vector_search` use 64-dim codepoint modulo hashing,
+> `ai.model_*` is a small feed-forward MLP (`<= 8` layers, width `<= 128`),
+> and `ai.api_complete` returns offline formatted responses (`openai` network
+> transport is not available in the standalone runtime).
 
 - Models: `ai.model_create`, `ai.train`, `ai.predict`, `ai.model_save`,
   `ai.model_load`, `ai.loss_history`, `ai.model_info`, `ai.models_list`,

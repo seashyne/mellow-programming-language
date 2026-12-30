@@ -38,7 +38,7 @@ def run_mellow(code: str) -> tuple[int, str, str]:
         f_path = Path(f.name)
     try:
         proc = subprocess.run(
-            [str(MELLOW_EXE), "run", str(f_path)],
+            [str(MELLOW_EXE), "run", "--allow-ffi", str(f_path)],
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,

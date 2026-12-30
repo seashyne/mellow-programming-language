@@ -57,7 +57,8 @@ mellow sm unpack <in> -o <out>
 | `--data-write` | เปิดให้ data layer เขียนไฟล์/SQLite |
 | `--data-max-rows N` | จำกัดจำนวนแถวต่อ query |
 | `--allow-net` | เปิด network ทั้งหมด |
-| `--net-http-allow <prefix>` | จำกัด HTTP ปลายทางตาม prefix |
+| `--allow-ffi` | เปิด dynamic C ABI FFI (`ffi.load`/`ffi.bind`, หรือตั้ง `MELLOW_ALLOW_FFI=1`) |
+| `--net-http-allow <prefix>` | จำกัด HTTP ปลายทางตาม origin/path boundary |
 | `--net-ws-allow <prefix>` | จำกัด WebSocket ปลายทาง |
 | `--net-max-bytes N` | จำกัดขนาด response |
 | `--net-timeout <sec>` | timeout ของ network |

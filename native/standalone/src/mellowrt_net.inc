@@ -36,18 +36,31 @@ static void net_env_defaults(MellowRuntimeContext *ctx) {
     }
 }
 
-/* Prefix allowlist: comma-separated entries, whitespace trimmed. The reference
-   checks url.startswith(prefix), so a prefix does not need a trailing slash. */
+/* Origin/path-boundary allowlist: comma-separated prefixes, whitespace trimmed.
+   A prefix without a trailing '/', '?', or '#' must end at a URL boundary so
+   "https://api.example.com" cannot match "https://api.example.com.evil.com"
+   or "https://api.example.com@evil.com". */
+static int net_prefix_matches(const char *prefix, size_t len, const char *url) {
+    char last;
+    if (!len || strncmp(url, prefix, len) != 0) return 0;
+    last = prefix[len - 1];
+    if (last == '/' || last == '?' || last == '#') return 1;
+    {
+        char next = url[len];
+        return next == '\0' || next == '/' || next == '?' || next == '#';
+    }
+}
+
 static int net_url_allowed(const char *allow, const char *url) {
     const char *cursor = allow;
-    if (!allow || !*allow) return 0;
+    if (!allow || !*allow || !url || !*url) return 0;
     while (*cursor) {
         const char *comma = strchr(cursor, ',');
         const char *start = cursor;
         size_t len = comma ? (size_t)(comma - cursor) : strlen(cursor);
         while (len && isspace((unsigned char)*start)) { start++; len--; }
         while (len && isspace((unsigned char)start[len - 1])) len--;
-        if (len && strncmp(url, start, len) == 0) return 1;
+        if (net_prefix_matches(start, len, url)) return 1;
         if (!comma) break;
         cursor = comma + 1;
     }

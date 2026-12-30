@@ -8,6 +8,7 @@ typedef SOCKET mellow_socket_t;
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <unistd.h>
 typedef int mellow_socket_t;
 #define MELLOW_INVALID_SOCKET (-1)
@@ -18,209 +19,196 @@ typedef int mellow_socket_t;
 #include "mellowrt_server.h"
 #include "mellowrt_syscalls.h"
 
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-typedef struct {
-    char *data;
-    size_t len;
-    size_t cap;
-} SBuf;
+#include "mellowrt_server_json.inc"
 
-static const char *arg_value(int argc, char **argv, const char *name)
+static void send_all(mellow_socket_t client, const char *data, size_t len)
 {
-    int i;
-    for(i=0;i<argc-1;++i) if(!strcmp(argv[i],name)) return argv[i+1];
-    return NULL;
-}
-
-static MValue owned_str(const char *src, size_t len)
-{
-    MValue v=mval_none();
-    char *buf=(char*)calloc(len+1,1);
-    if(!buf)return v;
-    if(src&&len)memcpy(buf,src,len);
-    buf[len]='\0';
-    v.tag=MVAL_STR;
-    v.flags=1u;
-    v.as.str.ptr=buf;
-    v.as.str.len=len;
-    return v;
-}
-
-static int sbuf_add(SBuf *b, const char *s, size_t n)
-{
-    char *grown;
-    size_t next;
-    if(!b||!s)return 0;
-    if(b->len+n+1>b->cap){
-        next=b->cap?b->cap*2u:256u;
-        while(b->len+n+1>next)next*=2u;
-        grown=(char*)realloc(b->data,next);
-        if(!grown)return 0;
-        b->data=grown;b->cap=next;
-    }
-    memcpy(b->data+b->len,s,n);
-    b->len+=n;
-    b->data[b->len]='\0';
-    return 1;
-}
-
-static int sbuf_puts(SBuf *b, const char *s){return sbuf_add(b,s,strlen(s));}
-
-static int json_escape(SBuf *b, const char *s, size_t n)
-{
-    size_t i;
-    if(!sbuf_puts(b,"\""))return 0;
-    for(i=0;i<n;++i){
-        unsigned char c=(unsigned char)s[i];
-        char tmp[8];
-        if(c=='"'||c=='\\'){tmp[0]='\\';tmp[1]=(char)c;if(!sbuf_add(b,tmp,2))return 0;}
-        else if(c=='\n'){if(!sbuf_puts(b,"\\n"))return 0;}
-        else if(c=='\r'){if(!sbuf_puts(b,"\\r"))return 0;}
-        else if(c=='\t'){if(!sbuf_puts(b,"\\t"))return 0;}
-        else if(c<32){snprintf(tmp,sizeof(tmp),"\\u%04x",(unsigned)c);if(!sbuf_puts(b,tmp))return 0;}
-        else if(!sbuf_add(b,(const char*)&c,1))return 0;
-    }
-    return sbuf_puts(b,"\"");
-}
-
-static int value_json(SBuf *b, const MValue *v)
-{
-    char tmp[64];
-    size_t i;
-    if(!v)return sbuf_puts(b,"null");
-    switch(v->tag){
-    case MVAL_NONE: return sbuf_puts(b,"null");
-    case MVAL_BOOL: return sbuf_puts(b,v->as.boolean?"true":"false");
-    case MVAL_I64: snprintf(tmp,sizeof(tmp),"%lld",(long long)v->as.i64); return sbuf_puts(b,tmp);
-    case MVAL_F64: snprintf(tmp,sizeof(tmp),"%g",v->as.f64); return sbuf_puts(b,tmp);
-    case MVAL_STR: return json_escape(b,v->as.str.ptr?v->as.str.ptr:"",v->as.str.len);
-    case MVAL_LIST:
-        if(!sbuf_puts(b,"["))return 0;
-        for(i=0;i<v->as.list.len;++i){if(i&&!sbuf_puts(b,","))return 0;if(!value_json(b,&v->as.list.items[i]))return 0;}
-        return sbuf_puts(b,"]");
-    case MVAL_MAP:
-        if(!sbuf_puts(b,"{"))return 0;
-        for(i=0;i<v->as.map.len;++i){
-            if(i&&!sbuf_puts(b,","))return 0;
-            if(v->as.map.keys[i].tag==MVAL_STR){
-                if(!json_escape(b,v->as.map.keys[i].as.str.ptr?v->as.map.keys[i].as.str.ptr:"",v->as.map.keys[i].as.str.len))return 0;
-            } else if(!json_escape(b,"key",3))return 0;
-            if(!sbuf_puts(b,":"))return 0;
-            if(!value_json(b,&v->as.map.values[i]))return 0;
+    size_t sent = 0;
+    while (sent < len) {
+        size_t chunk = len - sent;
+        if (chunk > 65536u) chunk = 65536u;
+        {
+            int n = (int)send(client, data + sent, (int)chunk, 0);
+            if (n <= 0) break;
+            sent += (size_t)n;
         }
-        return sbuf_puts(b,"}");
-    default:
-        return json_escape(b,mvalue_tag_name(v->tag),strlen(mvalue_tag_name(v->tag)));
     }
-}
-
-static int value_text(SBuf *b, const MValue *v)
-{
-    char tmp[64];
-    if(!v||v->tag==MVAL_NONE)return 1;
-    if(v->tag==MVAL_STR)return sbuf_add(b,v->as.str.ptr?v->as.str.ptr:"",v->as.str.len);
-    if(v->tag==MVAL_BOOL)return sbuf_puts(b,v->as.boolean?"true":"false");
-    if(v->tag==MVAL_I64){snprintf(tmp,sizeof(tmp),"%lld",(long long)v->as.i64);return sbuf_puts(b,tmp);}
-    if(v->tag==MVAL_F64){snprintf(tmp,sizeof(tmp),"%g",v->as.f64);return sbuf_puts(b,tmp);}
-    return value_json(b,v);
-}
-
-static MValue make_request(const char *method, const char *path, const char *query, const char *body)
-{
-    MValue req=mval_none();
-    req.tag=MVAL_MAP;
-    req.as.map.len=req.as.map.cap=4;
-    req.as.map.keys=(MValue*)calloc(4,sizeof(MValue));
-    req.as.map.values=(MValue*)calloc(4,sizeof(MValue));
-    if(!req.as.map.keys||!req.as.map.values){free(req.as.map.keys);free(req.as.map.values);return mval_none();}
-    req.as.map.keys[0]=owned_str("method",6); req.as.map.values[0]=owned_str(method,strlen(method));
-    req.as.map.keys[1]=owned_str("path",4); req.as.map.values[1]=owned_str(path,strlen(path));
-    req.as.map.keys[2]=owned_str("query",5); req.as.map.values[2]=owned_str(query,strlen(query));
-    req.as.map.keys[3]=owned_str("body",4); req.as.map.values[3]=owned_str(body,strlen(body));
-    return req;
-}
-
-static int run_app(const MNativeProgram *native, const MValue *req, SBuf *body, int *status, const char **content_type)
-{
-    MProgram prog;
-    MVM vm;
-    MRunResult rr;
-    MellowRuntimeContext ctx;
-    int ok;
-    memset(&ctx,0,sizeof(ctx));
-    ctx.server_request=*req;
-    ctx.server_response_body=mval_none();
-    ctx.server_response_status=204;
-    snprintf(ctx.server_response_content_type,sizeof(ctx.server_response_content_type),"%s","text/plain; charset=utf-8");
-    prog=(MProgram){native->code,native->code_len,native->consts,native->const_len,native->spans,native->span_len,native->source_name};
-    mvm_init(&vm);
-    ctx.vm=&vm;
-    vm.syscall.fn=mellowrt_default_syscall;
-    vm.syscall.user=&ctx;
-    memset(&rr,0,sizeof(rr));
-    ok=mvm_run(&vm,&prog,&rr);
-    if(!ok||rr.failed){
-        *status=500;
-        *content_type="text/plain; charset=utf-8";
-        sbuf_puts(body,rr.error_message?rr.error_message:"runtime error");
-    } else if(ctx.server_response_set) {
-        *status=ctx.server_response_status;
-        *content_type=ctx.server_response_content_type;
-        if(strstr(ctx.server_response_content_type,"json")) value_json(body,&ctx.server_response_body);
-        else value_text(body,&ctx.server_response_body);
-    } else {
-        *status=204;
-        *content_type="text/plain; charset=utf-8";
-    }
-    mvalue_free(&ctx.server_response_body);
-    mvalue_free(&rr.result);
-    mellowrt_data_release(&ctx);
-    mellowrt_save_context_release(&ctx);
-    ctx.vm=NULL;
-    mvm_free(&vm);
-    return 1;
 }
 
 static void send_response(mellow_socket_t client, int status, const char *content_type, const char *body, size_t body_len)
 {
+    char safe_ct[128];
     char head[512];
-    int n=snprintf(head,sizeof(head),
-        "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %lu\r\nConnection: close\r\n\r\n",
-        status,(status>=200&&status<300)?"OK":(status==404?"Not Found":"Error"),
-        content_type,(unsigned long)body_len);
-    send(client,head,n,0);
-    if(body_len)send(client,body,(int)body_len,0);
+    size_t i = 0, w = 0;
+    const char *ct = (content_type && *content_type) ? content_type : "text/plain; charset=utf-8";
+    /* Strip CR/LF to prevent HTTP response header injection. */
+    while (ct[i] && w + 1 < sizeof(safe_ct)) {
+        if (ct[i] != '\r' && ct[i] != '\n') safe_ct[w++] = ct[i];
+        ++i;
+    }
+    safe_ct[w] = '\0';
+    {
+        int n = snprintf(head, sizeof(head),
+            "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %lu\r\nConnection: close\r\n\r\n",
+            status, reason_phrase(status), safe_ct, (unsigned long)body_len);
+        if (n > 0) send_all(client, head, (size_t)n < sizeof(head) ? (size_t)n : sizeof(head) - 1);
+    }
+    if (body_len) send_all(client, body, body_len);
+}
+
+static int parse_content_length(const char *headers, size_t headers_len, size_t *out)
+{
+    const char *p = headers;
+    const char *end = headers + headers_len;
+    *out = 0;
+    while (p < end) {
+        const char *line_end = memchr(p, '\n', (size_t)(end - p));
+        size_t line_len = line_end ? (size_t)(line_end - p) : (size_t)(end - p);
+        if (line_len >= 15) {
+            static const char key[] = "content-length:";
+            size_t k;
+            int eq = 1;
+            for (k = 0; k < 15; ++k) {
+                if (tolower((unsigned char)p[k]) != key[k]) { eq = 0; break; }
+            }
+            if (eq) {
+                size_t pos = 15, val = 0;
+                while (pos < line_len && (p[pos] == ' ' || p[pos] == '\t')) ++pos;
+                if (pos >= line_len || !isdigit((unsigned char)p[pos])) return 0;
+                while (pos < line_len && isdigit((unsigned char)p[pos])) {
+                    size_t digit = (size_t)(p[pos] - '0');
+                    if (val > (SERVER_MAX_REQUEST_BYTES - digit) / 10u) return -1;
+                    val = val * 10u + digit;
+                    ++pos;
+                }
+                *out = val;
+                return 1;
+            }
+        }
+        if (!line_end) break;
+        p = line_end + 1;
+    }
+    return 1;
 }
 
 static void handle_client(mellow_socket_t client, const MNativeProgram *native)
 {
-    char buf[65536];
-    int got=(int)recv(client,buf,sizeof(buf)-1,0);
-    char method[16]="GET", target[1024]="/", path[1024]="/", query[1024]="";
-    char *sp1,*sp2,*q,*body_start;
+    SBuf reqbuf = {0};
+    char chunk[4096];
+    const char *header_end = NULL;
+    size_t header_bytes = 0, content_len = 0;
+    int headers_done = 0;
+    char method[16] = "GET", target[4096] = "/", path[4096] = "/", query[4096] = "";
+    char *sp1, *sp2, *q;
     MValue req;
-    SBuf out={0};
-    int status=500;
-    const char *content_type="text/plain; charset=utf-8";
-    if(got<=0){mellow_close_socket(client);return;}
-    buf[got]='\0';
-    sp1=strchr(buf,' ');
-    if(sp1){
-        size_t n=(size_t)(sp1-buf); if(n>=sizeof(method))n=sizeof(method)-1; memcpy(method,buf,n); method[n]='\0';
-        sp2=strchr(sp1+1,' ');
-        if(sp2){n=(size_t)(sp2-(sp1+1)); if(n>=sizeof(target))n=sizeof(target)-1; memcpy(target,sp1+1,n); target[n]='\0';}
+    SBuf out = {0};
+    int status = 500;
+    const char *content_type = "text/plain; charset=utf-8";
+
+#ifdef _WIN32
+    {
+        DWORD timeout_ms = (DWORD)(SERVER_RECV_TIMEOUT_SEC * 1000);
+        setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, (const char *)&timeout_ms, sizeof(timeout_ms));
     }
-    snprintf(path,sizeof(path),"%s",target);
-    q=strchr(path,'?');
-    if(q){*q='\0';snprintf(query,sizeof(query),"%s",q+1);}
-    body_start=strstr(buf,"\r\n\r\n");
-    req=make_request(method,path,query,body_start?body_start+4:"");
-    run_app(native,&req,&out,&status,&content_type);
-    send_response(client,status,content_type,out.data?out.data:"",out.len);
+#else
+    {
+        struct timeval tv;
+        tv.tv_sec = SERVER_RECV_TIMEOUT_SEC;
+        tv.tv_usec = 0;
+        setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    }
+#endif
+
+    while (1) {
+        int got = (int)recv(client, chunk, sizeof(chunk), 0);
+        if (got <= 0) break;
+        if (reqbuf.len + (size_t)got > SERVER_MAX_REQUEST_BYTES) {
+            send_response(client, 413, "text/plain; charset=utf-8", "payload too large", 17);
+            free(reqbuf.data);
+            mellow_close_socket(client);
+            return;
+        }
+        if (!sbuf_add(&reqbuf, chunk, (size_t)got)) {
+            free(reqbuf.data);
+            mellow_close_socket(client);
+            return;
+        }
+        if (!headers_done) {
+            header_end = strstr(reqbuf.data, "\r\n\r\n");
+            if (header_end) {
+                int cl_rc;
+                headers_done = 1;
+                header_bytes = (size_t)(header_end - reqbuf.data);
+                cl_rc = parse_content_length(reqbuf.data, header_bytes, &content_len);
+                if (cl_rc < 0) {
+                    send_response(client, 413, "text/plain; charset=utf-8", "payload too large", 17);
+                    free(reqbuf.data);
+                    mellow_close_socket(client);
+                    return;
+                }
+                if (cl_rc == 0) {
+                    send_response(client, 400, "text/plain; charset=utf-8", "invalid content-length", 22);
+                    free(reqbuf.data);
+                    mellow_close_socket(client);
+                    return;
+                }
+                if (header_bytes + 4u + content_len > SERVER_MAX_REQUEST_BYTES) {
+                    send_response(client, 413, "text/plain; charset=utf-8", "payload too large", 17);
+                    free(reqbuf.data);
+                    mellow_close_socket(client);
+                    return;
+                }
+            }
+        }
+        if (headers_done && reqbuf.len >= header_bytes + 4u + content_len) break;
+    }
+    if (!reqbuf.data || reqbuf.len == 0) {
+        free(reqbuf.data);
+        mellow_close_socket(client);
+        return;
+    }
+    if (!headers_done) {
+        send_response(client, 400, "text/plain; charset=utf-8", "bad request", 11);
+        free(reqbuf.data);
+        mellow_close_socket(client);
+        return;
+    }
+    sp1 = strchr(reqbuf.data, ' ');
+    if (sp1 && (size_t)(sp1 - reqbuf.data) < header_bytes) {
+        size_t n = (size_t)(sp1 - reqbuf.data);
+        if (n >= sizeof(method)) n = sizeof(method) - 1;
+        memcpy(method, reqbuf.data, n);
+        method[n] = '\0';
+        sp2 = strchr(sp1 + 1, ' ');
+        if (sp2 && (size_t)(sp2 - reqbuf.data) < header_bytes) {
+            n = (size_t)(sp2 - (sp1 + 1));
+            if (n >= sizeof(target)) n = sizeof(target) - 1;
+            memcpy(target, sp1 + 1, n);
+            target[n] = '\0';
+        }
+    }
+    snprintf(path, sizeof(path), "%s", target);
+    q = strchr(path, '?');
+    if (q) { *q = '\0'; snprintf(query, sizeof(query), "%s", q + 1); }
+    {
+        const char *body_ptr = reqbuf.data + header_bytes + 4u;
+        size_t body_avail = reqbuf.len > header_bytes + 4u ? reqbuf.len - (header_bytes + 4u) : 0;
+        if (body_avail > content_len) body_avail = content_len;
+        req = make_request(method, path, query, "");
+        if (req.tag == MVAL_MAP && body_avail > 0) {
+            mvalue_free(&req.as.map.values[3]);
+            req.as.map.values[3] = owned_str(body_ptr, body_avail);
+        }
+    }
+    run_app(native, &req, &out, &status, &content_type);
+    send_response(client, status, content_type, out.data ? out.data : "", out.len);
     free(out.data);
+    free(reqbuf.data);
     mvalue_free(&req);
     mellow_close_socket(client);
 }
@@ -248,6 +236,10 @@ int mellowrt_server_cli(int argc, char **argv)
     }
     server_fd=socket(AF_INET,SOCK_STREAM,0);
     if(server_fd==MELLOW_INVALID_SOCKET){fprintf(stderr,"server: socket failed\n");mellow_native_program_free(&native);return 1;}
+    {
+        int reuse=1;
+        setsockopt(server_fd,SOL_SOCKET,SO_REUSEADDR,(const char*)&reuse,sizeof(reuse));
+    }
     memset(&addr,0,sizeof(addr));
     addr.sin_family=AF_INET;
     addr.sin_port=htons((unsigned short)port);

@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "language": "Mellow Programming Language",
+  "version": "3.11.0",
+  "profile": "core",
+  "status": "released",
+  "goal": "Runtime Security, Precision & Streaming Hardening: default-deny FFI (`--allow-ffi`), exact 128-bit integer decimal money arithmetic, 16 KiB incremental JSONL/CSV streaming, SQLite mutating PRAGMA guard, overflow-checked ledger, and HTTP server/network boundary hardening",
+  "baseline": {
+    "version": "3.0",
+    "manifest": "spec/mellow-3.0-stability.json",
+    "normative_document": "docs/LANGUAGE_SPEC_3_0.md"
+  },
+  "canonical_guide": "docs/CANONICAL_SYNTAX.md",
+  "ai_syntax_guide": "docs/AI_SYNTAX.md",
+  "alias_guide": "docs/ALIASES.md",
+  "entrypoint": "SPEC.md",
+  "stable_core": "docs/STABLE_CORE.md",
+  "experimental_index": "docs/experimental/README.md",
+  "previous_patch": "spec/mellow-3.10.0-stability.json",
+  "v3_track": "spec/mellow-3.0-stability.json",
+  "added_in_3_11_0": [
+    "Default-deny dynamic C ABI FFI requiring explicit `--allow-ffi` or `MELLOW_ALLOW_FFI=1`",
+    "Exact portable 128-bit integer decimal money arithmetic (`mellowrt_money_u128.inc`, `mellowrt_money_dec.inc`, `mellowrt_money.c`) with overflow checks and scale-preserving `money_quantize`",
+    "True 16 KiB incremental `FILE*` streaming for JSONL and RFC4180 CSV (`mellowrt_data_csv.inc`) plus SQLite mutating `PRAGMA` blocking in read-only queries",
+    "Overflow-checked double-entry ledger balance arithmetic and hash-chain hardening",
+    "HTTP server Content-Length bounds, header CR/LF sanitization, socket timeouts (`mellowrt_server_json.inc`, `mellowrt_server.c`), and strict HTTP allowlist origin/path boundary checks"
+  ],
+  "required_gates": [
+    "tests/native",
+    "native-safety",
+    "native-fuzzer",
+    "native-arm64-ci",
+    "native-macos-x64",
+    "native-macos-arm64",
+    "vscode-extension"
+  ]
+}

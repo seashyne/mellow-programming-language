@@ -2,7 +2,7 @@
   <img src="docs/assets/mellow-logo.png" alt="Mellow logo" width="96">
 </p>
 
-# Mellow Programming Language 3.10.0
+# Mellow Programming Language 3.11.0
 
 Mellow Programming Language (MellowLang) uses one permanent, copy-paste-safe **Canonical Syntax (Clean `end` Edition)** built around `let`, `const`, `fn`, clean `end` blocks (no `:`, no `then`, no `do`, no `{}` or `;`), and `#` comments — compiled by a **zero-Python native C runtime + Cranelift JIT/AOT backend** into **~16.7 KB** standalone executables running near Rust `-O` speed.
 
@@ -20,8 +20,8 @@ Canonical standard (**Clean `end` Edition — `let`/`const`/`function`, shorthan
 - **I/O & Collections**: `print(...)`, `xs.push(val)` / `xs.len()` / `xs.filter(fn(x): ...).map(fn(x): ...).sum()` / `xs.fold(init, fn)` / `s.trim().upper()`, list comprehensions, string slicing, parallel assign/swap
 - **Systems & Closures (3.7.0)**: top-level `const` folding and global `let` access inside `fn`, lexical closure capture (`make_adder(5)(10)`), chained calls `f(a)(b)`, `int()`/`float()` aliases
 - **Diagnostics & Formatting**: `mellow fmt [-w|--check]` auto-formatter to Clean `end` (multi-line bracket-aware), Rust-style source snippet + `^` caret syntax errors
-- **Native Tooling (3.9.0–3.10.0)**: built-in `mellow lsp` (diagnostics, formatting, completions, `hover`, `go-to-definition`), zero-Python `mellow test [--json]`, and `mellow check --json [--strict]`
-- **AI Compact Mode Upgrades (3.10.0–3.10.0)**: dynamic buffers, line+column & package-import `.mai` source maps, safe `K`/`Z` continuations, `I ... as ...`, `F/EF ...=>...`, `(x)=>body`, inline `#` comments, and BPE token-aware compaction
+- **Native Tooling (3.9.0–3.11.0)**: built-in `mellow lsp` (diagnostics, formatting, completions, `hover`, `go-to-definition`), zero-Python `mellow test [--json]`, and `mellow check --json [--strict]`
+- **AI Compact Mode Upgrades (3.11.0–3.11.0)**: dynamic buffers, line+column & package-import `.mai` source maps, safe `K`/`Z` continuations, `I ... as ...`, `F/EF ...=>...`, `(x)=>body`, inline `#` comments, and BPE token-aware compaction
 - **CLI**: `mellow run [--jit]`, `mellow build [--aot-strict]`, `mellow export`, `mellow check [--strict|--json]`, `mellow fmt [--to-ai|--to-human]`, `mellow test [--json]`, `mellow lsp`, `mellow update`, `mellow pkg`, `mellow sm`, `mellow server`, `mellow doctor`
 
 Legacy syntax (`:` blocks, `then`/`do`, `local`, `var`, `keep`, `def`, `function`, `skill`, `lambda`, `--`, `//`, `~=`, `nil`, `null`, `elseif`, `show`, `put ... into`, `throw`, `repeat`/`until`, `loop`) remains runnable via `mellow run` for backward compatibility, and is flagged with exact replacement hints by `mellow check --strict`.

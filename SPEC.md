@@ -75,14 +75,14 @@ The suite drives the compiled binary, so build it first
 (`scripts/build-native.sh --out bin/mellow`). `tests/e2e` is extended coverage,
 not part of the gate.
 
-## Current Release 3.10.0
+## Current Release 3.11.0
 
-- Release manifest: `spec/mellow-3.10.0-stability.json`
-- Previous stability manifest: `spec/mellow-3.9.1-stability.json`
+- Release manifest: `spec/mellow-3.11.0-stability.json`
+- Previous stability manifest: `spec/mellow-3.10.0-stability.json`
 - Canonical Syntax Guide: `docs/CANONICAL_SYNTAX.md` (Clean `end` Edition: `let`, `const`, `function`, shorthand `fn`)
 - AI Compact Mode Guide: `docs/AI_SYNTAX.md` (`@mai1` / `.mai` lossless dual syntax)
 - Alias Reference Guide: `docs/ALIASES.md`
-- Functional List Pipelines + LSP Tier 2 (v3.10.0): `xs.map`/`filter`/`fold`/`sum`, LSP `hover` & `definition` across `.mellow`/`.mai`, VS Code `@mai1` grammar, and column-accurate + import-aware `.mai` source maps
+- Runtime Security, Exact Decimal Money & Streaming Hardening (v3.11.0): `--allow-ffi` default-deny FFI, portable 128-bit exact decimal money, 16 KiB streaming JSONL/CSV, SQLite mutating `PRAGMA` guard, overflow-checked ledger, and HTTP server/network hardening
 - Core docs index: `docs/CORE_DOCS.md`
 - Experimental docs index: `docs/experimental/README.md`
 

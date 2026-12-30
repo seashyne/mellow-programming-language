@@ -57,11 +57,21 @@ def ffi_library(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return library
 
 
-def _run(native_binary: Path, source: str, tmp_path: Path) -> tuple[int, str, str]:
+def _run(
+    native_binary: Path,
+    source: str,
+    tmp_path: Path,
+    *,
+    allow_ffi: bool = True,
+) -> tuple[int, str, str]:
     script = tmp_path / "case.mellow"
     script.write_text(textwrap.dedent(source).lstrip("\n"), encoding="utf-8")
+    cmd = [str(native_binary), "run"]
+    if allow_ffi:
+        cmd.append("--allow-ffi")
+    cmd.append(str(script))
     result = subprocess.run(
-        [str(native_binary), "run", str(script)],
+        cmd,
         capture_output=True,
         text=True,
         cwd=tmp_path,
@@ -69,6 +79,18 @@ def _run(native_binary: Path, source: str, tmp_path: Path) -> tuple[int, str, st
         timeout=30,
     )
     return result.returncode, result.stdout, result.stderr
+
+
+def test_ffi_denied_by_default(native_binary: Path, ffi_library: Path, tmp_path: Path) -> None:
+    rc, out, err = _run(
+        native_binary,
+        f'let lib = ffi.load("{ffi_library}")\nprint("unreachable")\n',
+        tmp_path,
+        allow_ffi=False,
+    )
+    assert rc == 1
+    assert "SANDBOX: ffi is disabled" in err
+    assert "unreachable" not in out
 
 
 def test_load_bind_call_i64(native_binary: Path, ffi_library: Path, tmp_path: Path) -> None:

@@ -732,6 +732,17 @@ cleanup:
 /* --------------------------------------------------------------------------
  * Mellow Syscall Handler (IDs 380 - 385)
  * -------------------------------------------------------------------------- */
+static int ffi_allowed(MellowRuntimeContext *ctx) {
+    const char *env;
+    if (ctx && ctx->allow_ffi) return 1;
+    env = getenv("MELLOW_ALLOW_FFI");
+    if (env && *env && strcmp(env, "0") != 0) {
+        if (ctx) ctx->allow_ffi = 1;
+        return 1;
+    }
+    return 0;
+}
+
 int mellowrt_ffi_syscall(void *user, int32_t id, const MValue *args, size_t argc, MValue *out_result) {
     MellowRuntimeContext *ctx = (MellowRuntimeContext*)user;
     *out_result = mval_none();
@@ -740,6 +751,11 @@ int mellowrt_ffi_syscall(void *user, int32_t id, const MValue *args, size_t argc
     switch (id) {
         /* id 380: ffi.load(path) / ffi.open(path) */
         case 380: {
+            if (!ffi_allowed(ctx)) {
+                if (ctx) snprintf(ctx->syscall_error, sizeof(ctx->syscall_error),
+                                  "SANDBOX: ffi is disabled (run with --allow-ffi or set MELLOW_ALLOW_FFI=1)");
+                return 0;
+            }
             if (argc != 1 || args[0].tag != MVAL_STR) {
                 if (ctx) snprintf(ctx->syscall_error, sizeof(ctx->syscall_error),
                                   "ffi.load requires 1 string argument (library path)");
@@ -775,6 +791,11 @@ int mellowrt_ffi_syscall(void *user, int32_t id, const MValue *args, size_t argc
 
         /* id 381: ffi.bind(lib, symbol, ret_type, [arg_types...]) */
         case 381: {
+            if (!ffi_allowed(ctx)) {
+                if (ctx) snprintf(ctx->syscall_error, sizeof(ctx->syscall_error),
+                                  "SANDBOX: ffi is disabled (run with --allow-ffi or set MELLOW_ALLOW_FFI=1)");
+                return 0;
+            }
             if (argc != 4) {
                 if (ctx) snprintf(ctx->syscall_error, sizeof(ctx->syscall_error),
                                   "ffi.bind requires 4 arguments: (lib, symbol, ret_type, arg_types)");
@@ -922,6 +943,11 @@ int mellowrt_ffi_syscall(void *user, int32_t id, const MValue *args, size_t argc
 
         /* id 385: ffi.call_symbol(lib, symbol, ret_type, [arg_types...], ...call_args) */
         case 385: {
+            if (!ffi_allowed(ctx)) {
+                if (ctx) snprintf(ctx->syscall_error, sizeof(ctx->syscall_error),
+                                  "SANDBOX: ffi is disabled (run with --allow-ffi or set MELLOW_ALLOW_FFI=1)");
+                return 0;
+            }
             if (argc < 4) {
                 if (ctx) snprintf(ctx->syscall_error, sizeof(ctx->syscall_error),
                                   "ffi.call_symbol requires at least 4 arguments: (lib, symbol, ret_type, arg_types, ...)");

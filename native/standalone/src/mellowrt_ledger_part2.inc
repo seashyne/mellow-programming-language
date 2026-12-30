@@ -53,13 +53,18 @@ static int json_value(Sink *s, const MValue *value, int depth) {
 }
 
 static int json_map(Sink *s, const MValue *map, const char *skip_key, int depth) {
-    KeyRef keys[LEDGER_MAX_MAP_KEYS];
+    KeyRef stack_keys[LEDGER_MAX_MAP_KEYS];
+    KeyRef *keys = stack_keys;
     size_t keep = 0, i;
+    int ok = 0;
     if (depth > LEDGER_MAX_DEPTH) return 0;
-    if (map->as.map.len > LEDGER_MAX_MAP_KEYS) return 0;
+    if (map->as.map.len > LEDGER_MAX_MAP_KEYS) {
+        keys = (KeyRef *)malloc(map->as.map.len * sizeof(KeyRef));
+        if (!keys) return 0;
+    }
     for (i = 0; i < map->as.map.len; ++i) {
         const MValue *name = &map->as.map.keys[i];
-        if (name->tag != MVAL_STR) return 0;
+        if (name->tag != MVAL_STR) goto done;
         if (skip_key && name->as.str.len == strlen(skip_key) && name->as.str.ptr &&
             memcmp(name->as.str.ptr, skip_key, name->as.str.len) == 0)
             continue;
@@ -68,14 +73,14 @@ static int json_map(Sink *s, const MValue *map, const char *skip_key, int depth)
         ++keep;
     }
     if (keep) qsort(keys, keep, sizeof(keys[0]), key_compare);
-    if (!sink_write(s, "{", 1)) return 0;
+    if (!sink_write(s, "{", 1)) goto done;
     for (i = 0; i < keep; ++i) {
         const MValue *value = NULL;
         size_t j;
-        if (i && !sink_write(s, ",", 1)) return 0;
+        if (i && !sink_write(s, ",", 1)) goto done;
         json_string(s, keys[i].ptr, keys[i].len);
-        if (s->failed) return 0;
-        if (!sink_write(s, ":", 1)) return 0;
+        if (s->failed) goto done;
+        if (!sink_write(s, ":", 1)) goto done;
         for (j = 0; j < map->as.map.len; ++j) {
             const MValue *name = &map->as.map.keys[j];
             if (name->as.str.len == keys[i].len && name->as.str.ptr &&
@@ -84,10 +89,13 @@ static int json_map(Sink *s, const MValue *map, const char *skip_key, int depth)
                 break;
             }
         }
-        if (!value) return 0;
-        if (!json_value(s, value, depth + 1)) return 0;
+        if (!value) goto done;
+        if (!json_value(s, value, depth + 1)) goto done;
     }
-    return sink_write(s, "}", 1);
+    ok = sink_write(s, "}", 1);
+done:
+    if (keys != stack_keys) free(keys);
+    return ok;
 }
 
 /* The hash body is every entry field except the stored hash, like Python's

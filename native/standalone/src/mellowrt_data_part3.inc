@@ -42,8 +42,9 @@ static void std_data_remove(StdDataState *state, StdDataStream *stream) {
 static int std_data_open_syscall(MellowRuntimeContext *ctx, const MValue *args,
                                  size_t argc, int kind, MValue *out) {
     StdDataState *state;
-    char *path, *text = NULL, *handle;
-    size_t len = 0, i;
+    char *path, *buf = NULL, *handle;
+    FILE *fp = NULL;
+    size_t i;
     long long batch = 100;
     StdDataStream *stream = NULL;
     if (argc < 1) return std_data_error(ctx, "data.open expects a path");
@@ -51,23 +52,34 @@ static int std_data_open_syscall(MellowRuntimeContext *ctx, const MValue *args,
     if (!state) return 0;
     path = std_data_resolve_path(ctx, &args[0]);
     if (!path) return 0;
-    if (!std_data_load_file(ctx, path, &text, &len)) { free(path); return 0; }
-    free(path);
-    if (!std_data_batch_size(ctx, args, argc, &batch)) { free(text); return 0; }
+    if (!std_data_batch_size(ctx, args, argc, &batch)) { free(path); return 0; }
     for (i = 0; i < DATA_MAX_OPEN_STREAMS; ++i) {
         if (!state->streams[i].used) { stream = &state->streams[i]; break; }
     }
     if (!stream) {
-        free(text);
+        free(path);
         return std_data_error(ctx, "too many open data streams (max %d)", DATA_MAX_OPEN_STREAMS);
+    }
+    fp = fopen(path, "rb");
+    if (!fp) {
+        std_data_error(ctx, "data: cannot open %s", path);
+        free(path);
+        return 0;
+    }
+    free(path);
+    buf = (char *)malloc(DATA_STREAM_BUF_SIZE);
+    if (!buf) {
+        fclose(fp);
+        return std_data_error(ctx, "data: out of memory");
     }
     memset(stream, 0, sizeof(*stream));
     stream->used = 1;
     stream->id = ++state->next_id;
     stream->kind = kind;
     stream->batch_size = batch;
-    stream->text = text;
-    stream->len = len;
+    stream->fp = fp;
+    stream->buf = buf;
+    stream->buf_cap = DATA_STREAM_BUF_SIZE;
     handle = std_data_make_handle(stream);
     if (!handle) { std_data_remove(state, stream); return 0; }
     *out = mval_owned_copy(handle, strlen(handle));

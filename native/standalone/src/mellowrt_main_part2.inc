@@ -56,6 +56,10 @@ int main(int argc, char **argv){
                 ctx.allow_net=1;
                 continue;
             }
+            if(!strcmp(argv[i],"--allow-ffi")){
+                ctx.allow_ffi=1;
+                continue;
+            }
             if(!strcmp(argv[i],"--net-http-allow")&&i+1<argc){
                 snprintf(ctx.net_http_allow,sizeof(ctx.net_http_allow),"%s",argv[++i]);
                 continue;
@@ -99,7 +103,7 @@ int main(int argc, char **argv){
         return 0;
     }
     if(!strcmp(argv[1],"--version")||!strcmp(argv[1],"-V")||!strcmp(argv[1],"version")){
-        puts("Mellow Programming Language 3.10.0 (Full Native C)");
+        puts("Mellow Programming Language 3.11.0 (Full Native C)");
         return 0;
     }
     if(!strcmp(argv[1],"build")){

@@ -1,7 +1,72 @@
+typedef struct {
+    char **keys;
+    size_t cap;
+    size_t count;
+} LedgerTxSet;
+
+static uint64_t ledger_fnv1a(const char *s) {
+    uint64_t h = 14695981039346656037ull;
+    while (*s) {
+        h ^= (unsigned char)*s++;
+        h *= 1099511628211ull;
+    }
+    return h;
+}
+
+static void ledger_txset_free(LedgerTxSet *set) {
+    size_t i;
+    if (!set || !set->keys) return;
+    for (i = 0; i < set->cap; ++i) free(set->keys[i]);
+    free(set->keys);
+    set->keys = NULL;
+    set->cap = 0;
+    set->count = 0;
+}
+
+static int ledger_txset_grow(LedgerTxSet *set, size_t next_cap) {
+    char **next = (char **)calloc(next_cap, sizeof(char *));
+    size_t i;
+    if (!next) return 0;
+    for (i = 0; i < set->cap; ++i) {
+        if (set->keys[i]) {
+            size_t slot = (size_t)(ledger_fnv1a(set->keys[i]) & (next_cap - 1));
+            while (next[slot]) slot = (slot + 1) & (next_cap - 1);
+            next[slot] = set->keys[i];
+        }
+    }
+    free(set->keys);
+    set->keys = next;
+    set->cap = next_cap;
+    return 1;
+}
+
+/* Returns 1 if inserted, 0 if duplicate, -1 on out-of-memory. */
+static int ledger_txset_insert(LedgerTxSet *set, const char *tx_id) {
+    size_t slot, len;
+    char *copy;
+    if (!set->cap || (set->count + 1) * 2 > set->cap) {
+        size_t next_cap = set->cap ? set->cap * 2 : 16;
+        if (!ledger_txset_grow(set, next_cap)) return -1;
+    }
+    slot = (size_t)(ledger_fnv1a(tx_id) & (set->cap - 1));
+    while (set->keys[slot]) {
+        if (strcmp(set->keys[slot], tx_id) == 0) return 0;
+        slot = (slot + 1) & (set->cap - 1);
+    }
+    len = strlen(tx_id);
+    copy = (char *)malloc(len + 1);
+    if (!copy) return -1;
+    memcpy(copy, tx_id, len + 1);
+    set->keys[slot] = copy;
+    set->count++;
+    return 1;
+}
+
 static int ledger_verify(const MValue *args, MValue *out, char *error, size_t cap) {
     const MValue *entries;
     char book_currency[16], expected[LEDGER_HASH_HEX_LEN + 1], actual[LEDGER_HASH_HEX_LEN + 1];
     char message[256], reason[256], tx_id[128], scratch[64];
+    LedgerTxSet seen = {0};
     MValue status;
     size_t i, j;
     int ok = 1;
@@ -30,6 +95,7 @@ static int ledger_verify(const MValue *args, MValue *out, char *error, size_t ca
         const MValue *entry_id, *entry_previous, *entry_currency, *postings, *stored_hash;
         char entry_currency_text[16];
         int64_t total = 0;
+        int inserted;
         if (entry->tag != MVAL_MAP) {
             snprintf(reason, sizeof(reason), "ledger: invalid entry at index %u", (unsigned)i);
             ok = 0;
@@ -44,19 +110,18 @@ static int ledger_verify(const MValue *args, MValue *out, char *error, size_t ca
             ok = 0;
             break;
         }
-        for (j = 0; j < i; ++j) {
-            char previous_id[128];
-            const MValue *other_id = map_get(&entries->as.list.items[j], "id");
-            previous_id[0] = '\0';
-            if (other_id && text_of(other_id, previous_id, sizeof(previous_id)) &&
-                strcmp(previous_id, tx_id) == 0) {
-                snprintf(reason, sizeof(reason),
-                         "ledger: duplicate or missing transaction id at index %u", (unsigned)i);
-                ok = 0;
-                break;
-            }
+        inserted = ledger_txset_insert(&seen, tx_id);
+        if (inserted == 0) {
+            snprintf(reason, sizeof(reason),
+                     "ledger: duplicate or missing transaction id at index %u", (unsigned)i);
+            ok = 0;
+            break;
         }
-        if (!ok) break;
+        if (inserted < 0) {
+            snprintf(reason, sizeof(reason), "%s", "ledger: out of memory");
+            ok = 0;
+            break;
+        }
         entry_previous = map_get(entry, "previous_hash");
         if (!value_is(entry_previous, expected)) {
             snprintf(reason, sizeof(reason), "ledger: broken hash chain at index %u", (unsigned)i);
@@ -98,7 +163,11 @@ static int ledger_verify(const MValue *args, MValue *out, char *error, size_t ca
                 ok = 0;
                 break;
             }
-            total += cents;
+            if (!ledger_checked_add(total, cents, &total)) {
+                snprintf(reason, sizeof(reason), "ledger: amount overflow at index %u", (unsigned)i);
+                ok = 0;
+                break;
+            }
         }
         if (!ok) break;
         if (total != 0) {
@@ -122,6 +191,7 @@ static int ledger_verify(const MValue *args, MValue *out, char *error, size_t ca
         }
         snprintf(expected, sizeof(expected), "%s", actual);
     }
+    ledger_txset_free(&seen);
 
     if (ok) {
         char head_text[LEDGER_HASH_HEX_LEN + 1];
@@ -177,7 +247,10 @@ static int ledger_balance(const MValue *args, MValue *out, char *error, size_t c
                 set_error(error, cap, message);
                 return 0;
             }
-            total += cents;
+            if (!ledger_checked_add(total, cents, &total)) {
+                set_error(error, cap, "ledger: balance overflow");
+                return 0;
+            }
         }
     }
     *out = mellowrt_money_make(total, currency);
